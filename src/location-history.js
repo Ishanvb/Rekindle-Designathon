@@ -1,10 +1,11 @@
-import { createHistoryModel } from './location-history-model.js';
+import { createHistoryModel, travelTailLength } from './location-history-model.js';
 import { createFlightTrail } from './flight-trail.js';
 import { createTravelPlayback } from './travel-playback.js';
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const MAX_CONTINUOUS_SEEK_MS = 48 * 3_600_000;
+const TAIL_DRAIN_SECONDS = .55;
 
-/** One presented clock drives the path, point, camera and sunlight together. */
+/** One presented clock drives the tail, point and camera; sunlight follows the ruler. */
 export function createLocationHistoryLayer({ controller, history, onPosition = () => {}, animate = true,
   requestFrame = callback => requestAnimationFrame(callback), cancelFrame = id => cancelAnimationFrame(id),
   reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true }) {
@@ -12,17 +13,26 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
   const model = createHistoryModel(history), trails = createFlightTrail(map);
   const playback = createTravelPlayback({ initialCursor: model.cursorAtTime(null) });
   let time = null, targetTime = null, position = model.atTime(null);
+  let direction = 1, tailTravel = 0, drain = null, tailOpacity = 1;
   let frame = 0, lastFrame = null, disposed = false, ready = false, lastVisibility = null;
   const shown = () => container.dataset.mapScope !== 'friends' && !screen?.classList.contains('creation-open');
 
-  function publishPosition(cameraFrom) {
-    if (!position) return;
-    if (ready && shown()) {
-      const route = time === null ? EMPTY : model.trail(time);
-      trails.setFrame(route, position);
+  function renderTrail() {
+    if (!disposed && position && ready && shown()) {
+      const route = time === null ? EMPTY : model.tail(time, {
+        direction, lengthMeters: Math.min(tailTravel, travelTailLength(position, map.getZoom?.() ?? 12)),
+      });
+      trails.setFrame(route, position, { opacity: tailOpacity });
       container.dataset.routeSegmentCount = String(route.features.length);
       container.dataset.routePointCount = String(route.features.reduce((count, feature) => count + feature.geometry.coordinates.length, 0));
+      container.dataset.trailDirection = String(direction);
+      container.dataset.trailTravel = String(tailTravel);
+      container.dataset.trailDraining = String(Boolean(drain));
     }
+  }
+  function publishPosition(cameraFrom) {
+    if (!position) return;
+    renderTrail();
     const state = playback.getState();
     onPosition({ ...position }, { ...state, targetPosition: model.atTime(targetTime), reducedMotion: reducedMotion(),
       ...(cameraFrom ? { cameraFrom } : {}) });
@@ -33,15 +43,43 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
     container.dataset.locationHistoryAltitude = String(Math.round(position.altitude || 0));
     container.dataset.locationHistorySettling = String(!state.settled);
   }
-  function present(nextTime, cameraFrom) { time = nextTime; position = model.atTime(time); publishPosition(cameraFrom); }
+  function present(nextTime, cameraFrom, resetTail = false) {
+    if (resetTail || nextTime === null || time === null) { direction = 1; tailTravel = 0; drain = null; tailOpacity = 1; }
+    else {
+      const delta = model.cursorAtTime(nextTime) - model.cursorAtTime(time);
+      if (Math.abs(delta) > .01) {
+        const nextDirection = Math.sign(delta);
+        // A reversal grows a new tail from the distance actually travelled.
+        // Never flip a full-length ribbon to the opposite side of a stationary head.
+        tailTravel = Math.min(1_600_000, nextDirection === direction ? tailTravel + Math.abs(delta) : Math.abs(delta));
+        direction = nextDirection;
+      }
+    }
+    time = nextTime; position = model.atTime(time); publishPosition(cameraFrom);
+  }
+  function startDrain() {
+    if (drain || tailTravel <= .1 || time === null) return;
+    drain = { elapsed: 0, length: Math.min(tailTravel, travelTailLength(position, map.getZoom?.() ?? 12)) };
+  }
   function tick(timestamp) {
     frame = 0;
     if (disposed) return;
     const dt = lastFrame === null ? 1 / 60 : Math.max(1 / 240, Math.min(.05, (timestamp - lastFrame) / 1000));
     lastFrame = timestamp;
-    const state = playback.update(dt);
-    if (state.settled) lastFrame = null; else frame = requestFrame(tick);
-    present(state.settled ? targetTime : model.timeAtCursor(state.cursor));
+    if (!playback.getState().settled) {
+      const state = playback.update(dt);
+      present(state.settled ? targetTime : model.timeAtCursor(state.cursor));
+      if (state.settled) startDrain();
+    } else if (drain) {
+      drain.elapsed += dt;
+      const progress = Math.min(1, drain.elapsed / TAIL_DRAIN_SECONDS);
+      // The oldest end catches up to the parked dot; the point itself never fades.
+      tailTravel = drain.length * (1 - progress) ** 2;
+      tailOpacity = 1 - progress * progress * (3 - 2 * progress);
+      if (progress === 1) { tailTravel = 0; drain = null; }
+      renderTrail();
+    }
+    if (!playback.getState().settled || drain) frame = requestFrame(tick); else lastFrame = null;
   }
   function setTime(nextTime, { immediate = false, scrubVelocity = 0, interacting = false } = {}) {
     if (disposed || (nextTime !== null && !Number.isFinite(nextTime))) return;
@@ -58,9 +96,17 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
       scrubVelocity, interacting, immediate: bypassMotion || discontinuous,
     });
     if (state.settled) {
-      if (frame) cancelFrame(frame);
-      frame = 0; lastFrame = null; present(nextTime, cameraFrom); return;
+      if (discontinuous || bypassMotion || nextTime === null) {
+        if (frame) cancelFrame(frame);
+        frame = 0; lastFrame = null;
+        present(nextTime, cameraFrom, true);
+      } else {
+        present(nextTime, cameraFrom); startDrain();
+        if (drain && !frame) frame = requestFrame(tick);
+      }
+      return;
     }
+    drain = null; tailOpacity = 1;
     if (!frame) { lastFrame = null; frame = requestFrame(tick); }
   }
   function syncVisibility() {
@@ -79,6 +125,7 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
     ready = true; lastVisibility = null; syncVisibility();
   }
   map.on('style.load', addLayers);
+  map.on('zoom', renderTrail);
   container.addEventListener('map-scope-change', syncVisibility);
   const observer = screen ? new MutationObserver(syncVisibility) : null;
   observer?.observe(screen, { attributes: true, attributeFilter: ['class'] });
@@ -87,7 +134,7 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
     if (disposed) return;
     disposed = true; if (frame) cancelFrame(frame); frame = 0;
     observer?.disconnect(); container.removeEventListener('map-scope-change', syncVisibility);
-    map.off('style.load', addLayers); trails.destroy();
+    map.off('style.load', addLayers); map.off('zoom', renderTrail); trails.destroy();
   }
   return { setTime, getPlayback: playback.getState, getPosition: () => position ? { ...position } : null, destroy };
 }

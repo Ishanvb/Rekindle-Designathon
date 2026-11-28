@@ -30,10 +30,12 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
   Compress stationary dwell during seeks; finish at the exact requested time and place.
 - A presented-to-target gap **over 48 hours** publishes the exact destination dot/trail immediately,
   with one-shot `cameraFrom` metadata holding the previous presented point. The camera focuses the
-  destination directly for long jumps, or within 320ms for nearby jumps; no intermediate countries replay.
+  destination city within 320ms; no intermediate countries replay.
   Gaps of at most 48 hours retain routed travel.
 - Active input immediately pursues the latest target with a critically damped response;
-  there is no intent window, queue or overshoot. This supersedes the former 120ms coalescing.
+  there is no intent window, queue or overshoot. A closer target brakes the incoming velocity
+  before pursuit, avoiding a one-frame clamp. Active dropped frames advance at most 50ms;
+  released motion still consumes real elapsed time. This supersedes the former 120ms coalescing.
 - Release finishes within a 300ms local / 500ms world settle, even when its target is unchanged.
   Subsequent ruler-snap targets share that remaining budget instead of restarting catch-up.
   Non-interacting jumps within 48 hours take 240–700ms; there is no independent animation queue.
@@ -43,7 +45,9 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
   without secondary smoothing or catch-up. Direct adjacent-day calls finish in 160ms;
   >48h jumps/All use a 220ms nearest-orientation blend. All restores actual current sunlight.
 - A static GPU globe mesh shades a continuous twilight gradient into a darker night side.
-  Warm city glows fade with sunset and disappear by street zoom. Only sun uniforms change;
+  Warm city glows fade with sunset. Shading and lights only appear while the projected Earth
+  outline is visible; they fade out before regional views. Light size follows the apparent globe
+  radius, with softer brightness at the widest view and more light as the globe fills the phone. Only sun uniforms change;
   no moving GeoJSON bands, source uploads or idle animation loop. City positions come from
   [Natural Earth v5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2),
   public-domain data: 3,116 cities of 100,000+ people plus capitals. These are stylized lights,
@@ -59,25 +63,45 @@ WebGL context. This is one coordinated renderer across scales, without a duplica
 - Draw the blue dot as a screen-facing overlay quad at the trail head's exact position/altitude.
   Buildings cannot cut into it, and its edges clip individually at the viewport. Globe projection
   still hides the far side; distant tile coordinates are guarded against false polar positions.
-- Trails have thicker/brighter heads and thinner transparent tails; older segments fade by age.
-  Keep the existing 72-hour horizon. All clears the trail and restores the current demo dot.
+- Render a short tail behind the presented dot, roughly 70 screen pixels, with a thicker/brighter
+  head and thin transparent end. Ground tails cap at 1.5 km walking / 3.5 km driving; flight tails
+  cap at 1,600 km. This supersedes the old 72-hour route network. Sample at most 73 route points
+  before date-line splitting. Preserve one taper across split pieces.
+- Reverse scrubs grow a new tail from the distance actually travelled, rather than flipping a
+  full-length line across the head. Manual zoom resizes the tail without restarting playback.
+  After arrival, the tail retracts toward the parked dot and fades over 550ms, then stops
+  requesting frames. It does not move or fade the dot. New movement interrupts the drain.
+  Direct/immediate date jumps create no frozen tail. All restores the current demo dot.
 - Flight altitude remains visually exaggerated at globe scale, not recorded telemetry.
   Its projected ground shadow is black. Suppress the DOM historical dot only while the GPU point draws.
-- No second canvas, external renderer or idle repaint loop. Release GPU resources on removal.
+- Blue ribbons use horizon-clipped projection above map geometry, so roads/buildings cannot
+  slice through them. The black flight shadow remains on the ground.
+- No separate trail canvas, external renderer or idle repaint loop. Release GPU resources on removal.
 
 ## Camera and Friends
 
-`src/travel-camera.js` uses the user's starting scale as its reference across repeated seeks.
-Local scrubs pull close views back only slightly, capped at zoom 12.9 (the default 13.4 becomes 12.9).
-Already-wide views stay wide. During routed travel, the camera recomputes A (presented dot) and
-B (target position), framing their short great-circle midpoint within the phone's available space.
-Framing uses the remaining A/B distance and direction; it tightens as A approaches B.
-There is no retained widest view. Damped zoom and 90ms centre following settle within 320ms after release.
-Long journeys finish at B with regional context: the preferred scale minus 0.75, capped at zoom 12.65.
-Discontinuous long seeks focus B immediately, skipping any globe excursion; nearby discontinuous seeks
-focus B within 320ms. Presented-position callbacks own updates; there is no separate onSettle camera move.
-While the presented point or destination is airborne, zoom is capped at 4.2 so the camera stays above the raised dot. Ground arrival restores close framing.
-Manual map input cancels frames and clears the scale reference; the next seek captures it anew. Reduced motion is immediate.
+`src/travel-camera.js` anchors local travel to a city from the shared registry. Barcelona stays
+centred at zoom 12, Toronto 11.85, Waterloo 12.3 and Delhi 10.85. A manually wider view stays
+wide. The blue dot can move through streets within this steady overview; each local sample no
+longer re-centres the camera. City selection uses 25 km entry / 35 km exit hysteresis.
+
+Between cities, frame the presented point and destination together along their short great-circle
+arc, tightening as the remaining distance shrinks. During flights, zoom is capped at 4.2 to keep
+the camera above the raised point. Arrival restores the destination city overview. A new target
+replaces the previous target; stable framing finishes within 320ms, release within 360ms.
+Discontinuous date jumps ease directly to the destination city rather than replaying skipped trips.
+Manual map input interrupts following and resets its preferred scale; reduced motion is immediate.
+
+`src/globe-view.js` shares curvature, apparent radius and zoom limits across the map, lighting,
+camera and sky. Earth cannot shrink below 76% of the shorter viewport dimension, accounting for
+latitude and perspective. Stars occupy a fixed celestial sphere and project through the orbital
+camera, including continuous date-line pans. Fast motion introduces at most 1.25px of blur,
+strongest toward the screen edges; its finite settle stops repainting. Reduced motion skips blur.
+
+Memory cards keep exact selected-day filtering. `setPlaybackTime` reveals them when the presented
+journey crosses a demo visit time in either direction, or reaches within 90m on the ground. Each
+reveal stays visible for that selected day; settling reveals the rest of that day's cards. All
+shows every memory. Unchanged playback frames do not rebuild clusters or restart their spring.
 
 A Friends avatar stack is one 42px circle, matching the teammate’s latest markers, with pair/triangle/2×2 mini-avatar layouts and an overflow count. Tapping fits **all members**, then fans overlaps into individual avatars.
 Fan offsets do not change geographic coordinates. Personal history remains My Map-only.
@@ -90,8 +114,8 @@ Initial dates match demo visits and say Demo date; original capture/import prove
 Focused tests cover pointer/wheel/keyboard/reduced-motion input; finite seek/retargeting;
 frame-by-frame forward/reverse endpoint equality; tile precision and dateline geometry;
 A/B camera framing, tightening, bounded settling and interruption; and friend bounds/fans.
-The revised camera passes 14 focused tests. Combined browser QA verified local scrubs at zoom 12.9 with a complete, attached blue dot; October 4 flight holds at 4.2 and October 5 landing returns to 12.65. No console or shader errors occurred. Fast reversals reached the correct date, and direct jumps skipped intermediate countries.
-Latest globe QA verified September 25 → 24 makes a full 360° rotation (−2.09° to 358.00°),
-rapid reversals produced no console/shader errors, and warm city lights appeared on the night side.
-Street/globe crossings applied the stored timeline light correctly. The circular Friends stack framed
-all five people with no detail sheet opening. No device GPS or frame-rate benchmark is claimed; localhost remains running.
+Latest focused checks cover steady city anchors and boundary hysteresis, finite camera settling,
+forward/reverse tail attachment, mode transitions, date-line taper continuity, globe size/curvature
+limits, celestial projection, and visit-triggered memory reveals. Browser checks cover the combined
+street/globe journey, zoom limits, visible cards and shader errors. No device GPS or frame-rate
+benchmark is claimed; localhost remains running.

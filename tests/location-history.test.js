@@ -214,8 +214,7 @@ test('a month jump publishes only the exact destination and gives the camera the
     assert.deepEqual(snapshot.state.cameraFrom, from);
     assert.equal(snapshot.state.settled, true);
     assert.equal(snapshot.trailFrameTime, String(targetTime));
-    near(Number(snapshot.trailEndLongitude), destination.longitude);
-    near(Number(snapshot.trailEndLatitude), destination.latitude);
+    assert.equal(snapshot.routePointCount, '0', 'a direct date jump has no invented motion tail');
     h.layer.setTime(targetTime + HOUR / 2);
     assert.equal('cameraFrom' in h.snapshots.at(-1).state, false, 'the discontinuity hint never leaks into the next frame');
   } finally { h.layer.destroy(); }
@@ -278,6 +277,47 @@ test('destroy cancels a pending animated seek and prevents later position public
   assert.equal(h.sources.size, 0); assert.equal(h.layers.size, 0); assert.equal(h.handlers.size, 0);
 });
 
+test('reversing travel grows the tail only from the new distance travelled', () => {
+  const h = animatedRouteHarness({ initialTime: 10 * HOUR });
+  try {
+    h.layer.setTime(10 * HOUR + 1000, { interacting: true });
+    h.step();
+    const before = h.layer.getPlayback().cursor;
+    h.layer.setTime(10 * HOUR - 1000, { interacting: true });
+    assert.equal(h.container.dataset.trailDirection, '1', 'intent alone cannot flip the displayed tail');
+    h.step();
+    const travelled = Math.abs(h.layer.getPlayback().cursor - before);
+    assert.equal(h.container.dataset.trailDirection, '-1');
+    near(Number(h.container.dataset.trailTravel), travelled);
+    assert.ok(travelled < 1000, 'a small reversal does not instantly draw a full flight tail');
+    near(Number(h.container.dataset.trailEndLongitude), h.layer.getPosition().longitude);
+    near(Number(h.container.dataset.trailEndLatitude), h.layer.getPosition().latitude);
+  } finally { h.layer.destroy(); }
+});
+
+test('manual zoom redraws tail length without moving or republishing the historical dot', () => {
+  const h = animatedRouteHarness({ initialTime: 10 * HOUR });
+  try {
+    h.layer.setTime(11 * HOUR, { interacting: true });
+    for (let i = 0; i < 5; i++) h.step();
+    const pending = h.frames.size;
+    let zoom = 16;
+    h.map.getZoom = () => zoom;
+    const position = h.layer.getPosition(), publications = h.positions.length, paints = h.repaints();
+    h.handlers.get('zoom')();
+    assert.ok(h.repaints() > paints);
+    assert.equal(h.positions.length, publications, 'zoom does not trigger camera following again');
+    assert.deepEqual(h.layer.getPosition(), position);
+    const closePoints = Number(h.container.dataset.routePointCount);
+    zoom = 2;
+    h.handlers.get('zoom')();
+    assert.ok(Number(h.container.dataset.routePointCount) > closePoints);
+    near(Number(h.container.dataset.trailEndLongitude), position.longitude);
+    near(Number(h.container.dataset.trailEndLatitude), position.latitude);
+    assert.equal(h.frames.size, pending, 'manual zoom does not add another route animation');
+  } finally { h.layer.destroy(); }
+});
+
 test('reduced motion and explicit immediate seeks apply exact time without pending animation', () => {
   let reduced = true;
   const h = animatedRouteHarness({ reducedMotion: () => reduced });
@@ -307,8 +347,7 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
     layer.setTime(10 * HOUR);
     assert.equal(positions.at(-1).mode, 'flight');
     assert.equal(h.container.dataset.trailFrameTime, String(10 * HOUR));
-    near(Number(h.container.dataset.trailEndLongitude), positions.at(-1).longitude);
-    near(Number(h.container.dataset.trailEndLatitude), positions.at(-1).latitude);
+    assert.equal(h.container.dataset.routePointCount, '0', 'nonanimated positions do not create a frozen trail');
     h.container.dataset.mapScope = 'friends';
     h.container.dispatchEvent(new Event('map-scope-change'));
     assert.equal(h.container.dataset.locationHistoryVisible, 'false');
@@ -330,7 +369,7 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
   assert.equal(h.sources.size, 0); assert.equal(h.layers.size, 0); assert.equal(h.handlers.size, 0);
 });
 
-test('creation hides routes and restores the latest path in one synchronous snapshot', t => {
+test('creation hides routes and restores the latest point in one synchronous snapshot', t => {
   let observerCallback, disconnected = false, creating = false;
   const originalObserver = globalThis.MutationObserver;
   globalThis.MutationObserver = class {
@@ -346,11 +385,11 @@ test('creation hides routes and restores the latest path in one synchronous snap
     for (const time of [8 * HOUR, 9 * HOUR, 10 * HOUR]) {
       layer.setTime(time);
       assert.equal(h.container.dataset.trailFrameTime, String(time));
-      near(Number(h.container.dataset.trailEndLongitude), layer.getPosition().longitude);
-      near(Number(h.container.dataset.trailEndLatitude), layer.getPosition().latitude);
+      near(Number(h.container.dataset.locationHistoryLongitude), layer.getPosition().longitude, .000001);
+      near(Number(h.container.dataset.locationHistoryLatitude), layer.getPosition().latitude, .000001);
     }
     assert.equal(h.writes(), 0, 'no worker writes can lag or overtake the rendered dot');
-    assert.ok(Number(h.container.dataset.routePointCount) > 2);
+    assert.equal(h.container.dataset.routePointCount, '0');
     assert.equal(h.container.dataset.locationHistoryMode, 'flight');
     creating = true; observerCallback();
     assert.equal(h.container.dataset.locationHistoryVisible, 'false');
@@ -360,8 +399,7 @@ test('creation hides routes and restores the latest path in one synchronous snap
     creating = false; observerCallback();
     assert.equal(h.container.dataset.locationHistoryVisible, 'true');
     assert.equal(h.container.dataset.trailFrameTime, String(11 * HOUR));
-    near(Number(h.container.dataset.trailEndLongitude), layer.getPosition().longitude);
-    near(Number(h.container.dataset.trailEndLatitude), layer.getPosition().latitude);
+    assert.equal(h.container.dataset.routePointCount, '0');
     layer.setTime(null);
     assert.equal(h.container.dataset.routePointCount, '0');
     assert.equal(h.container.dataset.locationHistoryTime, 'current');
@@ -381,10 +419,42 @@ test('every forward and reverse playback frame shares one exact path endpoint wi
         near(Number(frame.trailEndLongitude), point.longitude);
         near(Number(frame.trailEndLatitude), point.latitude);
         assert.equal(frame.state.targetPosition.timestamp, target);
-        assert.equal(frame.state.settled, h.frames.size === 0);
+        assert.equal(frame.state.settled, h.layer.getPlayback().settled);
+        if (h.container.dataset.routePointCount !== '0') {
+          near(Number(h.container.dataset.trailEndLongitude), point.longitude);
+          near(Number(h.container.dataset.trailEndLatitude), point.latitude);
+        }
       }
       assert.equal(h.frames.size, 0);
       assert.equal(h.layer.getPosition().timestamp, target);
     }
+  } finally { h.layer.destroy(); }
+});
+
+
+test('a stopped tail retracts into the dot, fades away and leaves no idle animation', () => {
+  const h = animatedRouteHarness({ initialTime: 10 * HOUR });
+  try {
+    h.layer.setTime(11 * HOUR);
+    for (let i = 0; i < 100 && !h.layer.getPlayback().settled; i++) h.step();
+    const position = h.layer.getPosition(), publications = h.positions.length;
+    const initialLength = Number(h.container.dataset.trailTravel);
+    assert.ok(initialLength > 0);
+    assert.equal(h.frames.size, 1, 'one finite drain continues after arrival');
+    h.step();
+    const length = Number(h.container.dataset.trailTravel);
+    assert.ok(length < initialLength);
+    assert.equal(h.container.dataset.trailDraining, 'true');
+    h.step();
+    assert.ok(Number(h.container.dataset.trailTravel) < length);
+    assert.equal(h.positions.length, publications, 'draining never moves or republishes the parked point');
+    assert.deepEqual(h.layer.getPosition(), position);
+    h.settle();
+    assert.equal(h.container.dataset.routePointCount, '0');
+    assert.equal(h.container.dataset.trailTravel, '0');
+    assert.equal(h.container.dataset.trailDraining, 'false');
+    assert.equal(h.frames.size, 0);
+    h.step();
+    assert.equal(h.positions.length, publications);
   } finally { h.layer.destroy(); }
 });

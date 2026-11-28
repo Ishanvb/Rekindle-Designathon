@@ -1,4 +1,5 @@
 import { createGlobeNight } from './globe-night.js';
+import { globeViewForMap } from './globe-view.js';
 // Real-time sunlight on the globe: the atmosphere glows on the side the sun is
 // actually on, and the night hemisphere is shaded. Pure helpers are exported for tests.
 
@@ -118,7 +119,7 @@ function nightCap(sun, elevation, steps) {
   return polygons;
 }
 
-/** Forty-eight subtle twilight caps, clipped even at equinox and the poles. */
+/** Legacy geometry reference for seam tests; runtime night lighting uses the GPU renderer. */
 export function nightFeatures(sun, steps = 180) {
   const count = Math.max(36, Math.min(720, Math.round(steps) || 180));
   return { type: 'FeatureCollection', features: TWILIGHT_STEPS.map(elevation => ({
@@ -128,7 +129,6 @@ export function nightFeatures(sun, steps = 180) {
 }
 
 const DAY_MS = 86_400_000;
-export const GLOBE_SUN_MAX_ZOOM = 7;
 
 function timeValue(value) {
   if (value === null || value === undefined) return null;
@@ -180,7 +180,7 @@ export function installSunlight(map, {
   let timelineTime = null, phaseOffset = 0, frame = 0, blend = null;
   let disposed = false, styled = false, lastGlobeVisible = null;
   const container = map.getContainer?.(), night = createNight(map);
-  const globeVisible = () => map.getZoom() < GLOBE_SUN_MAX_ZOOM;
+  const globeVisible = () => globeViewForMap(map).visibility > 0;
   const currentTarget = () => {
     const next = timelineSunState(timelineTime, now());
     return { ...next, longitude: timelineTime !== null ? next.longitude + phaseOffset
@@ -259,6 +259,8 @@ export function installSunlight(map, {
   };
   map.on('style.load', addLayers);
   if (map.isStyleLoaded()) addLayers();
+  const onMove = () => { if (globeVisible() !== lastGlobeVisible) onMoveEnd({ timelineFollow: true }); };
+  map.on('move', onMove);
   map.on('moveend', onMoveEnd);
   const timer = setInterval(() => {
     if (frame || disposed) return;
@@ -267,7 +269,7 @@ export function installSunlight(map, {
   function destroy() {
     if (disposed) return;
     disposed = true; stopAnimation(); clearInterval(timer);
-    map.off('moveend', onMoveEnd); map.off('style.load', addLayers); night.destroy();
+    map.off('move', onMove); map.off('moveend', onMoveEnd); map.off('style.load', addLayers); night.destroy();
   }
   return { setTimelineTime, destroy };
 }

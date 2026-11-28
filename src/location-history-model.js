@@ -173,6 +173,15 @@ export function historyTrail(history, time, options) {
   return trailFor(prepareHistorySamples(history?.samples || history), time, options);
 }
 
+/** A short visual tail, roughly 70 screen pixels, rather than a multi-day route map. */
+export function travelTailLength(position, zoom = 12) {
+  const metresPerPixel = 40_075_016.7 * Math.cos(clamp(position?.latitude || 0, -85, 85) * RAD)
+    / (512 * 2 ** (Number.isFinite(zoom) ? zoom : 12));
+  const flight = position?.mode === 'flight' && position.altitude > 0;
+  return clamp(metresPerPixel * 70, flight ? 20_000 : 120,
+    flight ? 1_600_000 : position?.mode === 'drive' ? 3500 : 1500);
+}
+
 /** Prepare the data once for repeated gesture frames without sorting/copying each time. */
 export function createHistoryModel(history) {
   const points = prepareHistorySamples(history?.samples || history);
@@ -185,6 +194,19 @@ export function createHistoryModel(history) {
     const length = to.mode === 'stay' ? 0 : to._path?.length ?? distanceMeters(points[index - 1], to);
     travel.push(travel.at(-1) + length);
   }
+  // Cursor boundaries let each short tail stop exactly at a runway without
+  // sampling beyond the mode change or scanning the whole itinerary per frame.
+  const flights = points.flatMap((point, index) => index && point.mode === 'flight' && travel[index] > travel[index - 1]
+    ? [{ start: travel[index - 1], end: travel[index] }] : []);
+  const boundaryIndex = (key, value, inclusive) => {
+    let low = 0, high = flights.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (flights[middle][key] < value || (inclusive && flights[middle][key] === value)) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
   function cursorAtTime(time) {
     if (!points.length) return 0;
     if (time === null || time === undefined) return travel.at(-1);
@@ -209,5 +231,49 @@ export function createHistoryModel(history) {
     const t = length ? clamp((cursor - travel[low]) / length, 0, 1) : 0;
     return points[low].timestamp + (points[low + 1].timestamp - points[low].timestamp) * t;
   }
-  return { atTime: time => atTime(points, time), trail: (time, options) => trailFor(points, time, options), cursorAtTime, timeAtCursor };
+  function tail(time, { lengthMeters = 1500, direction = 1 } = {}) {
+    const empty = { type: 'FeatureCollection', features: [] };
+    const head = atTime(points, time);
+    if (!head?.historical || points.length < 2 || !Number.isFinite(lengthMeters) || lengthMeters <= 0) return empty;
+    const cursor = cursorAtTime(time), sign = direction < 0 ? -1 : 1;
+    let endCursor = clamp(cursor - sign * lengthMeters, 0, travel.at(-1));
+    const flight = head.mode === 'flight' && head.altitude > 0;
+    if (flight) {
+      const leg = flights[boundaryIndex('start', cursor, true) - 1];
+      if (leg) endCursor = clamp(endCursor, leg.start, leg.end);
+    } else if (sign > 0) {
+      const previousFlight = flights[boundaryIndex('end', cursor, true) - 1];
+      if (previousFlight) endCursor = Math.max(endCursor, previousFlight.end);
+    } else {
+      const nextFlight = flights[boundaryIndex('start', cursor, false)];
+      if (nextFlight) endCursor = Math.min(endCursor, nextFlight.start);
+    }
+    const distance = Math.abs(endCursor - cursor);
+    if (distance < .1) return empty;
+    const coordinate = point => [point.longitude, point.latitude, flight ? point.altitude || 0 : 0];
+    const coordinates = [coordinate(head)];
+    // Even distance samples bound work and remove the distracting street-by-street
+    // mesh, while still taking every sample from the actual cached route.
+    const steps = Math.min(72, Math.max(8, Math.ceil(distance / (flight ? 25_000 : 18))));
+    for (let index = 1; index <= steps; index++) {
+      const point = atTime(points, timeAtCursor(cursor + (endCursor - cursor) * index / steps));
+      const next = coordinate(point), previous = coordinates.at(-1);
+      if (distanceMeters(asPoint(previous), point) > .01) coordinates.push(next);
+    }
+    if (coordinates.length < 2) return empty;
+    const parts = splitAntimeridian(coordinates.reverse());
+    const lengths = parts.map(part => part.slice(1).reduce((sum, point, index) =>
+      sum + distanceMeters(asPoint(part[index]), asPoint(point)), 0));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    let travelled = 0;
+    return { type: 'FeatureCollection', features: parts.map((part, index) => {
+      const progressStart = total ? travelled / total : 0;
+      travelled += lengths[index];
+      return { type: 'Feature', properties: { demo: true, mode: flight ? 'flight' : 'walk',
+        recency: 1, progressStart, progressEnd: total ? travelled / total : 1 },
+        geometry: { type: 'LineString', coordinates: part } };
+    }) };
+  }
+  return { atTime: time => atTime(points, time), trail: (time, options) => trailFor(points, time, options),
+    tail, cursorAtTime, timeAtCursor };
 }
