@@ -128,3 +128,5 @@ Corrected-entrance verification: browser checks confirm the real app globe and s
 
 
 AI-assisted refinement: trimmed sign-in copy, removed the Google account and success screens, added automatic six-digit verification/entry, reused shared glass button materials, increased action height and temporarily brightened/saturated the real onboarding map. Browser verification covered both entry routes and incorrect/correct code handling. Account services remain simulated.
+
+AI-assisted revision (2026-11-28): restored the prior compact pair/triangle/square Friends cluster layouts at the user's request, replacing the single-photo ring/count label. The shared cluster button and group-zoom interaction are retained.

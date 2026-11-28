@@ -130,6 +130,16 @@ test('Friends markers do no personal-map projection work and unchanged historica
       assert.doesNotMatch(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
       assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /<img|icon-user/);
     }
+    const clusters = [...h.activeMarkers].filter(marker => marker.element.className === 'loc-cluster');
+    assert.ok(clusters.length, 'the Friends fixture produces compact groups');
+    for (const { element } of clusters) {
+      const members = element.dataset.members.split('|').length;
+      const layout = members === 2 ? 'pair' : members === 3 ? 'triangle' : 'square';
+      assert.match(element.innerHTML, new RegExp(`data-layout="${layout}"`));
+      assert.equal((element.innerHTML.match(/class="loc-cluster-person"/g) || []).length, members > 4 ? 3 : members);
+      assert.doesNotMatch(element.innerHTML, /loc-cluster-face|loc-cluster-label/);
+      if (members > 4) assert.match(element.innerHTML, new RegExp(`loc-cluster-more">\\+${members - 3}<`));
+    }
     h.clearWork();
     for (let index = 0; index < 20; index++) { h.map.fire('move'); h.flush(); }
     assert.deepEqual(h.work, { writes: 0, projects: 0, offsets: 0, positions: 0 });

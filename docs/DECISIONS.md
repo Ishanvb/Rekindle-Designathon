@@ -527,3 +527,7 @@ Keep the refined geographic map, single atmosphere, smooth travel tail and blue 
 The intro heading is “Keep your memories close.” Email uses “Sign in,” Email address and Continue; verification uses “Enter code,” the address, six fields and a concise demo-code hint. The Google account-choice and welcome/success screens are removed; its demo action enters immediately. The code validates on the sixth digit or a complete paste, shows only an inline error on mismatch, and enters after a 180ms green border response (immediately with reduced motion). Back/Skip/page exit cancel pending entry. This remains a local simulation, with no OAuth/email API.
 
 Buttons are 64px high; the email action and 52px Back use the shared glass class. Onboarding temporarily applies brighter saturated land/ocean paint to the existing map and a small canvas brightness/saturation boost. The original paint values and full app camera return on entry. No map asset or production account behavior changes.
+
+## 2026-11-28 — Restore compact multi-avatar Friends clusters
+
+**Confirmed requirement:** restore the earlier collapsed group treatment: two profile pictures side by side, three in a triangle, four in a square, and a +N fourth slot for larger groups. The cluster keeps the same 42px footprint as a single person marker. This supersedes the single representative photo with curved count/distance label. Each face retains its accent border. The entire group remains one button that zooms to frame everyone before individual selection. Retain marker/projection caches and scope cleanup.

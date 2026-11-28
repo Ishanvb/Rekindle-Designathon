@@ -91,3 +91,7 @@ Read [PERFORMANCE](docs/PERFORMANCE.md) before changing rendering/input hot path
 ## Integration priority — performance and teammates (2026-11-28)
 
 Keep the refined geographic map, single atmosphere, smooth travel tail and blue self-location dot as the baseline. Teammate stick figures apply to Friends; the historical GPU endpoint and current self marker both remain blue so flights and ground travel use one aligned endpoint. Keep the latest right-end All dot and tap-to-jump timeline, original media-tile chooser icons with immediate selection, and photo-first stack previews. Place entries, voice playback and handleable prints share the geographic model view; verified models stay inside MapLibre, with no separate model canvas. Preserve lazy loading and cleanup.
+
+## Latest Friends cluster appearance (2026-11-28)
+
+Restore compact multi-avatar groups in a fixed 42px footprint: side-by-side pair, triangular triple, 2×2 four-person grid, then three faces and a +N fourth slot. This supersedes the single representative photo with curved count/distance text. Preserve each face's accent colour, one shared group tap target, group framing before individual selection, and idle marker caches.

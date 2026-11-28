@@ -1,5 +1,4 @@
 import { Marker } from '../assets/vendor/maplibre-gl.mjs';
-import { clusterLabel, clusterFace } from './cluster-label.js';
 import { DEMO_FRIENDS, SIMULATED_SELF } from './demo-friends.js';
 import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from './location-model.js';
 import { viewForZoom } from './tilt.js';
@@ -213,23 +212,14 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     { autoTilt: true, friendCluster: true });
   }
 
-  // Zoomed out, a group is one friend's photo in a thin coloured ring, with
-  // "4+ friends · 1.2 miles away" (or "· with you") curved around the top. The arc
-  // starts at the bottom, so even a long label centred on the top never clips.
-  let clusterLabelId = 0;
+  // Keep every face visible inside the same compact footprint: pair, triangle,
+  // square, then a count in the fourth slot for larger groups.
   function renderCluster(element, members) {
-    const face = clusterFace(members);
-    const { count, distance } = clusterLabel(members, self);
-    const text = `${count} · ${distance}`;
-    const signature = `${face.id}:${face.photo || ''}|${text}`;
-    // The whole circle is a single button; the label is decoration (aria-label says it).
+    const { visible, overflow, layout } = clusterPreview(members);
+    const signature = members.map(person => `${person.id}:${person.photo || ''}:${person.color}`).join('|');
     if (element.dataset.members === signature) return;
     element.dataset.members = signature;
-    const pathId = element.dataset.pathId || (element.dataset.pathId = `loc-cluster-arc-${++clusterLabelId}`);
-    element.innerHTML = `<span class="loc-cluster-pin loc-cluster-pin--ring" aria-hidden="true">`
-      + `<span class="loc-cluster-face" style="--tint:${escapeHtml(face.color)}">${avatarHtml(face)}</span>`
-      + `<svg class="loc-cluster-label" viewBox="0 0 100 100"><defs><path id="${pathId}" d="M 50,83 a 33,33 0 1,1 0,-66 a 33,33 0 1,1 0,66"/></defs>`
-      + `<text><textPath href="#${pathId}" startOffset="50%" text-anchor="middle"><tspan>${escapeHtml(count)}</tspan><tspan class="loc-cluster-dot"> · </tspan><tspan>${escapeHtml(distance)}</tspan></textPath></text></svg></span>`;
+    element.innerHTML = `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
   }
 
   function updateClusters() {
@@ -299,8 +289,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
       const element = marker.getElement();
       renderCluster(element, members);
       if (element.inert) element.inert = false;
-      const label = clusterLabel(members, self);
-      const accessible = `${label.count}, ${label.distance}: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Zoom in to see everyone.`;
+      const accessible = `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Zoom in to see everyone.`;
       if (element.getAttribute('aria-label') !== accessible) element.setAttribute('aria-label', accessible);
       const location = map.unproject([cx, cy]);
       moveMarker(marker, location.lng, location.lat);
