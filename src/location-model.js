@@ -83,8 +83,41 @@ export function clusterPoints(points, radius) {
   return groups.map(group => group.ids);
 }
 
-/** A compact row keeps people recognizable and counts only those not pictured. */
+/** Compact circle layouts keep a fourth slot for overflow when needed. */
 export function clusterPreview(members, limit = 4) {
-  const count = Math.max(1, Math.floor(limit));
-  return { visible: members.slice(0, count), overflow: members.slice(count) };
+  const slots = Math.max(2, Math.floor(limit));
+  const layout = members.length <= 1 ? 'single' : members.length === 2 ? 'pair' : members.length === 3 ? 'triangle' : 'square';
+  if (members.length <= slots) return { visible: members.slice(), overflow: [], layout };
+  return { visible: members.slice(0, slots - 1), overflow: members.slice(slots - 1), layout };
+}
+
+/** Smallest longitude interval containing a group, including date-line neighbors. */
+export function locationClusterBounds(members) {
+  const points = members.filter(person => Number.isFinite(person.longitude) && Math.abs(person.longitude) <= 180
+    && Number.isFinite(person.latitude) && Math.abs(person.latitude) <= 90);
+  if (!points.length) return null;
+  const longitudes = points.map(person => ((person.longitude % 360) + 360) % 360).sort((a, b) => a - b);
+  let gapIndex = 0, largestGap = -1;
+  for (let index = 0; index < longitudes.length; index++) {
+    const next = index === longitudes.length - 1 ? longitudes[0] + 360 : longitudes[index + 1];
+    if (next - longitudes[index] > largestGap) { largestGap = next - longitudes[index]; gapIndex = index; }
+  }
+  let west = longitudes[(gapIndex + 1) % longitudes.length];
+  let east = longitudes[gapIndex];
+  if (east < west) east += 360;
+  if (west >= 180) { west -= 360; east -= 360; }
+  return [[west, Math.min(...points.map(person => person.latitude))],
+    [east, Math.max(...points.map(person => person.latitude))]];
+}
+
+/** Screen-space separation for coincident people; never changes their coordinates. */
+export function locationFanOffsets(count) {
+  const total = Math.max(0, Math.floor(count));
+  const columns = Math.min(3, total);
+  const rows = Math.ceil(total / (columns || 1));
+  return Array.from({ length: total }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const rowCount = Math.min(columns, total - row * columns);
+    return [(index % columns - (rowCount - 1) / 2) * 64, (row - (rows - 1) / 2) * 66];
+  });
 }

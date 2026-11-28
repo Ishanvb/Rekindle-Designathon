@@ -1,3 +1,7 @@
+import { groupMemoryPoints, memoryFanOffsets, facesCamera } from './memory-stacks.js';
+import { distanceMeters } from './location-model.js';
+import { viewForZoom } from './tilt.js';
+
 const artwork = name => new URL(`../assets/media/${name}.svg`, import.meta.url).href;
 const TYPES = new Set(['photo', 'note', 'audio', 'video']);
 
@@ -53,6 +57,11 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   let destroyed = false;
   let selectedDate = null;
   let interactive = true;
+  let mapContext = null;
+  let clusterFrame = 0;
+  let expandedIds = new Set();
+  let expansionZoom = 0;
+  const stacks = new Map();
   let resolveDestroyed;
   const destroyedSignal = new Promise(resolve => { resolveDestroyed = resolve; });
   const mapContainer = screen.querySelector('#map');
@@ -60,21 +69,129 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   function syncScope() {
     const scope = screen.dataset.mapScope || 'personal';
     for (const record of records) {
-      const visible = record.scope === scope && (!selectedDate || record.memory.experienceDate === selectedDate);
-      record.element.inert = !visible || !interactive;
-      if (record.visible === visible) continue;
-      record.visible = visible;
-      record.element.setAttribute('aria-hidden', String(!visible));
-      record.element.dataset.visible = String(visible);
+      record.eligible = record.scope === scope && (!selectedDate || record.memory.experienceDate === selectedDate);
     }
+    updateClusters();
   }
   mapContainer?.addEventListener('map-scope-change', syncScope);
 
   function setDate(date) {
+    expandedIds.clear();
     selectedDate = date || null;
     syncScope();
   }
-  function setInteractive(value) { interactive = Boolean(value); syncScope(); }
+  function setInteractive(value) { interactive = Boolean(value); expandedIds.clear(); syncScope(); }
+
+  function setRecordVisible(record, visible) {
+    record.element.inert = !visible || !interactive;
+    if (record.visible === visible) return;
+    record.visible = visible;
+    record.element.setAttribute('aria-hidden', String(!visible));
+    record.element.dataset.visible = String(visible);
+  }
+
+  function openStack(members) {
+    if (!interactive || !mapContext) return;
+    const map = mapContext.controller.map;
+    const first = members[0].memory.location;
+    // Anchor on a real member, not a projected average that may lie in space.
+    expandedIds = new Set(members.map(record => record.key));
+    expansionZoom = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), Math.min(17.5, map.getZoom() + 2.8)));
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.stop();
+    map.easeTo({ center: [first.longitude, first.latitude], zoom: expansionZoom,
+      ...viewForZoom({ zoom: expansionZoom, fromZoom: map.getZoom(), bearing: map.getBearing() }),
+      duration: reduced ? 0 : 680, essential: false }, { memoryStack: true, autoTilt: true });
+    updateClusters();
+  }
+
+  function updateClusters() {
+    clusterFrame = 0;
+    if (destroyed || !mapContext) return;
+    const { controller: { map }, Marker } = mapContext;
+    const zoom = map.getZoom(), center = map.getCenter();
+    const points = interactive ? records.filter(record => record.eligible)
+      .filter(record => zoom >= 6 || facesCamera(record.memory.location, center))
+      .map(record => ({ record, ...map.project([record.memory.location.longitude, record.memory.location.latitude]) }))
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)) : [];
+    const groups = groupMemoryPoints(points);
+    const clustered = new Set(), offsets = new Map(), live = new Set();
+    for (const group of groups) {
+      if (group.length < 2) continue;
+      const members = group.map(point => point.record);
+      const samePlace = members.every(record => distanceMeters(members[0].memory.location, record.memory.location) < 25);
+      const expanded = members.every(record => expandedIds.has(record.key)) && zoom >= expansionZoom - .05
+        && (samePlace || zoom >= 17.4);
+      if (expanded) {
+        memoryFanOffsets(members.length).forEach((offset, index) => offsets.set(members[index],
+          [offset[0] + group[0].x - group[index].x, offset[1] + group[0].y - group[index].y]));
+        continue;
+      }
+      const key = members.map(record => record.key).sort().join('|');
+      live.add(key);
+      members.forEach(record => clustered.add(record));
+      let stack = stacks.get(key);
+      if (!stack) {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'memory-stack';
+        element.dataset.memoryCount = String(members.length);
+        element.setAttribute('aria-label', `${members.length} memories. Zoom in to explore`);
+        const fan = document.createElement('span');
+        fan.className = 'memory-stack__frames';
+        members.slice(0, 3).reverse().forEach((record, index) => {
+          const tile = createMediaTile(record.memory);
+          tile.style.setProperty('--stack-layer', String(index));
+          fan.append(tile);
+        });
+        const count = document.createElement('span');
+        count.className = 'memory-stack__count';
+        count.textContent = String(members.length);
+        count.setAttribute('aria-hidden', 'true');
+        element.append(fan, count);
+        element.addEventListener('click', event => { event.stopPropagation(); openStack(members); });
+        const marker = new Marker({ element, anchor: 'bottom', offset: [0, -14],
+          pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
+          .setLngLat([members[0].memory.location.longitude, members[0].memory.location.latitude]).addTo(map);
+        stack = { marker, element };
+        stacks.set(key, stack);
+      }
+      stack.element.inert = !interactive;
+    }
+    for (const [key, stack] of stacks) {
+      if (!live.has(key)) { stack.marker.remove(); stacks.delete(key); }
+    }
+    for (const record of records) {
+      const offset = offsets.get(record) || [0, -14];
+      const offsetKey = offset.join(',');
+      if (record.offsetKey !== offsetKey) {
+        record.marker.setOffset(offset);
+        record.offsetKey = offsetKey;
+      }
+      record.element.classList.toggle('is-fanned', offsets.has(record));
+      record.element.dataset.clustered = String(clustered.has(record));
+      setRecordVisible(record, record.eligible && !clustered.has(record));
+    }
+    if (mapContainer) {
+      mapContainer.dataset.memoryStacks = String(stacks.size);
+      mapContainer.dataset.expandedMemories = String(offsets.size);
+    }
+  }
+
+  function scheduleClusters() {
+    if (!destroyed && !clusterFrame) clusterFrame = requestAnimationFrame(updateClusters);
+  }
+  function onMapStart(event) {
+    if (event.memoryStack) return;
+    expandedIds.clear();
+  }
+  function attachMap(context) {
+    if (mapContext) return;
+    mapContext = context;
+    context.controller.map.on('move', scheduleClusters);
+    context.controller.map.on('moveend', scheduleClusters);
+    context.controller.map.on('movestart', onMapStart);
+  }
 
   const getMemories = () => records.map(record => record.memory);
 
@@ -128,6 +245,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   }
 
   function addMarker(memory, { controller, Marker }, { hidden = false } = {}) {
+    attachMap({ controller, Marker });
     const { longitude, latitude } = memory.location || {};
     if (![longitude, latitude].every(Number.isFinite) || Math.abs(latitude) > 90) {
       throw new TypeError('A memory needs a valid geographic location.');
@@ -142,16 +260,18 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     element.setAttribute('aria-label', `${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
     element.addEventListener('click', event => {
       event.stopPropagation();
-      if (element.dataset.visible === 'true') onSelect?.(memory, element);
+      if (interactive && element.dataset.visible === 'true' && element.dataset.clustered !== 'true') onSelect?.(memory, element);
     });
     if (hidden) element.style.visibility = 'hidden';
     const motion = document.createElement('span');
     motion.className = 'memory-pin-motion';
     motion.append(createMediaTile(memory));
     element.append(motion);
-    const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
+    // Keep the geographic point visible beneath the floating memory frame,
+    // particularly when the user's history dot is at that same place.
+    const marker = new Marker({ element, anchor: 'bottom', offset: [0, -14], pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
       .setLngLat([longitude, latitude]).addTo(controller.map);
-    const record = { memory, element, marker, scope: memory.scope || 'personal' };
+    const record = { memory, element, marker, key: memory.id || `session-${records.length}`, scope: memory.scope || 'personal' };
     records.push(record);
     if (memory.id) recordIds.add(memory.id);
     for (const value of [memory.src, memory.thumbnail]) {
@@ -309,6 +429,14 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    cancelAnimationFrame(clusterFrame);
+    if (mapContext) {
+      mapContext.controller.map.off('move', scheduleClusters);
+      mapContext.controller.map.off('moveend', scheduleClusters);
+      mapContext.controller.map.off('movestart', onMapStart);
+    }
+    for (const stack of stacks.values()) stack.marker.remove();
+    stacks.clear();
     resolveDestroyed();
     clearDraft();
     for (const operation of activeFlights) operation.cancel();

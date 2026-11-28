@@ -1,64 +1,57 @@
-import { isCalendarDate, localToday, formatDate } from './model.js';
+import { isCalendarDate, localToday, formatDate, MIN_DATE, MAX_DATE } from './model.js';
 
 const DAY = 86_400_000;
-export const DAY_SPACING = 34;
+export const DAY_SPACING = 22;
 const dateNumber = value => Date.parse(`${value}T12:00:00Z`);
+const supportedDate = value => isCalendarDate(value) && value >= MIN_DATE && value <= MAX_DATE;
 
 /** Dates are experience dates, never upload timestamps. Undated records remain in All. */
 export function memoriesOnDay(memories, date) {
   return date === null ? [...memories] : memories.filter(memory => memory.experienceDate === date);
 }
 
-/** A bounded-width gap records real elapsed days without thousands of empty stops. */
-export function buildTimeline(memories) {
+/** Every calendar day has a stop, including days represented only by location history. */
+export function buildTimeline(memories, { startDate, endDate } = {}) {
+  if ((startDate !== undefined || endDate !== undefined) && (!supportedDate(startDate) || !supportedDate(endDate))) {
+    throw new TypeError(`Timeline range needs calendar dates from ${MIN_DATE} through ${MAX_DATE}`);
+  }
+  if (startDate > endDate) throw new RangeError('Timeline start date must not follow its end date');
   const counts = new Map();
   for (const memory of memories) {
-    if (!isCalendarDate(memory.experienceDate)) continue;
+    if (!supportedDate(memory.experienceDate)) continue;
     counts.set(memory.experienceDate, (counts.get(memory.experienceDate) || 0) + 1);
   }
   const dates = [...counts.keys()].sort();
+  const first = [startDate, dates[0]].filter(Boolean).sort()[0];
+  const last = [endDate, dates.at(-1)].filter(Boolean).sort().at(-1);
   const stops = [];
-  const gaps = [];
   let x = 0;
-  for (let index = 0; index < dates.length; index++) {
-    if (index) {
-      const emptyDays = Math.round((dateNumber(dates[index]) - dateNumber(dates[index - 1])) / DAY) - 1;
-      if (emptyDays > 0) {
-        const width = Math.min(90, 44 + Math.log2(emptyDays + 1) * 6);
-        gaps.push({ x: x + DAY_SPACING / 2 + width / 2, width, days: emptyDays,
-          after: dates[index - 1], before: dates[index] });
-        x += width;
-      }
-      x += DAY_SPACING;
+  if (first && last) {
+    const from = dateNumber(first);
+    const through = dateNumber(last);
+    for (let time = from; time <= through; time += DAY) {
+      const date = new Date(time);
+      const calendar = date.toISOString().slice(0, 10);
+      x = stops.length * DAY_SPACING;
+      stops.push({ date: calendar, count: counts.get(calendar) || 0, x, weekStart: date.getUTCDay() === 1 });
     }
-    stops.push({ date: dates[index], count: counts.get(dates[index]), x });
   }
-  if (stops.length) x += 48;
+  if (stops.length) x += 34;
   stops.push({ date: null, count: memories.length, x });
-  return { stops, gaps, width: x };
+  return { stops, width: x };
 }
 
 export function nearestTimelineStop(stops, position) {
-  let closest = 0;
-  let distance = Infinity;
-  for (let index = 0; index < stops.length; index++) {
-    const next = Math.abs(stops[index].x - position);
-    if (next < distance) { distance = next; closest = index; }
-  }
-  return closest;
+  if (stops.length < 2) return 0;
+  const last = stops.length - 1;
+  if (position > (stops[last].x + stops[last - 1].x) / 2) return last;
+  return Math.max(0, Math.min(last - 1, Math.round(position / DAY_SPACING)));
 }
 
 export function nearestDateStop(stops, date) {
   if (!isCalendarDate(date)) return stops.length - 1;
-  const number = dateNumber(date);
-  let closest = stops.length - 1;
-  let distance = Infinity;
-  for (let index = 0; index < stops.length; index++) {
-    if (stops[index].date === null) continue;
-    const next = Math.abs(dateNumber(stops[index].date) - number);
-    if (next < distance) { distance = next; closest = index; }
-  }
-  return closest;
+  if (stops.length < 2) return 0;
+  return Math.max(0, Math.min(stops.length - 2, Math.round((dateNumber(date) - dateNumber(stops[0].date)) / DAY)));
 }
 
 export function timelineDateLabel(date, today = localToday()) {
@@ -72,8 +65,7 @@ export function timelineScrubState({ stops }, position, today = localToday()) {
   const last = stops.length - 1;
   if (last < 1 || position >= stops[last].x) return { date: null, phase: 0 };
   const bounded = Math.max(stops[0].x, position);
-  let before = 0;
-  while (before + 1 < stops.length && stops[before + 1].x <= bounded) before++;
+  const before = Math.min(last - 1, Math.floor(bounded / DAY_SPACING));
   const after = Math.min(last, before + 1);
   const start = stops[before];
   const end = stops[after];

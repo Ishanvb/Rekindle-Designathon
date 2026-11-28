@@ -2325,7 +2325,8 @@
         "text-halo-width": 1.4,
         "text-halo-blur": 0.4,
         "text-opacity": 1
-      }
+      },
+      "minzoom": 5
     },
     {
       "id": "water_name_line_label",
@@ -2390,7 +2391,8 @@
         "text-halo-width": 1.4,
         "text-halo-blur": 0.4,
         "text-opacity": 1
-      }
+      },
+      "minzoom": 5
     },
     {
       "id": "label_other",
@@ -2723,7 +2725,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 3,
+      "minzoom": 5,
       "filter": [
         "all",
         [
@@ -2825,7 +2827,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 3,
+      "minzoom": 5,
       "filter": [
         "all",
         [
@@ -2927,7 +2929,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 2,
+      "minzoom": 5,
       "maxzoom": 9,
       "filter": [
         "all",
@@ -2995,7 +2997,8 @@
           11.5,
           7,
           17
-        ]
+        ],
+        "visibility": "none"
       },
       "paint": {
         "text-color": "#f7faf6",
@@ -3077,7 +3080,8 @@
           11.5,
           5,
           17
-        ]
+        ],
+        "visibility": "none"
       },
       "paint": {
         "text-color": "#f7faf6",
@@ -3085,7 +3089,8 @@
         "text-halo-color": "rgba(14,36,24,0.82)",
         "text-halo-width": 1.4,
         "text-opacity": 1
-      }
+      },
+      "minzoom": 5
     },
     {
       "id": "label_country_1",
@@ -3159,7 +3164,8 @@
           11.5,
           4,
           17
-        ]
+        ],
+        "visibility": "none"
       },
       "paint": {
         "text-color": "#f7faf6",
@@ -3167,7 +3173,8 @@
         "text-halo-color": "rgba(14,36,24,0.82)",
         "text-halo-width": 1.4,
         "text-opacity": 1
-      }
+      },
+      "minzoom": 5
     }
   ],
   "name": "Rekindle Atlas",

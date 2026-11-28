@@ -51,9 +51,8 @@
   border-color:#070b10;
   background:radial-gradient(circle at 40% 35%,#101d2b,#070b12 48%,#020406 70%);
 }
-/* Same graduated filter stack as the bottom, reversed for the status-safe area.
-   Stop at the switcher's upper edge so product controls stay sharp. */
-.top-blur{position:absolute;inset:0 0 auto;height:76px;z-index:8;pointer-events:none}
+/* Keep system chrome sharp; a separate wash sits behind the top timeline. */
+.top-blur{position:absolute;inset:0 0 auto;height:236px;z-index:1;pointer-events:none}
 .top-blur>span{
   position:absolute;
   inset:0;
@@ -62,5 +61,4 @@
   mask-image:linear-gradient(to top,transparent var(--start),#000 var(--end));
   -webkit-mask-image:linear-gradient(to top,transparent var(--start),#000 var(--end));
 }
-.top-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#05080db3,#05080d33 55%,transparent)}
-.status-wash{display:none}
+.top-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#080b12df 0%,#080b12b8 22%,#080b1270 55%,#080b1220 82%,transparent 100%)}

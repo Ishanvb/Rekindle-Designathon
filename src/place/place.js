@@ -210,7 +210,7 @@ export function createPlaceView(screen, map) {
   // Tapping a real 3D building opens the place whose coordinate lies inside it.
   // Only places with entries, and only on My Map (entries are personal).
   map.on('click', 'buildings-3d', event => {
-    if (current || screen.dataset.mapScope !== 'personal') return;
+    if (current || screen.dataset.mapScope !== 'personal' || screen.classList.contains('creation-open')) return;
     const place = placeForBuildings(event.features ?? []);
     if (place) open(place);
   });

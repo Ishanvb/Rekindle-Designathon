@@ -30,26 +30,26 @@ svg{display:block;pointer-events:none}
 .home-indicator{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:133px;height:5px;border-radius:6px;background:#eef1f4;z-index:20;pointer-events:none}
 /* Overlapping masked filters ramp from a clear map into a soft lower edge.
    The whole treatment is decorative: pan, pinch and wheel pass through it. */
-.bottom-blur{position:absolute;inset:auto 0 0;height:186px;z-index:1;pointer-events:none}
+.bottom-blur{position:absolute;inset:auto 0 0;height:236px;z-index:1;pointer-events:none}
 .bottom-blur>span{position:absolute;inset:0;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end));-webkit-mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end))}
-.bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent,#080b124a 24%,#080b12d9 72%,#080b12f2)}
+.bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#080b12df 0%,#080b12b8 22%,#080b1270 55%,#080b1220 82%,transparent 100%)}
 /* Subtle liquid glass: dark translucent body, a faint sheen from the top-left,
    a soft gradient rim (::before) and gentle inner edge light. Keep highlights low. */
 .glass{background:radial-gradient(120% 90% at 30% -15%,#ffffff12,transparent 58%),var(--glass);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:0;box-shadow:inset 0 1px .5px #ffffff2e,inset 0 -1px .5px #ffffff0f,0 8px 24px -6px #0007,0 2px 6px #0004}
 .glass:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#ffffff47,#ffffff14 28%,#ffffff08 50%,#ffffff0d 72%,#ffffff2e);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
-.map-switcher{position:absolute;top:76px;left:50%;transform:translateX(-50%);width:230px;height:52px;padding:4px;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;border-radius:28px;z-index:5}
+.map-switcher{position:absolute;bottom:54px;left:50%;transform:translateX(-50%);width:222px;height:52px;padding:4px;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;border-radius:28px;z-index:5}
 .switcher-selection{position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/2);border-radius:23px;background:radial-gradient(120% 100% at 30% 0%,#ffffff21,#ffffff0f 65%);box-shadow:inset 0 1px .5px #ffffff2b,inset 0 0 0 1px #ffffff0a,0 2px 7px #0003;transition:transform .32s var(--ease);pointer-events:none}
 .screen[data-map-scope="friends"] .switcher-selection{transform:translateX(100%)}
 .map-segment{position:relative;min-width:0;min-height:44px;align-self:center;border-radius:23px;padding:0 8px;background:none;font-size:15px;letter-spacing:-.25px;color:#b9c0c8;white-space:nowrap;transition:color .2s}
 .map-segment[aria-checked="true"]{color:#fff}
 .map-segment:focus-visible{outline-offset:0}
-.profile-button{position:absolute;right:18px;top:78px;height:48px;width:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:4}
+.profile-button{position:absolute;left:16px;bottom:54px;height:52px;width:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:4}
 .profile-button>svg{width:23px;height:23px;color:#e6ebef}
 /* While the profile card is open the button stays lit, a step brighter than its pressed state. */
 .profile-button{transition:filter .2s}
 .profile-button[aria-expanded="true"]{filter:brightness(1.28)}
 .popover-dismiss{position:absolute;inset:58px 0 0;z-index:3;background:transparent;cursor:default}
-.profile-panel{position:absolute;z-index:6;top:140px;left:16px;right:16px;padding:22px 20px 26px;border-radius:32px;opacity:0;visibility:hidden;transform:translate(8px,-15px) scale(.93);transform-origin:90% 0;transition:opacity .2s,visibility .25s,transform .35s var(--ease);--glass:rgba(27,33,40,.9);max-height:calc(100% - 164px);overflow-y:auto;scrollbar-width:none}
+.profile-panel{position:absolute;z-index:6;bottom:120px;left:16px;right:16px;padding:22px 20px 26px;border-radius:32px;opacity:0;visibility:hidden;transform:translate(-8px,15px) scale(.93);transform-origin:8% 100%;transition:opacity .2s,visibility .25s,transform .35s var(--ease);--glass:rgba(27,33,40,.9);max-height:calc(100% - 200px);overflow-y:auto;scrollbar-width:none}
 .profile-panel.open{opacity:1;visibility:visible;transform:translate(0,0) scale(1)}
 .profile-heading{display:flex;align-items:center;gap:15px;padding:0 2px 20px}
 .profile-photo{position:relative;flex-shrink:0;width:64px;height:64px;border-radius:50%;padding:0;background:radial-gradient(120% 100% at 30% 0%,#ffffff1c,#ffffff08 70%);box-shadow:inset 0 1px .5px #ffffff26,inset 0 0 0 1px #ffffff0d;color:#c9d2da;display:flex;align-items:center;justify-content:center}
@@ -132,7 +132,7 @@ svg{display:block;pointer-events:none}
 .icon-user{--icon:url('../assets/icons/mingcute/user-3-fill.svg')}
 .icon-edit{--icon:url('../assets/icons/mingcute/pencil-fill.svg')}
 .icon-camera{--icon:url('../assets/icons/mingcute/camera-fill.svg')}
-.add-button{position:absolute;z-index:5;bottom:74px;right:22px;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;color:#f6f8fa;transition:background .2s,box-shadow .2s}
+.add-button{position:absolute;z-index:5;bottom:54px;right:16px;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;color:#f6f8fa;transition:background .2s,box-shadow .2s}
 .add-button .icon{width:27px;height:27px}
 .add-dismiss{position:absolute;inset:0;z-index:2;background:none}
 .add-tray{position:absolute;z-index:3;left:16px;right:16px;top:var(--creation-tray-top,864px);bottom:36px;contain:layout style;visibility:hidden;opacity:0;transition:top var(--sheet-time) var(--sheet-ease),opacity .25s,visibility 0s var(--sheet-time)}
@@ -161,5 +161,5 @@ svg{display:block;pointer-events:none}
 .sky-off .star{animation-play-state:paused}
 @keyframes star-breathe{0%,100%{opacity:var(--o)}50%{opacity:calc(var(--o) * .35)}}
 @keyframes star-blink{0%,38%,62%,100%{opacity:var(--o)}46%,54%{opacity:0}}
-.sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#a9d2ffcc 62.5%,#5f9cff66 66%,#3d74e033 73%,#2a4fb012 85%,transparent 100%)}
+.sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#80baff7a 62.5%,#4287db4d 66%,#2763cb26 73%,#2a4fb012 85%,transparent 100%)}
 .sky-off .sky-glow{display:none}

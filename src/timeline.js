@@ -1,26 +1,26 @@
-import { buildTimeline, nearestTimelineStop, nearestDateStop, timelineDateLabel, timelineScrubState } from './timeline-model.js';
+import { buildTimeline, nearestTimelineStop, nearestDateStop, timelineDateLabel, timelineScrubState, DAY_SPACING } from './timeline-model.js';
 import { formatDate } from './model.js';
 
-/** One tape of active days, one fixed cursor. Camera work is deferred until settling. */
-export function initTimeline(container, { onChange = () => {}, onSettle = () => {}, onScrub = () => {} } = {}) {
+/** A continuous daily ruler whose own marks grow into the centered selection. */
+export function initTimeline(container, { onChange = () => {}, onSettle = () => {}, onScrub = () => {},
+  requestFrame = callback => requestAnimationFrame(callback), cancelFrame = id => cancelAnimationFrame(id),
+  now = () => performance.now(),
+} = {}) {
   container.classList.add('memory-timeline');
   container.innerHTML = `
-    <button class="timeline-reset" type="button" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5.141 8.737c4.283-4.561 11.548-4.289 15.346.745a10 10 0 0 1 1.985 5.272c.03.405.082.872-.066 1.269-.437 1.178-2.068 1.317-2.701.234-.251-.428-.19-.884-.231-1.361l-.076-.59a7 7 0 0 0-1.054-2.661c-2.553-3.862-8.206-4.232-11.189-.659l2.863-.505c1.701-.222 2.429 1.945 1.02 2.771a1.5 1.5 0 0 1-.499.183L4.63 14.477a1.54 1.54 0 0 1-1.12-.248c-.328-.234-.529-.581-.617-.968L1.851 7.352l-.023-.27c.005-1.26 1.497-1.948 2.462-1.142.279.233.437.54.515.891Z"/></svg>Go back to All</button>
     <button class="timeline-date" type="button" aria-label="Choose a memory date">All</button>
     <input class="timeline-date-input" type="date" aria-label="Jump to a memory date" tabindex="-1" />
     <div class="timeline-rail" role="slider" tabindex="0" aria-label="Memory timeline" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="All memories" aria-describedby="timeline-help">
       <div class="timeline-tape" aria-hidden="true"></div>
-      <span class="timeline-cursor" aria-hidden="true"></span>
       <span class="timeline-edge timeline-edge--soft" aria-hidden="true"></span>
       <span class="timeline-edge timeline-edge--strong" aria-hidden="true"></span>
     </div>
-    <span class="sr-only" id="timeline-help">Swipe left for earlier memories, right for later. Arrow keys change day. End returns to All. Choose the date above to jump.</span>
+    <span class="sr-only" id="timeline-help">Swipe left for earlier days, right for later. Every day includes location history. Tap the ruler to return to All. Arrow keys change day. End or Enter returns to All. Choose the date above to jump.</span>
     <span class="sr-only timeline-announcement" role="status" aria-live="polite"></span>`;
   const rail = container.querySelector('.timeline-rail');
   const tape = container.querySelector('.timeline-tape');
   const dateLabel = container.querySelector('.timeline-date');
   const dateInput = container.querySelector('.timeline-date-input');
-  const resetButton = container.querySelector('.timeline-reset');
   const announcement = container.querySelector('.timeline-announcement');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
@@ -34,24 +34,114 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   let pointer = null;
   let destroyed = false;
   let visible = true;
-  let tickElements = [];
+  let tickElements = new Map();
+  let renderedWindow = '';
+  let range = {};
+  let memories = [];
   let previousScrub = null;
-  // Official MingCute Core Filled back-2.svg above, Apache-2.0 (local icon LICENSE).
-  // https://github.com/mingcute-design/mingcute-icons/blob/9dc7d3ad074fb16477096a6a8109a6467d0e2fe3/packages/svg/core-filled/back-2.svg
+  let inputTarget = 0;
+  let inputFrameAt = null;
+  let animationKind = null;
+  let wheelActive = false;
+  let scrubVelocity = 0;
+  let dateAnimation = null;
 
   const limit = value => Math.max(0, Math.min(model.width, value));
   const current = () => model.stops[selected];
   const scale = () => rail.getBoundingClientRect().width / rail.clientWidth || 1;
   const description = () => {
-    const gap = model.gaps.find(item => item.before === current().date);
-    return `${current().date ? formatDate(current().date) : 'All dates'}, ${current().count} ${current().count === 1 ? 'memory' : 'memories'}${gap ? `, after ${gap.days} days without memories` : ''}`;
+    const stop = current();
+    const content = stop.date && stop.count === 0 ? 'location history, no memories' : `${stop.count} ${stop.count === 1 ? 'memory' : 'memories'}`;
+    return `${stop.date ? formatDate(stop.date) : 'All dates'}, ${content}`;
   };
 
+  function renderTicks() {
+    const margin = rail.clientWidth / 2 + 44;
+    // Renew the small edge buffer in four-day chunks, preserving every mark
+    // that stays in view instead of rebuilding the tape during a gesture.
+    const first = Math.floor((position - margin) / (DAY_SPACING * 4)) * 4;
+    const last = Math.ceil((position + margin) / (DAY_SPACING * 4)) * 4;
+    const key = `${first}:${last}`;
+    if (renderedWindow === key) return;
+    renderedWindow = key;
+    const needed = new Set();
+    function retain(key, { x, height, alpha, className, outside = false, all = false, minor = false }) {
+      needed.add(key);
+      if (tickElements.has(key)) return;
+      const element = document.createElement('span');
+      element.className = className;
+      element.style.left = `${x}px`;
+      tape.append(element);
+      tickElements.set(key, { element, x, height, alpha, outside, all, minor, focus: null });
+    }
+    for (let index = Math.max(0, first); index <= Math.min(model.stops.length - 1, last); index++) {
+      const stop = model.stops[index];
+      retain(`day:${index}`, { x: stop.x,
+        height: stop.date === null ? 20 : stop.count ? Math.min(22, 17 + stop.count) : stop.weekStart ? 17 : 10,
+        alpha: stop.date === null ? .79 : .46, all: stop.date === null,
+        className: `timeline-tick${stop.date === null ? ' timeline-tick--all' : ''}` });
+    }
+    // Only the visible ruler neighborhood is mounted, even for decades of history.
+    const minorSpacing = DAY_SPACING / 3;
+    for (let index = first * 3; index <= last * 3; index++) {
+      const x = index * minorSpacing;
+      const outside = x < 0 || x > model.width;
+      if ((!outside && index % 3 === 0) || Math.abs(x - model.width) < minorSpacing) continue;
+      retain(`minor:${index}`, { x, height: 9, alpha: outside ? .15 : .29, outside, minor: true,
+        className: `timeline-minor${outside ? ' is-outside' : ''}` });
+    }
+    for (const [key, mark] of tickElements) {
+      if (needed.has(key)) continue;
+      mark.element.remove();
+      tickElements.delete(key);
+    }
+    const activeMarks = [...tickElements.values()].filter(mark => !mark.outside && !mark.minor).sort((a, b) => a.x - b.x);
+    for (let index = 0; index < activeMarks.length; index++) {
+      const mark = activeMarks[index];
+      mark.leftSpan = index ? mark.x - activeMarks[index - 1].x : DAY_SPACING;
+      mark.rightSpan = index < activeMarks.length - 1 ? activeMarks[index + 1].x - mark.x : DAY_SPACING;
+    }
+  }
+
+  function morphTicks() {
+    const allMark = tickElements.get(`day:${model.stops.length - 1}`);
+    const focusFor = mark => {
+      if (mark.outside || mark.minor) return 0;
+      const span = (position < mark.x ? mark.leftSpan : mark.rightSpan) * (mark.all ? 1 : 1.15);
+      const proximity = Math.max(0, 1 - Math.abs(mark.x - position) / span);
+      return proximity * proximity * (3 - 2 * proximity);
+    };
+    const allFocus = allMark ? focusFor(allMark) : 0;
+    for (const mark of tickElements.values()) {
+      // Adjacent day ticks share a broad handoff. Minor subdivisions stay quiet,
+      // avoiding three highlight pulses for every day crossed by the gesture.
+      // All retains its quiet white dot with no second gold mark beside it.
+      const focus = focusFor(mark) * (mark.all ? 1 : 1 - allFocus);
+      if (mark.focus !== null && Math.abs(mark.focus - focus) < .0001) continue;
+      mark.focus = focus;
+      // The physical tick carries the selection. Nothing is overlaid or hidden;
+      // neighboring marks trade their height and color continuously at the center.
+      const height = mark.height + ((mark.all ? 4 : 36) - mark.height) * focus;
+      const width = 2.5 + (mark.all ? 1.5 : 1) * focus;
+      const red = 245 + ((mark.all ? 255 : 246) - 245) * focus;
+      const green = 245 + ((mark.all ? 255 : 184) - 245) * focus;
+      const blue = 244 + ((mark.all ? 255 : 67) - 244) * focus;
+      const alpha = mark.alpha + (1 - mark.alpha) * focus;
+      mark.element.style.setProperty('--tick-height', `${height.toFixed(3)}px`);
+      mark.element.style.setProperty('--tick-width', `${width.toFixed(3)}px`);
+      mark.element.style.setProperty('--tick-color', `rgba(${red.toFixed(2)},${green.toFixed(2)},${blue.toFixed(2)},${alpha.toFixed(4)})`);
+    }
+  }
+
   function paint() {
+    renderTicks();
+    morphTicks();
     tape.style.transform = `translate3d(${rail.clientWidth / 2 - position}px,0,0)`;
     if (!visible || destroyed) return;
-    const scrub = timelineScrubState(model, position);
-    if (previousScrub?.date === scrub.date && previousScrub?.phase === scrub.phase) return;
+    const scrub = { ...timelineScrubState(model, position),
+      scrubVelocity, interacting: Boolean(pointer || wheelActive) };
+    if (previousScrub?.date === scrub.date && previousScrub?.phase === scrub.phase
+      && previousScrub?.scrubVelocity === scrub.scrubVelocity && previousScrub?.interacting === scrub.interacting) return;
     previousScrub = scrub;
     onScrub(scrub);
   }
@@ -64,16 +154,18 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   function select(index, { notify = true } = {}) {
     index = Math.max(0, Math.min(model.stops.length - 1, index));
     const previous = current()?.date;
-    tickElements[selected]?.classList.remove('is-current');
     selected = index;
     const stop = current();
-    tickElements[index]?.classList.add('is-current');
     dateLabel.textContent = timelineDateLabel(stop.date);
+    if (previous !== stop.date && !motion.matches) {
+      dateAnimation?.cancel();
+      dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
+        { duration: 140, easing: 'ease-out' });
+    }
     dateLabel.setAttribute('aria-label', `${stop.date ? formatDate(stop.date) : 'All memories'}. Choose a date`);
     dateInput.value = stop.date || model.stops.at(-2)?.date || '';
     dateInput.disabled = model.stops.length < 2;
     dateLabel.disabled = dateInput.disabled;
-    resetButton.hidden = stop.date === null;
     container.dataset.selection = stop.date || 'all';
     rail.setAttribute('aria-valuenow', String(index));
     rail.setAttribute('aria-valuemax', String(model.stops.length - 1));
@@ -82,8 +174,12 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   }
 
   function cancelMotion() {
-    cancelAnimationFrame(frame);
+    cancelFrame(frame);
     frame = 0;
+    animationKind = null;
+    inputFrameAt = null;
+    wheelActive = false;
+    scrubVelocity = 0;
     clearTimeout(wheelTimer);
     wheelTimer = 0;
   }
@@ -95,53 +191,79 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const target = model.stops[index].x;
     select(index, { notify });
     if (!animate || motion.matches || Math.abs(from - target) < .2) {
-      position = target;
+      position = inputTarget = target;
       paint();
       if (notify) announce();
       return;
     }
-    const started = performance.now();
-    function tick(now) {
-      const t = Math.min(1, (now - started) / 360);
-      // A critically damped settle retains velocity without an elastic wobble.
-      const eased = 1 - (1 - t) ** 4;
-      position = from + (target - from) * eased;
-      paint();
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else { frame = 0; if (notify) announce(); }
+    const started = now();
+    let previousAt = started;
+    animationKind = 'snap';
+    paint(); // Publish gesture release even before the first settling frame.
+    function tick(timestamp) {
+      const t = Math.min(1, (timestamp - started) / 160);
+      const eased = 1 - (1 - t) ** 3;
+      presentPosition(from + (target - from) * eased, (timestamp - previousAt) / 1000, t === 1);
+      previousAt = timestamp;
+      if (t < 1) frame = requestFrame(tick);
+      else { frame = 0; animationKind = null; inputTarget = position; if (notify) announce(); }
     }
-    frame = requestAnimationFrame(tick);
+    frame = requestFrame(tick);
   }
 
-  function updatePosition(value) {
-    const bounded = limit(value);
-    position = bounded + (value - bounded) * .16;
+  function presentPosition(value, dt, settled = false, selectNearest = false) {
+    const previousPhase = timelineScrubState(model, position).phase;
+    position = value;
+    const phase = timelineScrubState(model, position).phase;
+    const velocity = (phase - previousPhase) / Math.max(1 / 240, dt);
+    scrubVelocity = settled || !Number.isFinite(velocity) ? 0 : velocity;
+    if (selectNearest) select(nearestTimelineStop(model.stops, limit(position)));
     paint();
-    select(nearestTimelineStop(model.stops, bounded));
+  }
+
+  function chaseInput(timestamp) {
+    frame = 0;
+    const dt = inputFrameAt === null ? 1 / 60 : Math.max(1 / 240, Math.min(1 / 30, (timestamp - inputFrameAt) / 1000));
+    inputFrameAt = timestamp;
+    const delta = inputTarget - position;
+    const step = Math.sign(delta) * Math.min(Math.abs(delta) * (1 - Math.exp(-dt / .05)), 420 * dt);
+    const settled = Math.abs(delta - step) < .025;
+    presentPosition(settled ? inputTarget : position + step, dt, settled, true);
+    if (!settled) frame = requestFrame(chaseInput);
+    else { inputFrameAt = null; animationKind = null; }
+  }
+
+  function targetInput(value, dt = 1 / 60) {
+    const bounded = limit(value);
+    inputTarget = bounded + (value - bounded) * .12;
+    if (motion.matches) {
+      presentPosition(inputTarget, dt, false, true);
+      return;
+    }
+    if (!frame) { animationKind = 'input'; inputFrameAt = null; frame = requestFrame(chaseInput); }
   }
 
   listen(rail, 'pointerdown', event => {
-    if (!visible || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (!visible || pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
     cancelMotion();
     rail.setPointerCapture(event.pointerId);
     rail.focus({ preventScroll: true });
-    pointer = { id: event.pointerId, x: event.clientX, startedX: event.clientX, position,
-      lastTime: performance.now(), velocity: 0, moved: false };
+    pointer = { id: event.pointerId, startedX: event.clientX, position,
+      lastTime: now(), moved: false };
+    inputTarget = position;
     container.classList.add('is-scrubbing');
+    paint();
     event.preventDefault();
   });
 
   listen(rail, 'pointermove', event => {
     if (!pointer || pointer.id !== event.pointerId) return;
-    const now = performance.now();
-    const delta = (event.clientX - pointer.x) / scale();
-    const elapsed = Math.max(8, now - pointer.lastTime);
-    pointer.velocity = pointer.velocity * .55 + Math.max(-1.5, Math.min(1.5, delta / elapsed)) * .45;
-    pointer.x = event.clientX;
-    pointer.lastTime = now;
+    const timestamp = now();
+    const elapsed = Math.max(8, timestamp - pointer.lastTime);
+    pointer.lastTime = timestamp;
     pointer.moved ||= Math.abs(event.clientX - pointer.startedX) > 3;
     // Like a horizontal scrubber: dragging left selects older dates; All is its right endpoint.
-    updatePosition(pointer.position + (event.clientX - pointer.startedX) / scale());
+    targetInput(pointer.position + (event.clientX - pointer.startedX) / scale() * .72, elapsed / 1000);
     event.preventDefault();
   });
 
@@ -152,40 +274,42 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
     container.classList.remove('is-scrubbing');
     if (!gesture.moved && !cancelled) {
-      const rect = rail.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / scale();
-      snap(nearestTimelineStop(model.stops, position + x - rail.clientWidth / 2));
+      snap(model.stops.length - 1, { animate: false });
       return;
     }
-    const velocity = performance.now() - gesture.lastTime < 90 && !cancelled ? gesture.velocity : 0;
-    const projected = limit(position + (motion.matches ? 0 : velocity * 110));
-    snap(nearestTimelineStop(model.stops, projected));
+    // Settle only to the finger's final intent; release adds no extra days of
+    // momentum for the route playback to chase after the gesture has stopped.
+    snap(nearestTimelineStop(model.stops, limit(cancelled ? position : inputTarget)));
   }
   listen(rail, 'pointerup', event => release(event));
   listen(rail, 'pointercancel', event => release(event, true));
   listen(rail, 'lostpointercapture', event => release(event, true));
 
   listen(rail, 'wheel', event => {
-    if (!visible) return;
+    if (!visible || pointer) return;
     event.preventDefault();
     event.stopPropagation();
-    cancelMotion();
+    if (animationKind !== 'input') { cancelMotion(); inputTarget = position; }
+    clearTimeout(wheelTimer);
+    wheelActive = true;
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : -event.deltaY;
     const unit = event.deltaMode === 1 ? 12 : event.deltaMode === 2 ? 120 : 1;
-    updatePosition(position + Math.max(-90, Math.min(90, delta * unit * .55)));
-    wheelTimer = setTimeout(() => snap(nearestTimelineStop(model.stops, limit(position))), 110);
+    targetInput(inputTarget + Math.max(-56, Math.min(56, delta * unit * .32)));
+    wheelTimer = setTimeout(() => snap(nearestTimelineStop(model.stops, limit(inputTarget))), 95);
   }, { passive: false });
 
   listen(rail, 'keydown', event => {
     const moves = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 };
-    if (!(event.key in moves) && !['Home', 'End', 'Escape'].includes(event.key)) return;
+    const resetKeys = ['End', 'Escape', 'Enter', ' '];
+    if (!(event.key in moves) && event.key !== 'Home' && !resetKeys.includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    snap(event.key === 'Home' ? 0 : ['End', 'Escape'].includes(event.key) ? model.stops.length - 1 : selected + moves[event.key]);
+    snap(event.key === 'Home' ? 0 : resetKeys.includes(event.key) ? model.stops.length - 1 : selected + moves[event.key],
+      { animate: event.key in moves && Math.abs(moves[event.key]) === 1 });
   });
-  listen(resetButton, 'click', () => {
-    snap(model.stops.length - 1);
-    rail.focus({ preventScroll: true });
+  listen(rail, 'click', event => {
+    // Assistive activation has no pointer sequence; real taps reset on release.
+    if (event.detail === 0 && visible) snap(model.stops.length - 1, { animate: false });
   });
   listen(dateLabel, 'click', () => {
     try { dateInput.showPicker(); }
@@ -193,44 +317,28 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   });
   listen(dateInput, 'change', () => {
     if (!dateInput.value) return;
-    snap(nearestDateStop(model.stops, dateInput.value));
+    snap(nearestDateStop(model.stops, dateInput.value), { animate: false });
     rail.focus({ preventScroll: true });
   });
   const resize = new ResizeObserver(paint);
   resize.observe(rail);
 
-  function setMemories(memories) {
+  function rebuild(nextMemories = memories, nextRange = range) {
     if (destroyed) return;
+    const nextModel = buildTimeline(nextMemories, nextRange);
     const previous = current().date;
     cancelMotion();
-    model = buildTimeline(memories);
+    const captured = pointer?.id;
+    pointer = null;
+    if (captured !== undefined && rail.hasPointerCapture(captured)) rail.releasePointerCapture(captured);
+    container.classList.remove('is-scrubbing');
+    memories = [...nextMemories];
+    range = { ...nextRange };
+    model = nextModel;
     tape.replaceChildren();
-    tickElements = model.stops.map(stop => {
-      const tick = document.createElement('span');
-      tick.className = `timeline-tick${stop.date === null ? ' timeline-tick--all' : ''}`;
-      tick.style.left = `${stop.x}px`;
-      tick.style.setProperty('--tick-height', `${Math.min(22, 16 + stop.count)}px`);
-      tape.append(tick);
-      return tick;
-    });
-    // Fine scale marks give the ruler texture, without adding selectable empty days.
-    for (let x = -144; x <= model.width + 144; x += 8.5) {
-      const closeToDay = model.stops.some(stop => Math.abs(stop.x - x) < 5);
-      const insideGap = model.gaps.some(gap => Math.abs(gap.x - x) < gap.width / 2 - 4);
-      if (closeToDay || insideGap) continue;
-      const minor = document.createElement('span');
-      minor.className = 'timeline-minor';
-      minor.style.left = `${x}px`;
-      if (x < 0 || x > model.width) minor.classList.add('is-outside');
-      tape.append(minor);
-    }
-    for (const gap of model.gaps) {
-      const element = document.createElement('span');
-      element.className = 'timeline-gap';
-      element.style.left = `${gap.x}px`;
-      element.style.width = `${Math.min(62, gap.width - 10)}px`;
-      tape.append(element);
-    }
+    tickElements.clear();
+    renderedWindow = '';
+    previousScrub = null;
     dateInput.min = model.stops[0]?.date || '';
     dateInput.max = model.stops.at(-2)?.date || '';
     const match = model.stops.findIndex(stop => stop.date === previous);
@@ -242,10 +350,14 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     if (current().date !== previous) { onChange(current().date); announce(); }
   }
 
-  setMemories([]);
+  rebuild();
   return {
-    setMemories,
-    reset({ animate = true } = {}) { snap(model.stops.length - 1, { animate }); },
+    setMemories: values => rebuild(values),
+    setRange: (startDate, endDate) => rebuild(memories, { startDate, endDate }),
+    reset({ animate = false, notify = true } = {}) {
+      snap(model.stops.length - 1, { animate, notify });
+      if (!notify) announcement.textContent = description();
+    },
     getSelection: () => current().date,
     setVisible(value) {
       visible = Boolean(value);
@@ -267,6 +379,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     destroy() {
       destroyed = true;
       cancelMotion();
+      dateAnimation?.cancel();
       clearTimeout(hideTimer);
       listeners.abort();
       resize.disconnect();
