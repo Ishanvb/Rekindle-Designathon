@@ -14,7 +14,7 @@ Do not ask for geolocation implicitly. No user location, background tracking or 
 
 ### Map switcher
 
-The top-centre segmented control always shows **My Map** and **Friends**. Selecting either moves the active segment and updates the session scope while preserving the mounted map, geographic camera and zoom. There is no dropdown or expanding card. My Map is selected initially. Friends currently has no shared media or account data; do not populate it with fictional people or memories.
+The top-centre segmented control always shows **My Map** and **Friends**. Selecting either moves the active segment and updates the session scope while preserving the mounted map, geographic camera and zoom. There is no dropdown or expanding card. My Map is selected initially. Friends currently has no shared memory/account backend; it contains the teammate’s explicitly labelled demo people-location feature. My Map contains personal memories/places and never shows people locations.
 
 The switcher is a radio group with one selected item and one Tab stop. Arrow keys move between the choices; Home selects My Map and End selects Friends. Focus follows keyboard selection, and reduced motion removes the sliding animation. Scope switching is a local UI foundation, not proof of implemented sharing permissions.
 
@@ -38,7 +38,9 @@ Do not fill these screens with invented people or account details.
 
 ### Live location sharing
 
-Find My / Life360-style markers sit on the map: yours (your profile photo or a person icon, blue ring) and each friend's (initials on their colour, white ring), with a small tail on the exact spot. Markers pulse softly while live (updated within the last minute), show no pulse when stale, and turn grey at the last known spot when someone isn't sharing.
+My Map hides the entire people-location layer: friend avatars, the simulated self-location avatar, clusters, callouts and location sheets. Switching back to My Map closes an open location sheet. Beginning memory creation selects My Map, so no people-location UI appears during the creation flow. This scope rule preserves the existing Friends fixture feature; it does not remove it.
+
+Find My / Life360-style markers appear **only while Friends is selected**: yours (your profile photo or a person icon, blue ring) and each friend's (initials on their colour, white ring), with a small tail on the exact spot. Markers pulse softly while live (updated within the last minute), show no pulse when stale, and turn grey at the last known spot when someone isn't sharing.
 
 **Clusters.** Icons closer than about one avatar on screen collapse into a single white-ringed circle showing how many people it holds (pulsing if anyone inside is live), like Figma's comment clusters. Members shrink into the circle; zooming in, or tapping the circle (which fits them all in view), makes them fly back out to their own spots. A person whose sheet is open is never collapsed.
 

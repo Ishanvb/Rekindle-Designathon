@@ -224,6 +224,12 @@ This entry records the implementation direction; new end-to-end verification is 
 
 Metadata extraction and the populated-map behavior require combined verification; do not imply device-library access, automatic GPS extraction, persistent saving or sharing.
 
+## 2026-11-28 — People locations belong only in Friends
+
+**Confirmed latest user direction:** My Map must not show people’s locations. Keep personal memories and places there; restrict the teammate’s Find My-style location feature to Friends. This includes friend/self avatars, clusters, callouts and sheets. Returning to My Map closes any open location sheet, and creation’s personal-scope transition keeps the layer hidden throughout creation.
+
+**Preserved:** the labelled demo friend-location fixtures and their existing interactions in Friends. This is a scope clarification, not removal of the feature or a claim of real location sharing/backend access.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -235,7 +241,7 @@ Metadata extraction and the populated-map behavior require combined verification
 | Media source and save behavior | 32 demo photos, three clips, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
-| Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
+| Organization within Friends | Labelled demo people-location feature appears only in Friends; My Map hides it | Scope confirmed; real sharing/backend permissions remain open |
 | Surrounding memories during timeline | Dim (not hide) places without a memory on the selected day | Provisional — demo build |
 | Camera on distant same-day locations | Fit-bounds over the day's places (pitch from zoom curve); plane flight on city change | Provisional — demo build |
 | Empty-day timeline behaviour | Camera stays; quiet-day message | Provisional — demo build |

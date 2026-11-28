@@ -19,6 +19,8 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&
 
 export function initLocationSharing({ controller, onOpen } = {}) {
   const map = controller.map;
+  const container = map.getContainer();
+  const inFriendsScope = () => container.dataset.mapScope === 'friends';
   const sheet = document.querySelector('#location-sheet');
   const body = sheet.querySelector('.location-body');
   const loaded = Date.now();
@@ -143,6 +145,7 @@ export function initLocationSharing({ controller, onOpen } = {}) {
   let clusterFrame = 0;
 
   function openCluster(members) {
+    if (!inFriendsScope()) return;
     const lngs = members.map(person => person.longitude), lats = members.map(person => person.latitude);
     map.stop();
     map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
@@ -154,6 +157,7 @@ export function initLocationSharing({ controller, onOpen } = {}) {
 
   function updateClusters() {
     clusterFrame = 0;
+    if (!inFriendsScope()) return;
     const visible = people.filter(person => person !== selected);
     const points = visible.map(person => ({ id: person.id, ...map.project([person.longitude, person.latitude]) }));
     const byId = new Map(points.map(point => [point.id, point]));
@@ -205,6 +209,7 @@ export function initLocationSharing({ controller, onOpen } = {}) {
   map.on('resize', scheduleClusters);
 
   function select(person) {
+    if (!person || !inFriendsScope()) return;
     const previous = selected;
     selected = person;
     if (previous) renderMarker(previous);
@@ -230,6 +235,10 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     if (restoreFocus) markers.get(person.id).getElement().focus({ preventScroll: true });
   }
 
+  container.addEventListener('map-scope-change', () => {
+    if (!inFriendsScope()) close({ restoreFocus: false });
+    scheduleClusters();
+  });
   updateClusters();
 
   // Tapping empty map closes the sheet; markers handle their own taps.

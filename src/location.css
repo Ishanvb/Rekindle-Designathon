@@ -1,5 +1,8 @@
 /* Live location sharing: avatar markers, tap callout and the bottom sheet. */
 
+/* People belong to Friends, including their clusters and any open detail sheet. */
+.screen:not([data-map-scope="friends"]) :is(.loc-marker,.loc-cluster,.location-sheet){display:none}
+
 /* ----- Markers ----- */
 .loc-marker{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .loc-marker:focus-visible{outline:none}
