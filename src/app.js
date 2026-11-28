@@ -10,8 +10,8 @@ import { createDemoAnnotations } from './demo-annotations.js';
 import { initTimeline } from './timeline.js';
 import { initMemoryViewer } from './memory-viewer.js';
 import { createDemoLocationHistory } from './demo-location-history.js';
+import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
-import { locationAt } from './location-history-model.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -245,21 +245,20 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
   onClose() { timeline?.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open')); },
 });
 
-function timelineCamera(date) {
-  if (!timelineCameraPending) return;
-  timelineCameraPending = false;
-  if (!memoryMap || mapScope !== 'personal' || $('#screen').classList.contains('creation-open')) return;
+function followHistoryPosition(position) {
+  if (!timelineCameraPending || !position || !memoryMap || mapScope !== 'personal'
+    || $('#screen').classList.contains('creation-open')) return;
   const map = memoryMap.map;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  map.stop();
-  const location = locationAt(locationHistory, date ? Date.parse(`${date}T12:00:00Z`) : null);
-  if (!location) return;
-  // Center-only easeTo preserves the user's magnification, pitch and bearing.
-  // On the globe the SDK compensates for latitude so Earth keeps the same
-  // apparent radius. flyTo would zoom out en route; fitBounds would replace the
-  // user's framing. Neither belongs in date navigation.
-  map.easeTo({ center: [location.longitude, location.latitude], duration: reduced ? 0 : 950,
-    essential: false }, { autoTilt: true });
+  const center = map.getCenter();
+  if (Math.abs(center.lng - position.longitude) < .0000001 && Math.abs(center.lat - position.latitude) < .0000001) return;
+  // Follow the very same presented point as the blue dot on every input frame.
+  // Native center-only jumpTo compensates for globe latitude, preserving its
+  // apparent radius without starting competing ease animations on each frame.
+  map.jumpTo({ center: [position.longitude, position.latitude] }, { autoTilt: true, timelineFollow: true });
+}
+
+function timelineCamera() {
+  followHistoryPosition(locationHistoryLayer?.getPosition());
 }
 
 timeline = initTimeline($('#memory-timeline'), {
@@ -270,7 +269,7 @@ timeline = initTimeline($('#memory-timeline'), {
       const latestTime = locationHistory.samples.at(-1).timestamp;
       const time = date !== null && phase > -1
         ? Math.min(date, latestTime) + (latestTime - Math.min(date, latestTime)) * (phase + 1) : date;
-      memoryMap?.setTimelineTime?.(time, { phase, animate: false });
+      memoryMap?.setTimelineTime?.(time, { phase });
       locationHistoryLayer?.setTime(time);
     }
   },
@@ -278,7 +277,6 @@ timeline = initTimeline($('#memory-timeline'), {
     timelineCameraPending = true;
     clearTimeout(restoreCameraTimer);
     memoryViewer.close();
-    memoryMap?.map.stop();
     memoryLayer.setDate(date);
   },
   onSettle: timelineCamera,
@@ -532,7 +530,7 @@ try {
   memoryMap.ready.then(async () => {
     const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
       .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
-    await memoryLayer.seed([...collection, ...createDemoAnnotations()]);
+    await memoryLayer.seed(arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory));
     timeline.setMemories(memoryLayer.getMemories());
   }).catch(error => console.warn('Memory collection unavailable:', error));
   memoryMap.map.on('movestart', event => {
@@ -546,7 +544,7 @@ try {
     try {
       locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
       locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
-        onPosition: position => locationSharing.setSelfPosition(position) });
+        onPosition: position => { locationSharing.setSelfPosition(position); followHistoryPosition(position); } });
       locationHistoryLayer.setTime(null);
       timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
     } catch (error) {

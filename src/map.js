@@ -9,7 +9,7 @@ setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url)
 export function createMemoryMap(container) {
   const map = new Map({
     container,
-    style: new URL('../assets/map-style.json', import.meta.url).href,
+    style: new URL('../assets/map-style-night.json', import.meta.url).href,
     ...cameraOptions(DEFAULT_CAMERA),
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,

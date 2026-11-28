@@ -4,6 +4,24 @@ import { createDemoLocationHistory } from '../src/demo-location-history.js';
 import { distanceMeters } from '../src/location-model.js';
 import { shiftDay } from '../src/model.js';
 
+test('all ground legs retain detailed cached roads, matching endpoints and plausible route speeds', () => {
+  const { samples } = createDemoLocationHistory({ today: '2026-11-28' });
+  let count = 0;
+  for (let index = 1; index < samples.length; index++) {
+    const arrival = samples[index], departure = samples[index - 1];
+    if (!['walk', 'drive'].includes(arrival.mode)) continue;
+    count++;
+    assert.equal(arrival.routeSource, 'valhalla-openstreetmap');
+    assert.ok(arrival.route.length > 3);
+    assert.deepEqual(arrival.route[0], [departure.longitude, departure.latitude]);
+    assert.deepEqual(arrival.route.at(-1), [arrival.longitude, arrival.latitude]);
+    const kmh = arrival.routeDistanceMeters / ((arrival.timestamp - departure.timestamp) / 1000) * 3.6;
+    assert.ok(kmh > 0 && kmh < (arrival.mode === 'walk' ? 8 : 140), `${arrival.placeName}: ${kmh}`);
+    assert.ok(arrival.routeAccessMeters < 150, 'entry connectors remain short rather than replacing streets');
+  }
+  assert.ok(count > 400);
+});
+
 test('fictional history covers every calendar day, including days without memories', () => {
   const history = createDemoLocationHistory({ today: '2026-11-28' });
   assert.equal(history.startDate, '2026-08-12');

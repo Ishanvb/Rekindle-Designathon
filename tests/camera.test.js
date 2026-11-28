@@ -26,6 +26,8 @@ test('camera clamps zoom, respects reduced motion and rejects invalid locations'
 });
 
 test('real globe/map style and all shader expressions validate against the SDK spec', async () => {
+  const night = JSON.parse(await readFile(new URL('../assets/map-style-night.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validateStyleMin(night), []);
   const style = JSON.parse(await readFile(new URL('../assets/map-style.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateStyleMin(style), []);
   assert.equal(style.projection.type, 'globe');

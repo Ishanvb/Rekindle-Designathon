@@ -1,6 +1,6 @@
 # Decision log
 
-Use statuses **confirmed requirement**, **provisional implementation**, **proposal**, **open**, and **superseded**. Log significant changes chronologically with rationale and affected files. A working prototype choice does not automatically resolve an open product question.
+Use statuses **confirmed requirement**, **provisional implementation**, **proposal**, **open**, and **superseded**. Log significant changes chronologically with rationale and affected files. A working prototype choice does not automatically resolve an open product question. Earlier entries are historical; the latest confirmed contract and the current alignment register supersede conflicting placement, timeline, camera and decoration notes.
 
 ## 2026-11-28 — Product contracts
 
@@ -290,24 +290,48 @@ The historical blue dot and recent 72-hour trail follow continuous scrub time. G
 
 **Camera:** date changes pan only after settling, with native center-only easeTo preserving apparent magnification at every scale, including globe latitude compensation. Do not fit bounds, flyTo or dive to street level for timeline selection. New input interrupts old movement without a queue. Art-directed reversible globe lighting remains scrub-linked; All restores real-time sun, not historical astronomical reconstruction.
 
+## 2026-11-28 — Final control layout, tick morphing and continuous travel
+
+**Confirmed latest palette:** default to the dark assets/map-style-night.json to match the app. The natural day asset remains optional, superseding its previous startup role. A dark wash extends from the very top behind the status bar. Hide country/global labels at globe zoom while retaining borders; keep local area labels at closer scales. The latest visual reference calls for saturated blue/green world geography blending gradually into dark slate streets, blue-grey buildings and teal parks; keep matching soft top/bottom blur/fades with a longer transition. Sun shading does not switch whole styles.
+
+**Confirmed requirement:** the timeline spans the top below iOS chrome; profile, My Map / Friends and circular plus form the bottom row. Profile opens upward. The top ruler sits over a dark wash, with its date centred across the phone and a white reset pill below.
+
+**Confirmed requirement:** the actual ruler marks morph taller/wider and from grey into gold near the centre, then return to grey as the next mark takes over. Remove the stationary gold overlay and never hide the selected tick. Keep every calendar day, exact-day memory filtering, All at the rightmost endpoint, input-driven motion and reduced-motion support. Incremental virtualization preserves visible mark identity.
+
+**Confirmed requirement:** the camera follows the blue historical dot continuously while scrubbing. Use native center-only jumpTo tagged timelineFollow to preserve apparent magnification, including the SDK’s globe latitude compensation. Manual map input interrupts following; timeline movement must not fit bounds, fly out or force a street zoom. This supersedes the earlier settle-only pan.
+
+**Implemented fixture contract:** walking/driving uses 44 offline-cached Valhalla pedestrian/auto routes over OpenStreetMap, with position measured along each polyline. Short public-place access connectors remain explicit, up to 69m in this cache; not every metre is independently road-validated. Cached travel durations are surrounded by stationary dwell. Flights retain 8/9/14-hour great-circle travel. The trail covers 72 hours. Real map geometry does not make the trip or timestamps authentic; no runtime routing, GPS or capture-date inference is added.
+
+**Confirmed requirement / implementation:** overlapping memory tiles form tactile stacks. Tapping opens geographic space; coincident coordinates fan out at street zoom. Only a single tile opens content detail. Exact-day and scope visibility apply before grouping.
+
+**Flight visualization:** the timeline’s great-circle flights now use raised ribbons and a blue dot in the existing MapLibre WebGL context. Altitude is exaggerated at globe scale for readability; neither path nor altitude is recorded flight telemetry. Preserve input-driven updates and no idle repaint loop. A separate plane-icon sequence remains deferred.
+
+**Lighting implementation:** scrubbed dates drive one art-directed sun rotation per 11 days. Finite smooth retargeting and date-line-clipped spherical night caps prevent a persistent animation loop or broken polar/equinox shading. All restores actual current light. This remains visual time feedback, not historical astronomical reconstruction.
+
+**Merged map boundary:** keep the globe north-up and retain base real 3D building boxes. The team merge removes src/city.js, src/trees.js and custom street decoration. Offline AI miniature generation remains available as tooling; the user’s removal of building icons still prohibits startup miniature markers and footprint replacement. Older rendering notes below/above are historical, not authorization to restore removed UI.
+
+**Confirmed demo-date correction:** initial authentic media and supplemental annotation records receive fictional trip dates matching visited public places, with dateSource: demo and Demo date in detail. sourceExperienceDate/sourceDateSource preserve original resolved date provenance. Authentic media provenance remains team, and gallery metadata/upload-day handling does not change. Unknown 77 Mutual Street coordinates stay city-precision; scenario time does not establish its precise location. Never present this coherent demo trip as recovered capture history.
+
+**Verification boundary:** these paragraphs record current requirements and implementation intent. Earlier test/browser records in SCOPE cover their named versions; record final combined verification separately.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
 | --- | --- | --- |
 | Product name and branding | Rekindle project label only | Open — team direction |
-| Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
-| Creation entry | Bottom-right circular glass plus button beside timeline opens lifted-map chooser | Confirmed latest direction; implementation subject to visual review |
+| Final palette and typography | Dark map default, optional natural day asset; dark glass UI; Allo Medium; quiet globe labels with borders | Latest dark-default direction confirmed; no automatic whole-style switching |
+| Creation entry | Bottom-right circular glass plus shares the bottom row with profile/switcher; timeline is at the top | Confirmed latest direction; implementation subject to visual review |
 | Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
-| Media source and save behavior | 12 authentic photos/two videos, 32 stock photos/three clips, local audio; metadata date or upload-day fallback | Private authentic fixtures reload; additions remain session-only; device import/durable storage open |
+| Media source and save behavior | Initial 22 fixtures use labelled fictional trip dates with source provenance preserved; creation uses metadata/upload-day dates | Fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
 | Organization within Friends | Labelled accented avatar pins/groups/sheets appear only in Friends; My Map has a synthetic current/historical blue dot | Scope confirmed; real GPS/sharing/backend permissions remain open |
 | Surrounding memories during timeline | Hide all other days; exact experienceDate match only | Confirmed latest direction |
-| Camera on distant same-day locations | Center-only pan after settle, preserving apparent magnification at all scales; no fitBounds/flyTo | Confirmed latest direction |
+| Camera on distant same-day locations | Continuous center-only follow during scrubbing, preserving apparent magnification; manual map input interrupts; no fitBounds/flyTo | Confirmed latest direction |
 | Empty-day timeline behaviour | Every day/time remains traversable with synthetic location history, including zero-memory days | Confirmed latest direction; replaces active-day skipping |
 | Fast month/year navigation | Continuous pointer momentum/snap, wheel, keyboard and date jump; All endpoint/reset | Combined interaction verification separate |
-| Chronological connections | Synthetic 72-hour trail with geodesic ground legs/great-circle flights; blue dot, no plane icon | Explicit demo data, not route inference or real GPS |
-| Clustering and zoom thresholds | Building icons/city stacks removed; geographic memory tiles visible at all zooms | Future memory stacking remains deferred |
+| Chronological connections | Fictional 72-hour trail using cached OpenStreetMap/Valhalla ground polylines and raised great-circle flight ribbons; blue dot, no plane icon | Explicit demo data, not route inference or real GPS |
+| Clustering and zoom thresholds | Building icons/city stacks removed; overlapping memory tiles form tactile stacks | Stack taps separate geographically; coincident tiles fan at street zoom |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |
 | Preloaded places vs empty starting map | 14 authentic assets + eight explicit demo note/audio fixtures, plus session additions | Confirmed latest request; stock photos/videos remain gallery-only |
@@ -315,4 +339,4 @@ The historical blue dot and recent 72-hour trail follow continuous scrub time. G
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
-Suggested next order: verify the timeline, memory detail, scope transitions and creation together; review geographic tile overlap and long-range scrubbing before considering plane flights. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
+Suggested next order: verify the timeline, memory detail, scope transitions and creation together; review stack/fan behavior, cached route following and long-range scrubbing before considering a separate plane-icon presentation. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.

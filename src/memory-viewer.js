@@ -93,7 +93,7 @@ export function initMemoryViewer(container, { onOpen, onClose } = {}) {
     const calendar = memory.experienceDate ? new Date(`${memory.experienceDate}T12:00:00`) : null;
     const formatted = calendar && Number.isFinite(calendar.getTime())
       ? new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(calendar) : '';
-    date.textContent = `${formatted}${memory.provenance === 'demo' ? ' · Demo' : ''}`;
+    date.textContent = `${formatted}${memory.dateSource === 'demo' ? ' · Demo date' : memory.provenance === 'demo' ? ' · Demo' : ''}`;
     container.replaceChildren(header, content, place, date);
     container.hidden = false;
     dismiss.hidden = false;

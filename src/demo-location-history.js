@@ -1,6 +1,7 @@
 import { PLACES } from './places.js';
 import { isCalendarDate, localToday, shiftDay } from './model.js';
 import { distanceMeters } from './location-model.js';
+import { DEMO_GROUND_ROUTES } from './demo-ground-routes.js';
 
 // Entirely fictional daily location history for testing the timeline. Public
 // coordinates are approximate; these timestamps are scenario UTC, not GPS,
@@ -18,9 +19,10 @@ const TORONTO = spot('Union Station · Toronto', -79.3832, 43.6479);
 const BARCELONA = spot('Plaça de Catalunya · Barcelona', 2.1701, 41.3870);
 const DELHI = spot('Connaught Place · New Delhi', 77.2167, 28.6315);
 const WATERLOO = place('stc-waterloo');
-const YYZ = spot('Toronto Pearson Airport · demo terminal', -79.6248, 43.6810);
-const BCN = spot('Barcelona Airport · demo terminal', 2.0785, 41.2974);
-const DEL = spot('Delhi Airport · demo terminal', 77.0999, 28.5562);
+// Use routed public approaches rather than points inside airport grounds.
+const YYZ = spot('Toronto Pearson Airport · demo terminal', -79.62355, 43.680043);
+const BCN = spot('Barcelona Airport · demo terminal', 2.080816, 41.294690);
+const DEL = spot('Delhi Airport · demo terminal', 77.099958, 28.556400);
 
 const CITIES = {
   toronto: { base: TORONTO, visits: [place('pho-tien-thanh'), place('biidaasige-park'), place('basecamp-bloor-west'), place('glen-baillie')] },
@@ -34,7 +36,7 @@ const CITIES = {
  * sample at its departure timestamp, followed by the travelling arrival.
  * Interpolate only travel intervals; repeated stay endpoints preserve dwell.
  */
-export function createDemoLocationHistory({ today = localToday() } = {}) {
+export function createDemoLocationHistory({ today = localToday(), routeCache = DEMO_GROUND_ROUTES } = {}) {
   if (!isCalendarDate(today)) throw new TypeError('Expected a valid local calendar day');
   const year = Number(today.slice(0, 4));
   // Allow the complete trip and the two-day Waterloo ending to fit even when
@@ -69,7 +71,7 @@ export function createDemoLocationHistory({ today = localToday() } = {}) {
       // Paired identical locations give several hours of real dwell, including
       // the whole night. Travel is interpolated between public-place stops.
       const schedule = [
-        [0, city.base], [7.5, city.base], [9, first], [12, first],
+        [0, city.base], [7.5, city.base], [cityName === 'waterloo' && index === 0 ? 11 : 9, first], [12, first],
         [13.5, second], [16, second], [18, third], [20.5, third],
         [22.5, city.base], [24 - 1 / 60, city.base],
       ];
@@ -102,5 +104,46 @@ export function createDemoLocationHistory({ today = localToday() } = {}) {
   add(epoch(waterlooDay, 10), WATERLOO, 'drive'); // 2-hour Toronto–Waterloo transfer.
   cityDays('waterloo', epoch(waterlooDay, 10), epoch(today, 18));
 
-  return { startDate, endDate, samples };
+  return { startDate, endDate, samples: routeCache ? attachGroundRoutes(samples, routeCache) : samples };
+}
+
+const coordinateKey = point => `${point.longitude.toFixed(6)},${point.latitude.toFixed(6)}`;
+const asPoint = coordinate => ({ longitude: coordinate[0], latitude: coordinate[1] });
+
+function attachGroundRoutes(samples, cache) {
+  const routed = [];
+  for (let index = 0; index < samples.length; index++) {
+    const sample = samples[index];
+    const before = samples[index - 1];
+    if (!before || !['walk', 'drive'].includes(sample.mode)) { routed.push(sample); continue; }
+    const key = `${coordinateKey(before)}>${coordinateKey(sample)}:${sample.mode}`;
+    const cached = cache[key];
+    if (!cached?.coordinates?.length) throw new Error(`Missing cached demo route: ${key}`);
+    const from = [before.longitude, before.latitude], to = [sample.longitude, sample.latitude];
+    const startAccess = distanceMeters(before, asPoint(cached.coordinates[0]));
+    const endAccess = distanceMeters(sample, asPoint(cached.coordinates.at(-1)));
+    // Valhalla ends on the network. Short, explicitly measured entry connectors
+    // retain the original public-place pin and exact dwell continuity. They are
+    // not claimed as surveyed building entrances; airport pins are snapped above.
+    const route = [from, ...cached.coordinates, to].filter((point, i, points) => !i
+      || distanceMeters(asPoint(points[i - 1]), asPoint(point)) > .05);
+    let distance = 0;
+    for (let i = 1; i < route.length; i++) distance += distanceMeters(asPoint(route[i - 1]), asPoint(route[i]));
+    const access = startAccess + endAccess;
+    const available = (sample.timestamp - before.timestamp) / 1000;
+    const estimated = sample.mode === 'walk'
+      ? distance / (4.8 / 3.6)
+      : cached.durationSeconds * 1.15 + access / (4.8 / 3.6);
+    const duration = Math.min(available, Math.max(20, estimated));
+    const departure = Math.round(sample.timestamp - duration * 1000);
+    if (departure > before.timestamp + 1000) routed.push({
+      timestamp: departure, longitude: before.longitude, latitude: before.latitude,
+      placeName: before.placeName, mode: 'stay', demo: true,
+    });
+    routed.push({ ...sample, route, routeSource: 'valhalla-openstreetmap',
+      routeDistanceMeters: distance, routeAccessMeters: access,
+      routeDurationSeconds: (sample.timestamp - Math.max(before.timestamp, departure)) / 1000,
+    });
+  }
+  return routed;
 }

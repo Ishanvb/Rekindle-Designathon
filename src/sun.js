@@ -53,45 +53,81 @@ export function localLightPositionFor(sun, { latitude, longitude }, { radial = 1
 /** At and above this zoom the light serves 3D buildings, not the globe atmosphere. */
 export const STREET_LIGHT_ZOOM = 10;
 
-/** Latitude at `lng` where the sun stands at `elevation`° (the terminator when 0). */
-function boundaryLatitude(sun, lng, elevation) {
-  const dec = Math.sign(sun.latitude || 1) * Math.max(Math.abs(sun.latitude), 0.3) * RAD; // avoid equinox degeneracy
-  const A = Math.sin(dec);
-  const B = Math.cos(dec) * Math.cos((lng - sun.longitude) * RAD);
-  const R = Math.hypot(A, B);
-  const s = Math.max(-1, Math.min(1, Math.sin(elevation * RAD) / R));
-  const alpha = Math.atan2(B, A);
-  for (const phi of [Math.asin(s) - alpha, Math.PI - Math.asin(s) - alpha]) {
-    const p = Math.atan2(Math.sin(phi), Math.cos(phi)); // normalise to [-π, π]
-    if (Math.abs(p) <= Math.PI / 2) return p / RAD;
+const TWILIGHT_STEPS = [0, -3, -6, -9, -12, -15];
+
+function clipLongitude(points, boundary, keepRight) {
+  const output = [];
+  for (let index = 0; index < points.length; index++) {
+    const previous = points[(index + points.length - 1) % points.length], current = points[index];
+    const previousInside = keepRight ? previous[0] >= boundary : previous[0] <= boundary;
+    const currentInside = keepRight ? current[0] >= boundary : current[0] <= boundary;
+    if (previousInside !== currentInside) {
+      const t = (boundary - previous[0]) / (current[0] - previous[0]);
+      output.push([boundary, previous[1] + (current[1] - previous[1]) * t]);
+    }
+    if (currentInside) output.push(current);
   }
-  return 0;
+  return output;
 }
 
-const TWILIGHT_STEPS = [0, -3, -6, -9, -12, -15]; // civil → astronomical twilight
+/**
+ * A night band is a spherical cap centred on the antisolar point. Building its
+ * boundary directly avoids the missing-root/equinox discontinuities of solving
+ * one latitude per longitude. Clip unwrapped rings at the dateline and close
+ * pole-covering caps at their pole before passing them to MapLibre.
+ */
+function nightCap(sun, elevation, steps) {
+  const latitude = -sun.latitude * RAD;
+  const longitude = wrapLng(sun.longitude + 180);
+  const radius = Math.min(89.99999, 90 + elevation) * RAD;
+  const ring = [];
+  for (let index = 0; index <= steps; index++) {
+    const bearing = index / steps * Math.PI * 2;
+    const lat = Math.asin(Math.max(-1, Math.min(1, Math.sin(latitude) * Math.cos(radius)
+      + Math.cos(latitude) * Math.sin(radius) * Math.cos(bearing))));
+    let lng = longitude + Math.atan2(Math.sin(bearing) * Math.sin(radius) * Math.cos(latitude),
+      Math.cos(radius) - Math.sin(latitude) * Math.sin(lat)) / RAD;
+    if (ring.length) lng = ring.at(-1)[0] + wrapLng(lng - ring.at(-1)[0]);
+    ring.push([lng, Math.max(-89.99999, Math.min(89.99999, lat / RAD))]);
+  }
+  const coversNorth = Math.PI / 2 - latitude < radius;
+  const coversSouth = Math.PI / 2 + latitude < radius;
+  if (coversNorth || coversSouth) {
+    const pole = coversNorth ? 89.99999 : -89.99999;
+    ring.push([ring.at(-1)[0], pole], [ring[0][0], pole]);
+  }
+  const min = Math.min(...ring.map(point => point[0]));
+  const max = Math.max(...ring.map(point => point[0]));
+  const polygons = [];
+  for (let world = Math.floor((min + 180) / 360); world <= Math.floor((max + 180) / 360); world++) {
+    let clipped = clipLongitude(ring, -180 + world * 360, true);
+    if (clipped.length) clipped = clipLongitude(clipped, 180 + world * 360, false);
+    if (clipped.length < 3) continue;
+    clipped = clipped.map(([lng, lat]) => [Math.max(-180, Math.min(180, lng - world * 360)), lat]);
+    const area = clipped.reduce((sum, current, index) => {
+      const next = clipped[(index + 1) % clipped.length];
+      return sum + current[0] * next[1] - next[0] * current[1];
+    }, 0);
+    if (Math.abs(area) < 1e-8) continue;
+    if (area < 0) clipped.reverse();
+    clipped.push([...clipped[0]]);
+    polygons.push([clipped]);
+  }
+  return polygons;
+}
 
-/** Night hemisphere as stacked polygons, each darker band further past the terminator. */
+/** Six stable twilight caps, correctly clipped even at equinox and the poles. */
 export function nightFeatures(sun, steps = 180) {
-  const nightPole = sun.latitude >= 0 ? -89.9 : 89.9; // the pole tilted away from the sun
-  return {
-    type: 'FeatureCollection',
-    features: TWILIGHT_STEPS.map(elevation => {
-      const edge = [];
-      for (let i = 0; i <= steps; i += 1) {
-        const lng = -180 + 360 * i / steps;
-        edge.push([lng, Math.max(-89.9, Math.min(89.9, boundaryLatitude(sun, lng, elevation)))]);
-      }
-      return {
-        type: 'Feature',
-        properties: { elevation },
-        geometry: { type: 'Polygon', coordinates: [[...edge, [180, nightPole], [-180, nightPole], edge[0]]] },
-      };
-    }),
-  };
+  const count = Math.max(36, Math.min(720, Math.round(steps) || 180));
+  return { type: 'FeatureCollection', features: TWILIGHT_STEPS.map(elevation => ({
+    type: 'Feature', properties: { elevation },
+    geometry: { type: 'MultiPolygon', coordinates: nightCap(sun, elevation, count) },
+  })) };
 }
 
 const DAY_MS = 86_400_000;
-export const TIMELINE_SUN_DEGREES_PER_STEP = 48;
+export const TIMELINE_SUN_CYCLE_DAYS = 11;
+export const TIMELINE_SUN_DEGREES_PER_STEP = 360 / TIMELINE_SUN_CYCLE_DAYS;
 export const GLOBE_SUN_MAX_ZOOM = 7;
 
 function timeValue(value) {
@@ -106,19 +142,22 @@ function timeValue(value) {
 
 /**
  * An art-directed time-travel cue, not historical time-of-day reconstruction.
- * Selected dates supply seasonal declination; the scrub phase turns the sun
- * visibly around the globe. Null/invalid dates restore actual current sunlight.
+ * Selected dates supply seasonal declination and rotate the sun once per eleven
+ * days, independent of timeline spacing. Null/invalid dates restore actual current sunlight.
  */
-export function timelineSunPoint(date, { now = new Date(), phase } = {}) {
+function timelineSunState(date, now) {
   const real = subsolarPoint(now);
   const time = timeValue(date);
   if (time === null) return real;
   const seasonal = subsolarPoint(new Date(time));
   const todayNoon = Math.floor(now.getTime() / DAY_MS) * DAY_MS + DAY_MS / 2;
-  const degrees = Number.isFinite(phase)
-    ? Math.max(-100_000, Math.min(100_000, phase)) * TIMELINE_SUN_DEGREES_PER_STEP
-    : (time - todayNoon) / DAY_MS * 35;
-  return { latitude: Math.max(-23.5, Math.min(23.5, seasonal.latitude)), longitude: wrapLng(real.longitude + degrees) };
+  return { latitude: Math.max(-23.5, Math.min(23.5, seasonal.latitude)),
+    longitude: real.longitude + (time - todayNoon) / DAY_MS * TIMELINE_SUN_DEGREES_PER_STEP };
+}
+
+export function timelineSunPoint(date, { now = new Date() } = {}) {
+  const result = timelineSunState(date, now);
+  return { ...result, longitude: wrapLng(result.longitude) };
 }
 
 /** Smooth steps cross the dateline by the short route and never overshoot poles. */
@@ -140,13 +179,18 @@ export function installSunlight(map, {
   let displayed = subsolarPoint(now());
   let timeline = null;
   let frame = 0;
-  let settleTimer = 0;
+  let target = { ...displayed };
+  let phaseOffset = 0;
+  let lastFrameAt = null;
   let disposed = false;
   let styled = false;
   let lastNightAt = -Infinity;
   let lastNightPoint = null;
   const container = map.getContainer?.();
-  const currentTarget = () => timeline ? timelineSunPoint(timeline.date, { now: now(), phase: timeline.phase }) : subsolarPoint(now());
+  const currentTarget = () => {
+    const next = timelineSunState(timeline?.date ?? null, now());
+    return { ...next, longitude: timeline ? next.longitude + phaseOffset : displayed.longitude + wrapLng(next.longitude - displayed.longitude) };
+  };
   const globeVisible = () => map.getZoom() < GLOBE_SUN_MAX_ZOOM;
 
   function updateNight({ force = false, timestamp = Infinity } = {}) {
@@ -171,7 +215,8 @@ export function installSunlight(map, {
     map.setLight({ ...map.getLight(), anchor: 'map', position, 'position-transition': { duration: 0, delay: 0 } });
     if (container) {
       container.dataset.sunlightMode = timeline ? 'timeline' : 'live';
-      container.dataset.sunLongitude = sun.longitude.toFixed(2);
+      container.dataset.sunLongitude = wrapLng(sun.longitude).toFixed(2);
+      container.dataset.sunUnwrappedLongitude = sun.longitude.toFixed(2);
       container.dataset.sunLatitude = sun.latitude.toFixed(2);
     }
     updateNight({ force, timestamp });
@@ -180,43 +225,44 @@ export function installSunlight(map, {
   function stopAnimation() {
     if (frame) cancelFrame(frame);
     frame = 0;
-    clearTimeout(settleTimer);
-    settleTimer = 0;
+    lastFrameAt = null;
   }
 
-  function setTimelineTime(date, { phase, animate = true } = {}) {
+  function tick(timestamp) {
+    frame = 0;
     if (disposed) return;
-    const time = timeValue(date);
-    timeline = time === null ? null : { date: time, phase };
-    const target = currentTarget();
-    stopAnimation();
-    // At street zoom the input is merely remembered; scrubbing cannot rebuild
-    // polygons, repoint building light, or start a hidden animation loop.
-    if (!globeVisible() || !styled) { displayed = target; return; }
-    if (!animate || reducedMotion()) {
-      displayed = target;
-      update({ force: date === null || reducedMotion(), timestamp: performance.now() });
-      // One final bounded update ensures a rapid drag stop is not left stale.
-      settleTimer = setTimeout(() => {
-        settleTimer = 0;
-        if (!disposed) updateNight({ force: true });
-      }, 48);
-      return;
+    if (!globeVisible()) { displayed = { ...target }; lastFrameAt = null; return; }
+    const dt = lastFrameAt === null ? 1 / 60 : Math.max(1 / 240, Math.min(1 / 30, (timestamp - lastFrameAt) / 1000));
+    lastFrameAt = timestamp;
+    // A non-overshooting low-pass follows new input without cancelling an easing
+    // curve. Retargeting backwards immediately reverses direction; large date
+    // jumps cannot queue rotations or create an abrupt shader-direction jump.
+    const response = 1 - Math.exp(-dt / .09);
+    const longitudeStep = Math.max(-720 * dt, Math.min(720 * dt, (target.longitude - displayed.longitude) * response));
+    displayed = { longitude: displayed.longitude + longitudeStep,
+      latitude: displayed.latitude + (target.latitude - displayed.latitude) * response };
+    const settled = Math.abs(target.longitude - displayed.longitude) < .015 && Math.abs(target.latitude - displayed.latitude) < .001;
+    if (settled) displayed = { ...target };
+    update({ force: settled, timestamp });
+    if (!settled) frame = requestFrame(tick); else lastFrameAt = null;
+  }
+
+  function setTimelineTime(date, { animate = true } = {}) {
+    if (disposed) return;
+    const time = timeValue(date), wasTimeline = Boolean(timeline);
+    timeline = time === null ? null : { date: time };
+    const raw = timelineSunState(time, now());
+    if (timeline && (!wasTimeline || Math.abs(raw.longitude + phaseOffset - displayed.longitude) > 540)) {
+      // Pick the nearby revolution on an isolated date jump, then keep longitude
+      // unwrapped through continuous scrubbing so eleven days remain a full turn.
+      phaseOffset = Math.round((displayed.longitude - raw.longitude) / 360) * 360;
     }
-    const from = displayed;
-    let started = null;
-    const tick = timestamp => {
-      frame = 0;
-      if (disposed) return;
-      if (started === null) started = timestamp;
-      const progress = Math.min(1, Math.max(0, (timestamp - started) / 420));
-      const eased = 1 - (1 - progress) ** 3;
-      displayed = interpolateSunPoint(from, target, eased);
-      update({ force: progress === 1, timestamp });
-      if (progress < 1 && globeVisible()) frame = requestFrame(tick);
-      else displayed = target;
-    };
-    frame = requestFrame(tick);
+    target = currentTarget();
+    if (!globeVisible() || !styled) { stopAnimation(); displayed = { ...target }; return; }
+    if (!animate || reducedMotion()) {
+      stopAnimation(); displayed = { ...target }; update({ force: true }); return;
+    }
+    if (!frame) { lastFrameAt = null; frame = requestFrame(tick); }
   }
 
   const addLayers = () => {
@@ -237,8 +283,9 @@ export function installSunlight(map, {
     lastNightPoint = null;
     update({ force: true });
   };
-  const onMoveEnd = () => {
-    if (!frame) displayed = currentTarget();
+  const onMoveEnd = event => {
+    if (event?.timelineFollow) return;
+    if (!frame) { target = currentTarget(); displayed = { ...target }; }
     update({ force: true });
   };
   map.on('style.load', addLayers);
@@ -246,7 +293,8 @@ export function installSunlight(map, {
   map.on('moveend', onMoveEnd);
   const timer = setInterval(() => {
     if (frame || disposed) return;
-    displayed = currentTarget();
+    target = currentTarget();
+    displayed = { ...target };
     update({ force: true });
   }, intervalMs);
   function destroy() {

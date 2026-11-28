@@ -1,4 +1,6 @@
-// Public demo waypoints, not device tracking or navigable street directions.
+import { distanceMeters } from './location-model.js';
+
+// Fictional travel on cached OSM paths, never device tracking or navigation.
 const RAD = Math.PI / 180;
 const DAY = 86_400_000;
 const MODES = new Set(['stay', 'walk', 'drive', 'flight']);
@@ -11,7 +13,8 @@ export function prepareHistorySamples(samples) {
   const points = new Map();
   for (const sample of Array.isArray(samples) ? samples : []) {
     if (!validPoint(sample) || !Number.isFinite(sample.timestamp) || Math.abs(sample.timestamp) > 8.64e15) continue;
-    points.set(sample.timestamp, { ...sample, mode: MODES.has(sample.mode) ? sample.mode : 'stay', demo: true });
+    points.set(sample.timestamp, { ...sample, mode: MODES.has(sample.mode) ? sample.mode : 'stay',
+      _path: ['walk', 'drive'].includes(sample.mode) ? preparePath(sample.route) : null, demo: true });
   }
   return [...points.values()].sort((a, b) => a.timestamp - b.timestamp);
 }
@@ -21,6 +24,41 @@ const vector = point => [Math.cos(point.latitude * RAD) * Math.cos(point.longitu
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const normalize = value => { const length = Math.hypot(...value); return value.map(component => component / length); };
+const asPoint = ([longitude, latitude]) => ({ longitude, latitude });
+
+/** Illustrative takeoff/cruise/landing envelope, in metres above the surface. */
+export function flightAltitude(progress) {
+  const t = clamp(progress, 0, 1);
+  return 11000 * Math.sin(Math.PI * t) ** .65;
+}
+
+function preparePath(route) {
+  if (!Array.isArray(route) || route.length < 2 || !route.every(point => Array.isArray(point) && validPoint(asPoint(point)))) return null;
+  const distances = [0];
+  for (let index = 1; index < route.length; index++) {
+    distances.push(distances.at(-1) + distanceMeters(asPoint(route[index - 1]), asPoint(route[index])));
+  }
+  return distances.at(-1) > .01 ? { coordinates: route, distances, length: distances.at(-1) } : null;
+}
+
+function pathPosition(path, progress) {
+  const distance = path.length * clamp(progress, 0, 1);
+  let low = 0, high = path.distances.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (path.distances[middle] <= distance) low = middle; else high = middle - 1;
+  }
+  if (low === path.coordinates.length - 1) return { ...asPoint(path.coordinates[low]), index: low };
+  const length = path.distances[low + 1] - path.distances[low];
+  const t = length ? (distance - path.distances[low]) / length : 0;
+  return { ...interpolateGreatCircle(asPoint(path.coordinates[low]), asPoint(path.coordinates[low + 1]), t), index: low };
+}
+
+function pathSection(path, start, end) {
+  const a = pathPosition(path, start), b = pathPosition(path, end);
+  const coordinates = [[a.longitude, a.latitude], ...path.coordinates.slice(a.index + 1, b.index + 1), [b.longitude, b.latitude]];
+  return coordinates.filter((point, index) => !index || point[0] !== coordinates[index - 1][0] || point[1] !== coordinates[index - 1][1]);
+}
 
 /** Shortest surface arc, including a stable perpendicular choice at exact antipodes. */
 export function interpolateGreatCircle(from, to, progress) {
@@ -56,14 +94,16 @@ function atTime(points, time) {
     if (points[middle].timestamp <= timestamp) low = middle; else high = middle - 1;
   }
   const from = points[low], to = points[low + 1];
-  if (!to || timestamp === from.timestamp) return { ...from, timestamp, historical, demo: true };
+  if (!to || timestamp === from.timestamp) return { longitude: from.longitude, latitude: from.latitude,
+    mode: from.mode, placeName: from.placeName, timestamp, historical, demo: true };
   const progress = (timestamp - from.timestamp) / (to.timestamp - from.timestamp);
   // Mode belongs to the waypoint being arrived at. A stay is a true dwell, not
   // a slow slide between unrelated locations over days without any samples.
-  const position = to.mode === 'stay' ? from : interpolateGreatCircle(from, to, progress);
+  const position = to.mode === 'stay' ? from : to._path ? pathPosition(to._path, progress) : interpolateGreatCircle(from, to, progress);
   return { longitude: position.longitude, latitude: position.latitude, timestamp,
     mode: to.mode, placeName: to.mode === 'stay' ? from.placeName : to.placeName,
-    fromPlace: from.placeName, toPlace: to.placeName, progress, historical, demo: true };
+    fromPlace: from.placeName, toPlace: to.placeName, progress,
+    altitude: to.mode === 'flight' ? flightAltitude(progress) : 0, historical, demo: true };
 }
 
 export function historyAtTime(samples, time = null) {
@@ -110,19 +150,20 @@ function trailFor(points, time, { horizonMs = 3 * DAY } = {}) {
     if (end <= start) continue;
     const angle = Math.acos(clamp(dot(vector(from), vector(to)), -1, 1));
     if (angle < 1e-9) continue;
-    const steps = Math.max(2, Math.min(160, Math.ceil(angle / RAD * (end - start) / 2)));
-    const coordinates = Array.from({ length: steps + 1 }, (_, step) => {
-      const position = interpolateGreatCircle(from, to, start + (end - start) * step / steps);
-      return [position.longitude, position.latitude];
+    const steps = Math.max(2, Math.min(192, Math.ceil(angle / RAD * (end - start) / .65)));
+    const coordinates = to._path ? pathSection(to._path, start, end) : Array.from({ length: steps + 1 }, (_, step) => {
+      const progress = start + (end - start) * step / steps;
+      const position = interpolateGreatCircle(from, to, progress);
+      return to.mode === 'flight' ? [position.longitude, position.latitude, flightAltitude(progress)] : [position.longitude, position.latitude];
     });
     const previous = routes.at(-1);
-    const last = previous?.at(-1), first = coordinates[0];
-    if (last && Math.abs(last[0] - first[0]) < 1e-7 && Math.abs(last[1] - first[1]) < 1e-7) previous.push(...coordinates.slice(1));
-    else routes.push(coordinates);
+    const last = previous?.coordinates.at(-1), first = coordinates[0];
+    if (previous?.mode === to.mode && last && Math.abs(last[0] - first[0]) < 1e-7 && Math.abs(last[1] - first[1]) < 1e-7) previous.coordinates.push(...coordinates.slice(1));
+    else routes.push({ coordinates, mode: to.mode });
   }
-  return { type: 'FeatureCollection', features: routes.flatMap(splitAntimeridian).map(coordinates => ({
-    type: 'Feature', properties: { demo: true }, geometry: { type: 'LineString', coordinates },
-  })) };
+  return { type: 'FeatureCollection', features: routes.flatMap(route => splitAntimeridian(route.coordinates).map(coordinates => ({
+    type: 'Feature', properties: { demo: true, mode: route.mode }, geometry: { type: 'LineString', coordinates },
+  }))) };
 }
 
 export function historyTrail(history, time, options) {

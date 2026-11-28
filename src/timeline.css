@@ -1,22 +1,14 @@
-.memory-timeline{--timeline-gold:#f6b843;position:absolute;z-index:5;left:14px;right:88px;bottom:66px;height:110px;transition:opacity .18s,transform .3s var(--ease);pointer-events:none}
-.memory-timeline.is-hidden{opacity:0;transform:translateY(12px)}
-.timeline-rail{position:absolute;left:0;right:0;bottom:0;height:70px;touch-action:none;pointer-events:auto;cursor:ew-resize;outline:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 72%,transparent 100%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 72%,transparent 100%)}
+.memory-timeline{--timeline-gold:#f6b843;position:absolute;z-index:5;left:14px;right:14px;bottom:116px;height:84px;transition:opacity .18s,transform .3s var(--ease);pointer-events:none}
+.memory-timeline.is-hidden{opacity:0;transform:translateY(10px)}
+.timeline-rail{position:absolute;left:0;right:0;top:24px;height:60px;touch-action:none;pointer-events:auto;cursor:ew-resize;outline:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
 .timeline-rail:focus-visible{outline:1px solid #ffffff65;outline-offset:-4px;border-radius:16px}
 .timeline-tape{position:absolute;left:0;top:0;height:100%;will-change:transform}
-.timeline-tick{position:absolute;top:35px;width:2.5px;height:var(--tick-height,18px);border-radius:2px;background:#f5f5f475;transform:translate(-50%,-50%);transition:background .16s}
-.timeline-tick.is-current{background:transparent}
-.timeline-tick--all{height:20px;background:#ffffffc9}
-.timeline-minor{position:absolute;top:35px;width:2.5px;height:9px;border-radius:2px;background:#ffffff4a;transform:translate(-50%,-50%)}
-.timeline-minor.is-outside{background:#ffffff26}
-.timeline-cursor{position:absolute;left:50%;top:17px;width:3.5px;height:36px;border-radius:3px;background:var(--timeline-gold);box-shadow:0 0 12px #ffc65a16;transform:translateX(-50%);pointer-events:none}
-.timeline-date{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:0 10px;height:27px;min-width:84px;white-space:nowrap;border-radius:14px;background:none;color:#f5f4f2;font-size:17px;line-height:24px;letter-spacing:-.25px;pointer-events:auto;text-shadow:0 1px 6px #0007}
+.timeline-tick,.timeline-minor{position:absolute;top:30px;width:var(--tick-width,2.5px);height:var(--tick-height,10px);border-radius:2px;background:var(--tick-color,#f5f5f475);transform:translate(-50%,-50%)}
+.timeline-date{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:0 10px;height:27px;min-width:84px;white-space:nowrap;border-radius:14px;background:none;color:#f5f4f2;font-size:17px;line-height:24px;letter-spacing:-.25px;pointer-events:auto;text-shadow:0 1px 6px #0007}
+.memory-timeline:not([data-selection="all"]) .timeline-date{color:var(--timeline-gold)}
 .timeline-date:disabled{opacity:1}
-.timeline-date-input{position:absolute;left:50%;top:21px;width:1px;height:1px;opacity:0;pointer-events:none}
-.timeline-reset{position:absolute;top:-18px;left:50%;transform:translateX(-50%);height:36px;padding:0 14px;display:flex;align-items:center;gap:7px;border-radius:20px;background:#f6f5f2;box-shadow:0 4px 14px #0003;color:#17191c;white-space:nowrap;font-size:13px;letter-spacing:-.1px;pointer-events:auto}
-.timeline-reset:after{content:"";position:absolute;inset:-4px 0;border-radius:24px}
-.timeline-reset>svg{width:18px;height:18px;flex-shrink:0}
+.timeline-date-input{position:absolute;left:50%;top:3px;width:1px;height:1px;opacity:0;pointer-events:none}
 .timeline-edge{position:absolute;right:0;top:0;bottom:0;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000);-webkit-mask-image:linear-gradient(90deg,transparent,#000)}
 .timeline-edge--soft{width:60px;backdrop-filter:blur(1.6px);-webkit-backdrop-filter:blur(1.6px)}
 .timeline-edge--strong{width:30px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.is-scrubbing .timeline-cursor{box-shadow:0 0 14px #ffc65a24}
 @media(prefers-reduced-motion:reduce){.memory-timeline,.timeline-tick{transition:none}.timeline-tape{will-change:auto}}

@@ -8,10 +8,18 @@
 .placed-memory-pin[data-visible="false"] .memory-pin-motion{opacity:0;visibility:hidden;transform:translateY(12px) scale(.65);transition:opacity .16s ease,transform .22s ease,visibility 0s .22s}
 .placed-memory-pin:focus-visible{outline-offset:7px;border-radius:16px}
 .placed-memory-pin[hidden]{display:none}
+.memory-stack{width:62px;height:62px;padding:0;background:none;isolation:isolate}
+.memory-stack__frames{position:absolute;inset:3px;pointer-events:none;animation:memory-stack-in .32s cubic-bezier(.2,.8,.3,1.1)}
+.memory-stack__frames>.media-tile{position:absolute;inset:0;transform:translate(calc((2 - var(--stack-layer))*-4px),calc((2 - var(--stack-layer))*-4px)) rotate(calc((var(--stack-layer) - 1)*7deg));box-shadow:0 4px 10px #0004}
+.memory-stack__count{position:absolute;right:-5px;bottom:-3px;min-width:24px;height:24px;padding:0 6px;display:grid;place-items:center;border-radius:14px;background:#f5f4f1;color:#191b1f;font:500 12px/1 Allo,system-ui,sans-serif;box-shadow:0 2px 7px #0005;pointer-events:none}
+.memory-stack:focus-visible{border-radius:18px;outline-offset:8px}
+.placed-memory-pin.is-fanned{z-index:3}
+.placed-memory-pin.is-fanned .memory-pin-motion{animation:memory-stack-in .3s cubic-bezier(.2,.8,.3,1.1)}
+@keyframes memory-stack-in{from{opacity:0;scale:.86}to{opacity:1;scale:1}}
 .memory-placement-flight{position:absolute;z-index:20;width:56px;height:56px;pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}
 .memory-placement-flight .media-tile__face:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#fff3,transparent 38%,transparent 70%,#ffffff08);pointer-events:none}
 .memory-placement-scrim{position:absolute;inset:0;z-index:18;background:#000;opacity:0;pointer-events:none;will-change:opacity}
 .memory-landing-particles{position:absolute;z-index:21;pointer-events:none;width:0;height:0}
 .memory-landing-speck{position:absolute;left:-1px;top:-1px;width:2px;height:2px;border-radius:50%;background:#e9f1f5;opacity:0;box-shadow:0 0 3px #ffffff20;will-change:transform,opacity}
 .creation-dragging .draft-memory-pin{transition:none}
-@media(prefers-reduced-motion:reduce){.draft-memory-pin,.memory-pin-motion,.placed-memory-pin[data-visible="false"] .memory-pin-motion{transition:none}}
+@media(prefers-reduced-motion:reduce){.draft-memory-pin,.memory-pin-motion,.placed-memory-pin[data-visible="false"] .memory-pin-motion{transition:none}.memory-stack__frames,.placed-memory-pin.is-fanned .memory-pin-motion{animation:none}}

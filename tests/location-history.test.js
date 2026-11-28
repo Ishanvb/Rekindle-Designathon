@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyAtTime, locationAt, historyTrail, interpolateGreatCircle, splitAntimeridian, prepareHistorySamples } from '../src/location-history-model.js';
+import { historyAtTime, locationAt, historyTrail, interpolateGreatCircle, splitAntimeridian, prepareHistorySamples, flightAltitude } from '../src/location-history-model.js';
 import { createLocationHistoryLayer } from '../src/location-history.js';
 import { distanceMeters } from '../src/location-model.js';
 
@@ -15,6 +15,18 @@ const samples = [
 ];
 const near = (a, b, epsilon = 1e-7) => assert.ok(Math.abs(a - b) < epsilon, `${a} differs from ${b}`);
 
+test('airport flight arcs take off, cruise and land at their connected ground endpoints', () => {
+  near(flightAltitude(0), 0); near(flightAltitude(1), 0, .001);
+  near(flightAltitude(.5), 11000);
+  assert.ok(flightAltitude(.1) < flightAltitude(.3));
+  const middle = historyAtTime(samples, 10 * HOUR);
+  near(middle.altitude, 11000);
+  const route = historyTrail(samples, 14 * HOUR).features.find(feature => feature.properties.mode === 'flight');
+  near(route.geometry.coordinates[0][2], 0);
+  near(route.geometry.coordinates.at(-1)[2], 0, .001);
+  assert.ok(route.geometry.coordinates.some(point => point[2] > 10000));
+});
+
 test('daily location interpolation preserves dwell and moves only during travel', () => {
   const stay = historyAtTime(samples, 3 * HOUR);
   near(stay.longitude, toronto.longitude); near(stay.latitude, toronto.latitude);
@@ -26,6 +38,23 @@ test('daily location interpolation preserves dwell and moves only during travel'
   const arrived = historyAtTime(samples, 20 * HOUR);
   near(arrived.longitude, barcelona.longitude);
   assert.equal(arrived.mode, 'stay');
+});
+
+test('ground travel follows every cached road corner by distance, and reverse scrubbing uses the same path', () => {
+  const route = [[0, 0], [0, .01], [.02, .01]];
+  const road = [{ longitude: 0, latitude: 0, timestamp: 0, mode: 'stay' },
+    { longitude: .02, latitude: .01, timestamp: HOUR, mode: 'walk', route }];
+  const early = historyAtTime(road, HOUR / 6);
+  near(early.longitude, 0); near(early.latitude, .005, .000001);
+  const late = historyAtTime(road, HOUR * 2 / 3);
+  near(late.longitude, .01, .000001); near(late.latitude, .01, .000001);
+  const trail = historyTrail(road, HOUR * 2 / 3);
+  assert.ok(trail.features[0].geometry.coordinates.some(point => point[0] === 0 && point[1] === .01));
+  near(trail.features[0].geometry.coordinates.at(-1)[0], late.longitude);
+  assert.equal(trail.features[0].properties.mode, 'walk');
+  historyAtTime(road, HOUR);
+  assert.deepEqual(historyAtTime(road, HOUR / 6), early);
+  assert.ok(historyTrail(road, HOUR / 6).features[0].geometry.coordinates.every(point => point[0] === 0));
 });
 
 test('history bounds clamp safely, All returns latest, and scrubbing is reversible', () => {
@@ -121,7 +150,7 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
     assert.equal(positions.at(-1).mode, 'flight');
     h.container.dataset.mapScope = 'friends';
     h.container.dispatchEvent(new Event('map-scope-change'));
-    assert.ok([...h.layers.values()].every(entry => entry.layout.visibility === 'none'));
+    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'none'));
     const writes = h.writes();
     layer.setTime(12 * HOUR);
     assert.equal(h.writes(), writes);
@@ -129,7 +158,7 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
     assert.equal(layer.getPosition().historical, false);
     h.container.dataset.mapScope = 'personal';
     h.container.dispatchEvent(new Event('map-scope-change'));
-    assert.ok([...h.layers.values()].every(entry => entry.layout.visibility === 'visible'));
+    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'visible'));
     // Republish All for consumers (location-sharing) that mounted after this layer.
     const count = positions.length; layer.setTime(null);
     assert.equal(positions.length, count + 1);
@@ -159,12 +188,12 @@ test('creation hides routes and restores the latest scrubbed path with a final c
     const end = route.features.at(-1).geometry.coordinates.at(-1);
     near(end[0], layer.getPosition().longitude);
     creating = true; observerCallback();
-    assert.ok([...h.layers.values()].every(entry => entry.layout.visibility === 'none'));
+    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'none'));
     const writes = h.writes(); layer.setTime(11 * HOUR);
     await new Promise(resolve => setTimeout(resolve, 40));
     assert.equal(h.writes(), writes);
     creating = false; observerCallback();
-    assert.ok([...h.layers.values()].every(entry => entry.layout.visibility === 'visible'));
+    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'visible'));
     assert.ok(h.writes() > writes);
     layer.setTime(null);
     assert.equal(h.container.dataset.routePointCount, '0');
