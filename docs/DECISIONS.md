@@ -373,6 +373,10 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 
 **User direction:** All is the default, but it should not be a tick or a place on the ruler. The ruler rests with its centre tick deactivated and the label reading All. Tapping the timeline or starting to swipe activates the centre tick (it grows slightly and turns gold). Tapping again deactivates it and returns to All instead of snapping back to the start, so scroll progress is not lost. This supersedes "All is the rightmost endpoint / 4px white dot / tap returns to All". Follow-up the same day: returning to All must not move the map camera; ticks are uniform (no memory-count heights); when active they swell toward a large gold centre that balloons on activation, and when deactivated only the centre is slightly larger. The model still carries a trailing All stop internally; the ruler never scrolls onto it.
 
+## 2026-11-28 — All returns to the right-end dot, with tap-to-jump and corner hints
+
+**User direction (supersedes "All as a deactivated state"):** All is again its own dot at the far right of the timeline. Tapping the timeline on a date takes you to the All dot; tapping again jumps back to the date you were just on. Small arrows with "All" (top right) and the date (top left) indicate this. Kept from the intervening work: uniform ticks, the exponential swell, gold on any centred mark with release snapping to the nearest day, finger-following direction, bright stems with future dots, and the map camera staying still on returning to All. The activation balloon is gone with the deactivated state. Assumption: before any date is visited, a tap at All goes to the latest day.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

@@ -36,7 +36,9 @@ export function buildTimeline(memories, { startDate, endDate } = {}) {
       stops.push({ date: calendar, count: counts.get(calendar) || 0, x, weekStart: date.getUTCDay() === 1 });
     }
   }
-  if (stops.length) x += 34;
+  // All sits one day-step past the last day, on the same mark grid, so the
+  // spacing either side of the All dot matches the rest of the ruler.
+  if (stops.length) x += DAY_SPACING;
   stops.push({ date: null, count: memories.length, x });
   return { stops, width: x };
 }
