@@ -1,4 +1,4 @@
-import { initCreationTray } from './creation.js';
+import { initCreationTray, SHEET_MS, sheetEase } from './creation.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
 import { createPlaceView } from './place/place.js';
@@ -366,24 +366,34 @@ function queueLocationLookup() {
 
 // Keep the geographic center in the visible upper slice while the full-size
 // canvas scales and lifts. Matching the actual CSS transform avoids a camera jump.
-function syncSplitCamera() {
+// The map's camera padding follows the sheet on the same curve, inside MapLibre's own
+// render loop (map.easeTo), instead of reading the CSS transform back every frame.
+function syncSplitCamera({ lift = 0, scale = 1, animate = true } = {}) {
   cancelAnimationFrame(paddingFrame);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = animate && !reduced ? SHEET_MS : 0;
+  const top = Math.min(780, lift / scale);
+  const targetBottom = 844 * scale - lift;
+  const padding = { top, bottom: 0, left: 0, right: 0 };
   const started = performance.now();
-  splitSettlesAt = started + 650;
+  splitSettlesAt = started + duration;
+  if (memoryMap && Math.abs(memoryMap.map.getPadding().top - top) > .1) {
+    if (duration) memoryMap.map.easeTo({ padding, duration, easing: sheetEase, essential: false });
+    else memoryMap.map.setPadding(padding);
+  }
+  // The draft pin sits mid-way down the visible map; move it on the same curve.
+  const screenEl = $('#screen');
+  const fromBottom = parseFloat(screenEl.style.getPropertyValue('--creation-visible-bottom')) || 844;
   function tick() {
-    const matrix = new DOMMatrixReadOnly(getComputedStyle($('#map-surface')).transform);
-    const lift = Math.max(0, -matrix.m42);
-    const scale = matrix.a || 1;
-    const top = Math.min(780, lift / scale);
-    $('#screen').style.setProperty('--creation-visible-bottom', `${844 * scale - lift}px`);
-    if (memoryMap && Math.abs(memoryMap.map.getPadding().top - top) > .1) memoryMap.map.setPadding({ top, bottom: 0, left: 0, right: 0 });
-    if (performance.now() - started < 650) paddingFrame = requestAnimationFrame(tick);
+    const t = duration ? Math.min(1, (performance.now() - started) / duration) : 1;
+    screenEl.style.setProperty('--creation-visible-bottom', `${fromBottom + (targetBottom - fromBottom) * sheetEase(t)}px`);
+    if (t < 1) paddingFrame = requestAnimationFrame(tick);
     else {
       paddingFrame = 0;
-      queueLocationLookup();
+      if (animate) queueLocationLookup();
     }
   }
-  paddingFrame = requestAnimationFrame(tick);
+  tick();
 }
 
 const composer = initMemoryComposer($('#memory-composer'), {

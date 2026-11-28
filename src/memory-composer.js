@@ -1,9 +1,10 @@
 import { demoPhotos, demoVideos } from './demo-library.js';
 import { mountAudioRecorder } from './audio-recorder.js';
-import { createMediaTile } from './memory-layer.js';
+import { mountNoteEditor } from './note-editor.js';
+import { DEMO_FRIENDS } from './demo-friends.js';
 import { searchPlaces } from './geocoder.js';
 import { resolveMediaDate } from './media-metadata.js';
-import { localToday, formatDate, isCalendarDate } from './model.js';
+import { localToday, isCalendarDate } from './model.js';
 
 const titles = { photo: 'Photo', note: 'Note', audio: 'Audio', video: 'Video' };
 const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -149,15 +150,14 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     onClearPreview();
     const body = shell('Note', backToChoices);
     body.classList.add('composer-note-body');
-    const field = element('textarea', 'note-editor');
-    field.placeholder = 'What do you want to remember?';
-    field.setAttribute('aria-label', 'Your note');
-    field.maxLength = 5000;
-    field.value = noteText;
-    body.append(field);
-    const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), location: getLocation(), experienceDate: localToday(), dateSource: 'user' }));
+    let mentions = [];
+    const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), ...(mentions.length ? { mentions } : {}), location: getLocation(), experienceDate: localToday(), dateSource: 'user' }));
     next.disabled = !noteText.trim();
-    field.addEventListener('input', () => { noteText = field.value; next.disabled = !noteText.trim(); });
+    mountNoteEditor(body, {
+      value: noteText,
+      friends: DEMO_FRIENDS,
+      onInput(text, ids) { noteText = text; mentions = ids; next.disabled = !noteText.trim(); },
+    });
   }
 
   function audio() {
@@ -167,10 +167,10 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     const body = shell('Audio', backToChoices);
     body.classList.add('composer-audio-body');
     const current = generation;
-    recorder = mountAudioRecorder(body, { onComplete({ blob, duration, mimeType }) {
+    recorder = mountAudioRecorder(body, { onComplete({ blob, duration, mimeType, transcript }) {
       if (current !== generation) return;
       objectURL = URL.createObjectURL(blob);
-      chooseLocation({ type: 'audio', src: objectURL, duration, mimeType, location: getLocation(), experienceDate: localToday(), dateSource: 'user' });
+      chooseLocation({ type: 'audio', src: objectURL, duration, mimeType, ...(transcript ? { transcript } : {}), location: getLocation(), experienceDate: localToday(), dateSource: 'user' });
     } });
   }
 
@@ -224,9 +224,14 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     note.setAttribute('role', 'status');
     note.hidden = true;
     body.append(form, currentRow, results, note);
+    const error = element('p', 'composer-error');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    body.append(error);
+    // No review or trim step: choosing the place adds the memory there straight away.
     const choose = footer('Choose location', () => {
       memory.location = { ...selectedPlace };
-      review(memory);
+      void addToMap(memory, choose, error);
     });
     choose.disabled = true;
 
@@ -300,121 +305,31 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     void position(selectedPlace);
   }
 
-  function trimEditor(body, video, memory) {
-    const trim = element('details', 'video-trim');
-    trim.append(element('summary', '', 'Trim'));
-    const start = element('input');
-    const end = element('input');
-    for (const input of [start, end]) { input.type = 'range'; input.min = 0; input.max = memory.duration; input.step = .1; }
-    start.value = memory.trimStart ?? 0;
-    end.value = memory.trimEnd ?? memory.duration;
-    memory.trimStart = Number(start.value);
-    memory.trimEnd = Number(end.value);
-    const startTime = element('output', '', time(memory.trimStart));
-    const endTime = element('output', '', time(memory.trimEnd));
-    for (const [name, input, output] of [['Start', start, startTime], ['End', end, endTime]]) {
-      const row = element('label', 'trim-row');
-      row.append(element('span', '', name), input, output);
-      trim.append(row);
-    }
-    start.addEventListener('input', () => {
-      memory.trimStart = Math.min(Number(start.value), memory.trimEnd - .5);
-      start.value = memory.trimStart;
-      startTime.textContent = time(memory.trimStart);
-      video.currentTime = memory.trimStart;
-    });
-    end.addEventListener('input', () => {
-      memory.trimEnd = Math.max(Number(end.value), memory.trimStart + .5);
-      end.value = memory.trimEnd;
-      endTime.textContent = time(memory.trimEnd);
-      if (video.currentTime > memory.trimEnd) video.currentTime = memory.trimStart;
-    });
-    video.addEventListener('timeupdate', () => {
-      if (video.currentTime >= memory.trimEnd) { video.pause(); video.currentTime = memory.trimStart; }
-    });
-    video.addEventListener('play', () => {
-      if (video.currentTime < memory.trimStart || video.currentTime >= memory.trimEnd) video.currentTime = memory.trimStart;
-    });
-    body.append(trim);
-  }
-
-  function review(memory) {
-    const body = shell('Memory', () => chooseLocation(memory));
-    container.dataset.view = 'review';
-    onReview?.(memory);
-    body.classList.add('composer-review');
-    const preview = element('div', 'review-art');
-    preview.append(createMediaTile(memory, { size: 108 }));
-    if (type === 'video') {
-      const video = element('video', 'review-video');
-      video.src = memory.src;
-      video.poster = memory.thumbnail;
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = 'metadata';
-      // A compact tile remains the consistent origin of the placement animation.
-      preview.classList.add('review-art--video');
-      body.append(preview, video);
-      trimEditor(body, video, memory);
-    } else {
-      body.append(preview);
-      if (type === 'audio') {
-        const player = element('audio', 'review-audio');
-        player.src = memory.src;
-        player.controls = true;
-        body.append(player);
-      }
-      if (type === 'note') body.append(element('p', 'note-review', memory.text));
-    }
-    const details = element('div', 'review-details');
-    const location = button(memory.location.placeName || 'Map location', 'review-place', () => chooseLocation(memory));
-    location.setAttribute('aria-label', `Change location, ${memory.location.placeName || 'Map location'}`);
-    const dateLabel = element('label', 'review-date');
-    const dateText = element('span', '', memory.experienceDate ? formatDate(memory.experienceDate) : 'Add date');
-    const dateInput = element('input');
-    dateInput.type = 'date';
-    dateInput.value = memory.experienceDate;
-    dateInput.required = true;
-    dateInput.setAttribute('aria-label', 'Memory date');
-    dateLabel.append(dateText, dateInput);
-    details.append(location, dateLabel);
-    body.append(details);
-    const error = element('p', 'composer-error');
-    error.setAttribute('role', 'alert');
-    error.hidden = true;
-    body.append(error);
-    const add = footer('Add memory', async () => {
-      if (busy) return;
-      busy = true;
-      const current = generation;
-      add.textContent = 'Adding…';
-      for (const control of container.querySelectorAll('button,input,summary')) control.setAttribute('disabled', '');
-      container.setAttribute('aria-busy', 'true');
-      try {
-        await onAdd({ ...memory, scope: 'personal', addedAt: new Date().toISOString() }, preview.querySelector('.media-tile'));
-        if (current !== generation) return;
-        // The placed memory now owns its URL for this session.
-        objectURL = null;
-        reset();
-        onClose({ saved: true });
-      } catch {
-        if (current !== generation) return;
-        busy = false;
-        error.textContent = 'Couldn’t place it. Try again.';
-        error.hidden = false;
-        add.textContent = 'Add memory';
-        for (const control of container.querySelectorAll('[disabled]')) control.removeAttribute('disabled');
-      } finally { container.removeAttribute('aria-busy'); }
-    });
-    dateInput.addEventListener('input', () => {
-      const valid = isCalendarDate(dateInput.value);
-      add.disabled = !valid;
-      if (!valid) { memory.experienceDate = ''; dateText.textContent = 'Add date'; return; }
-      memory.experienceDate = dateInput.value;
-      memory.dateSource = 'user';
-      dateText.textContent = formatDate(dateInput.value);
-    });
-    add.disabled = !isCalendarDate(memory.experienceDate);
+  /** Places the memory at its chosen location; the tile flies in from the draft marker. */
+  async function addToMap(memory, control, error) {
+    if (busy) return;
+    busy = true;
+    const current = generation;
+    if (!isCalendarDate(memory.experienceDate)) { memory.experienceDate = localToday(); memory.dateSource = 'user'; }
+    control.textContent = 'Adding…';
+    for (const node of container.querySelectorAll('button,input')) node.setAttribute('disabled', '');
+    container.setAttribute('aria-busy', 'true');
+    onReview?.(memory); // lock the map on the chosen spot while the tile lands
+    try {
+      await onAdd({ ...memory, scope: 'personal', addedAt: new Date().toISOString() });
+      if (current !== generation) return;
+      // The placed memory now owns its URL for this session.
+      objectURL = null;
+      reset();
+      onClose({ saved: true });
+    } catch {
+      if (current !== generation) return;
+      busy = false;
+      error.textContent = 'Couldn’t place it. Try again.';
+      error.hidden = false;
+      control.textContent = 'Choose location';
+      for (const node of container.querySelectorAll('[disabled]')) node.removeAttribute('disabled');
+    } finally { container.removeAttribute('aria-busy'); }
   }
 
   return {

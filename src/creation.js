@@ -1,3 +1,19 @@
+/**
+ * The tray's open/close motion: 0.75 s on an iOS-sheet-like curve (quick start, long
+ * soft settle). CSS uses the same values (--sheet-time, --sheet-ease in styles.css);
+ * the map's camera padding follows with the same easing so map and sheet move as one.
+ */
+export const SHEET_MS = 750;
+const SHEET_BEZIER = [.32, .72, 0, 1];
+/** cubic-bezier(.32,.72,0,1) evaluated in JS, matching the CSS transition exactly. */
+export function sheetEase(t) {
+  const [x1, y1, x2, y2] = SHEET_BEZIER;
+  const curve = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 24; i++) { u = (lo + hi) / 2; if (curve(x1, x2, u) < t) lo = u; else hi = u; }
+  return curve(y1, y2, u);
+}
+
 /** One continuous surface: the handle, choices and map follow the same lift. */
 export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   const screen = document.querySelector('#screen');
@@ -48,7 +64,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
     screen.style.setProperty('--creation-row-height', `${Math.max(62, (CHOICES_BOTTOM - trayTop - 12) / 4)}px`);
     tray.dataset.expansion = lift > REST_LIFT + 30 ? 'expanded' : 'standard';
     tray.dataset.lift = lift.toFixed(1);
-    onLayout?.();
+    onLayout?.({ lift, scale, animate: !drag });
   }
 
   function settle(lift) {
