@@ -1,53 +1,55 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placeTrees, treeFeatures, toMercator, fromMercator, hash2, buildingWindows, facadeKind, TREE_COLOURS, FLOOR_M, BAY_M } from '../src/city.js';
-import { canopyBalls, screenLight } from '../src/trees.js';
+import { toMercator, fromMercator, hash2, buildingWindows, facadeKind, installCityDetails, FLOOR_M, BAY_M } from '../src/city.js';
 
-const road = { points: [[0, -200], [0, 200]], width: 10 };   // a north–south street through the origin (mercator metres)
-
-test('street trees line the sidewalk, never the roadway or a building', () => {
-  const building = { rings: [[[8, -50], [30, -50], [30, 50], [8, 50], [8, -50]]], box: [8, -50, 30, 50] };
-  const trees = placeTrees({ centre: [0, 0], radius: 150, roads: [road], buildings: [building], parks: [] });
-  assert.ok(trees.length > 5);
-  for (const t of trees) {
-    const edge = Math.abs(t.x) - 5;
-    assert.ok(Math.abs(edge - 1.9) < 1e-6, `tree ${t.x} sits mid-sidewalk`);
-    assert.ok(!(t.x >= 8 && t.x <= 30 && t.y >= -50 && t.y <= 50), 'not inside a building');
-  }
-});
-
-test('placement is deterministic, so trees do not jump while panning', () => {
-  const a = placeTrees({ centre: [0, 0], radius: 120, roads: [road], buildings: [], parks: [] });
-  const b = placeTrees({ centre: [10, 5], radius: 120, roads: [road], buildings: [], parks: [] });
-  const key = t => `${t.x.toFixed(3)},${t.y.toFixed(3)}`;
-  const inB = new Set(b.map(key));
-  assert.ok(a.filter(t => Math.hypot(t.x - 10, t.y - 5) < 100).every(t => inB.has(key(t))));
+test('street geometry retains stable geographic conversion and facade seeds', () => {
   assert.equal(hash2(3, 4, 1), hash2(3, 4, 1));
-});
-
-test('each tree is a trunk plus 1–4 round canopy balls', () => {
-  const { features } = treeFeatures([{ x: 0, y: 0, size: 1, group: 0 }]);
-  assert.deepEqual(features.map(f => f.properties.kind), ['trunk']);
-  for (let shape = 0; shape < 5; shape++) {
-    const balls = canopyBalls([{ x: 0, y: 0, size: 1, tone: 'orange', shape, turn: 0 }], { green: '#6FB35A', orange: '#F0973C' }, 1, () => .5);
-    assert.ok(balls.length >= 1 && balls.length <= 4);
-    assert.ok(balls.every(b => b.radius > 0 && b.z > 0 && b.aspect <= 1));
-  }
   const [lng, lat] = fromMercator(toMercator([-79.4, 43.65]));
   assert.ok(Math.abs(lng + 79.4) < 1e-9 && Math.abs(lat - 43.65) < 1e-9);
 });
 
-test('canopy shading follows the map light in screen space', () => {
-  const overhead = screenLight([1.15, 0, 0], 0, 0);
-  assert.ok(Math.abs(overhead[2] - 1) < 1e-9);                       // straight down the view axis
-  const west = screenLight([1.15, 270, 35], 0, 0);
-  assert.ok(west[0] < -.5);                                           // light from the west lights the left side
-  const turned = screenLight([1.15, 270, 35], 90, 0);                 // map rotated 90°: west is now screen-down
-  assert.ok(turned[1] < -.5 && Math.abs(turned[0]) < 1e-9);
-});
-
-test('trees are only green or orange', () => {
-  assert.deepEqual(Object.keys(TREE_COLOURS).filter(k => k !== 'trunk').sort(), ['green', 'orange']);
+test('city details install only static layers and do not repaint or regenerate while idle', t => {
+  const sources = new Map();
+  const layers = new Map([['building', { id: 'building', type: 'fill' }]]);
+  const events = new Map();
+  const queries = [];
+  let updates = 0;
+  let repaints = 0;
+  const timers = t.mock.method(globalThis, 'setInterval', () => { throw new Error('City details must not start an animation timer'); });
+  const map = {
+    getSource: id => sources.get(id),
+    addSource(id, source) { sources.set(id, { ...source, setData() { updates++; } }); },
+    removeSource: id => sources.delete(id),
+    getLayer: id => layers.get(id),
+    addLayer: layer => layers.set(layer.id, layer),
+    removeLayer: id => layers.delete(id),
+    getStyle: () => ({ layers: [...layers.values()] }),
+    isStyleLoaded: () => true,
+    getZoom: () => 16,
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    getContainer: () => ({ clientHeight: 844 }),
+    getLight: () => ({ position: [1, 210, 30] }),
+    querySourceFeatures(_source, { sourceLayer }) { queries.push(sourceLayer); return []; },
+    triggerRepaint() { repaints++; },
+    on: (event, listener) => events.set(event, listener),
+    off: event => events.delete(event),
+  };
+  const stop = installCityDetails(map);
+  assert.deepEqual([...sources.keys()], ['street']);
+  assert.ok(layers.has('lampposts') && layers.has('crosswalks') && layers.has('building-windows'));
+  assert.ok([...layers.values()].every(layer => layer.type !== 'custom'));
+  assert.deepEqual(queries, ['transportation', 'building']);
+  assert.equal(updates, 1);
+  events.get('idle')();
+  events.get('idle')();
+  assert.equal(updates, 1, 'an unchanged map does not upload new geometry');
+  assert.equal(queries.length, 2, 'idle does not query parks, vegetation or unchanged geometry');
+  assert.equal(repaints, 0);
+  assert.equal(timers.mock.callCount(), 0);
+  stop();
+  assert.deepEqual([...layers.keys()], ['building']);
+  assert.equal(sources.size, 0);
+  assert.equal(events.size, 0);
 });
 
 test('windows are fixed in metres, vary by building and skip visited places', () => {

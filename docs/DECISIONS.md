@@ -185,6 +185,57 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Requested content change, explicitly deferred by the user:** replace stock with Eshan’s authentic photos and collected media once he fixes the missing source. A repo/branch/Markdown search and nearby CLAUDE.md search found no source or link; the user said to skip this for now. Keep the stock library identified as stock. Do not invent personal content or locations.
 
+## 2026-11-28 — Live location sharing (supersedes a non-negotiable rule)
+
+**User direction:** add live location sharing like Find My / Life360: your profile photo and friends' photos on the map at their locations, a live pulse, a tap callout with last-updated time, a bottom sheet with location, last update and sharing status, and a switch to turn your own sharing on or off.
+
+**Choices confirmed by the user when asked:**
+- *Sharing model:* full Find My / Life360 style, explicitly overriding the earlier rule "No background tracking or live-location broadcasting". AGENTS.md was updated. Sharing remains friend-only and switchable; it is never public.
+- *Friends:* labelled demo friends from one fixture (`src/demo-friends.js`), each tagged "Demo" in the UI, until real accounts exist. This is a deliberate exception to "do not invent people".
+- *Your position:* simulated at a fixed public spot in downtown Toronto. The browser is never asked for device location.
+
+**Team review needed:** the privacy model for real sharing (consent, who sees what, retention, background updates) is not designed yet and should be agreed before any real location data is used.
+
+## 2026-11-28 — Location selection, editable dates and continuous placement
+
+**Confirmed latest direction:** provide substantially more photos to scroll, then make the sequence media → Location → Choose location → final review → Add memory. Final review shows content, place and an editable experience date. The clear upper map accepts pan gestures during Location and locks them during final review; Back/Edit location reopens placement. A white dot with a white pill/black place name replaces the image draft marker. Confirmed map memories still use content tiles.
+
+**Provisional implementation:** 32 distinct licensed stock photos plus the existing three clips, with illustrative `experienceDate`/`dateSource: 'demo'` metadata. User edits mark the date as user supplied; `addedAt` separately records session addition time. No EXIF detection is implied. Eshan’s authentic-media replacement remains deferred under the previous user instruction.
+
+**Provisional implementation:** Photon public OpenStreetMap-based search/reverse geocoding, with 700ms query debounce, throttled reverse lookup after map movement, cancellation/cache/timeout handling and a map-label fallback. Queries and chosen coordinates go to Photon; media and note content remain local. Credit stays with existing map attribution. This is not device geolocation or a backend memory upload.
+
+**Superseded motion:** replace the 2.7-second central hold/turn/drop with one continuous approximately 1.5-second arc and spring settling, without a spin or held pose. Reduced motion removes travel. Audio now uses thick rounded red capsules of real amplitude history with a time ruler and tactile controls. Gallery viewport clipping and solid-backed fades prevent image leakage into fixed chrome. Preserve no-hover behavior and minimal copy.
+
+This entry records the implementation direction; new end-to-end verification is tracked separately. Earlier decisions remain historical context.
+
+## 2026-11-28 — Team map merge and authentic-first creation library
+
+**Merged direction:** retain the team’s natural globe/cartoon city, real-time sunlight, sky, automatic zoom tilt, place miniatures and city grouping alongside the latest Location/date creation sequence and no-hover UI. `src/places.js` remains the City/Place registry; Photon moves to `src/geocoder.js` to avoid a name collision. Existing building-detail/timeline/plane-flight plans are not claims of completed screens.
+
+**Content now available:** authentic team files in `assets/memories/`, mapped in `CLAUDE.md`, supersede the earlier missing-source/deferred-import status. The gallery presents 12 authentic photos/two videos before the 32 supplemental stock photos/three clips. Authentic dates were not supplied: show Add date and disable Add memory until a date is entered. Do not invent dates or copy stock metadata onto authentic memories. Notes/audio created now may default to today; `addedAt` stays separate.
+
+**Boundary:** static place markers and session-created memory tiles coexist. Only the latter disappear on reload. There is no backend sharing or durable saving. Combined map/creation/media verification is required after the merge; prior branch results do not establish it.
+
+## 2026-11-28 — Automatic dates and the populated personal map
+
+**Confirmed latest user direction:** use a photo’s available capture-date metadata automatically; when it is missing, default to the current local upload/add day. Keep the date editable and remove the Add date prerequisite. Mark the fallback `dateSource: 'upload-day'`; it is not evidence of the original historical date. Preserve `experienceDate` separately from `addedAt`. This supersedes the earlier unknown-date gate, whose decision remains historical above.
+
+**Confirmed default content:** show all 14 authentic team media assets on the private personal map at their team-assigned coordinates, then let the user add new memories. Do not seed supplemental stock or invent a collection. These authentic fixtures restore on reload; new session additions and recordings clear. The static miniature/place layer remains separate.
+
+Metadata extraction and the populated-map behavior require combined verification; do not imply device-library access, automatic GPS extraction, persistent saving or sharing.
+
+## 2026-11-28 — People locations belong only in Friends
+
+**Confirmed latest user direction:** My Map must not show people’s locations. Keep personal memories and places there; restrict the teammate’s Find My-style location feature to Friends. This includes friend/self avatars, clusters, callouts and sheets. Returning to My Map closes any open location sheet, and creation’s personal-scope transition keeps the layer hidden throughout creation.
+
+**Preserved:** the labelled demo friend-location fixtures and their existing interactions in Friends. This is a scope clarification, not removal of the feature or a claim of real location sharing/backend access.
+
+## 2026-11-28 — Remove building icons and decorative trees
+
+**Confirmed latest user direction:** remove the building icons and trees that add visual clutter and runtime cost. App startup no longer installs the miniature-marker/city-building-stack layer or its footprint replacement. Tree generation, custom WebGL rendering, sway and the tree-specific continuous repaint loop are removed. Preserve actual MapLibre 3D buildings and static windows, lampposts and crosswalks.
+
+**Preserved:** all 14 authentic photo/video fixtures and new session memories remain geographic media tiles, visible at all zooms. Retain legacy source/render assets and provenance without describing them as loaded features. This change does not remove media or restore an empty personal map. No measured frame-rate improvement is claimed without profiling.
+
 ## 2026-11-28 — Place view design pass (STC)
 
 **Confirmed user direction:** design the screen that appears after selecting a place on the map, starting with the University of Waterloo Science Teaching Complex (STC). The user supplied a mockup: an isometric building above a rounded sheet titled with the experience count, a "Sort Recent" label and dated entry rows. This pass is **screens only**. Pin selection, transitions, row actions and animation are explicitly deferred. Photo, annotation and audio detail designs will be supplied by the user next.
@@ -204,6 +255,8 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 - **Audio:** no entry has audio, so the play control is visible but inactive rather than playing anything.
 - **Bug fix:** the place view clips the phone screen (`overflow: clip`) because focusing controls had scrolled the `overflow: hidden` screen container by about 116px.
 
+**Merge adaptation — building icons removed upstream:** the team removed the miniature marker layer ("Remove building icons and decorative trees"), which the STC tap used. The place view now listens for taps on the real `buildings-3d` layer instead. A tap opens a place when the building's polygon contains that place's shared coordinate. This works on My Map only, since Friends now shows people's locations. Building artwork in the entry header still reads the retained `assets/renders/` manifest (placeholder for STC).
+
 **Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 
 ## Open alignment register
@@ -213,24 +266,22 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
-| Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
-| Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
+| Media source and save behavior | 12 authentic photos/two videos, 32 stock photos/three clips, local audio; metadata date or upload-day fallback | Private authentic fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
-| Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
+| Organization within Friends | Labelled demo people-location feature appears only in Friends; My Map hides it | Scope confirmed; real sharing/backend permissions remain open |
 | Surrounding memories during timeline | Dim (not hide) places without a memory on the selected day | Provisional — demo build |
 | Camera on distant same-day locations | Fit-bounds over the day's places (pitch from zoom curve); plane flight on city change | Provisional — demo build |
 | Empty-day timeline behaviour | Camera stays; quiet-day message | Provisional — demo build |
 | Fast month/year navigation | Demo uses arrows + date jump; momentum scrubbing untested | Open — compare momentum/acceleration |
 | Chronological connections | City-to-city plane arc during timeline only; no street routes | Confirmed for the real trip — see Demo build |
-| Clustering and zoom thresholds | City stacks below ~zoom 9, place miniatures above | Provisional — tune on phone |
+| Clustering and zoom thresholds | Building icons/city stacks removed; geographic memory tiles visible at all zooms | Future memory stacking remains deferred |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |
-| Preloaded places vs empty starting map | Demo build preloads the trip's place miniatures; the creation flow assumes the map starts empty with session-only tiles | Open — team to decide how the two coexist for the demo |
+| Preloaded places vs empty starting map | All 14 authentic media fixtures at assigned coordinates, plus new session additions | Confirmed; no stock fixtures or invented collection seeded |
 | Shared backend/auth | No active persistence adapter | Open — evaluate cross-device needs |
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
-Next order (demo build): place/memory fixtures and media → miniature markers and city stacks → detail tray → timeline → plane flight → deploy and phone QA. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
-
-Suggested next order: verify and review the four creation flows, integrate authentic team media, agree the original-date/media/access model, evaluate tile overlap and timeline behavior, then select shared persistence if needed. Record decisions here as the team makes them.
+Suggested next order: verify the simplified map and creation flows, review geographic tile overlap and memory details, then develop daily timeline/flight behavior if requested. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.

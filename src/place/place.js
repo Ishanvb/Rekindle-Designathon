@@ -27,11 +27,34 @@ export function renderPlaceSheet(sheet, place, placeEntries) {
     </ol>`;
 }
 
+/** Ray-casting point-in-polygon on one GeoJSON ring of [lng, lat] pairs. */
+function ringContains(ring, [x, y]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function featureContains(geometry, point) {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates]
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
+  return polygons.some(([outer, ...holes]) => ringContains(outer, point) && !holes.some(hole => ringContains(hole, point)));
+}
+
+/** The first place with entries whose coordinate sits inside a tapped building. */
+export function placeForBuildings(features) {
+  return PLACES.find(place => PLACE_ENTRIES[place.id]
+    && features.some(feature => featureContains(feature.geometry, [place.longitude, place.latitude]))) ?? null;
+}
+
 const BACK_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg>';
 const SHEET_PADDING = { top: 40, bottom: 428, left: 0, right: 0 };
 
 /**
- * Place view: tapping a place's miniature opens its experiences beneath a
+ * Place view: tapping a place's building opens its experiences beneath a
  * tilted framing of that building; Back (or Escape) restores the map exactly
  * as it was. Only places with entries open the view. No animation yet.
  * `?screen=place` still opens STC directly for design review.
@@ -127,6 +150,14 @@ export function createPlaceView(screen, map) {
     else close();
   });
 
+  // Tapping a real 3D building opens the place whose coordinate lies inside it.
+  // Only places with entries, and only on My Map (entries are personal).
+  map.on('click', 'buildings-3d', event => {
+    if (current || screen.dataset.mapScope !== 'personal') return;
+    const place = placeForBuildings(event.features ?? []);
+    if (place) open(place);
+  });
+
   // Design review shortcut: open STC straight away once the style can move.
   if (new URLSearchParams(window.location.search).get('screen') === 'place') {
     const stc = PLACES.find(place => place.id === 'stc-waterloo');
@@ -138,10 +169,5 @@ export function createPlaceView(screen, map) {
     open,
     close,
     get isOpen() { return Boolean(current); },
-    /** Marker handler: open places with entries; others keep the default fly-in. */
-    select(place) {
-      if (open(place)) return;
-      map.flyTo({ center: [place.longitude, place.latitude], zoom: Math.max(16, map.getZoom()), duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200, essential: false });
-    },
   };
 }

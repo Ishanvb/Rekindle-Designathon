@@ -16,6 +16,7 @@ License: Apache-2.0, included unchanged in [LICENSE](LICENSE).
 | Video | `video-fill.svg` |
 | Close | `close-fill.svg` |
 | Back | `left-fill.svg` |
+| Location search | `search-fill.svg` |
 | Profile | `user-3-fill.svg` or `user-4-fill.svg` |
 | Camera | `camera-fill.svg` |
 | Link | `link-fill.svg` |

@@ -1,6 +1,9 @@
 import { demoPhotos, demoVideos } from './demo-library.js';
 import { mountAudioRecorder } from './audio-recorder.js';
 import { createMediaTile } from './memory-layer.js';
+import { searchPlaces } from './geocoder.js';
+import { resolveMediaDate } from './media-metadata.js';
+import { localToday, formatDate, isCalendarDate } from './model.js';
 
 const titles = { photo: 'Photo', note: 'Note', audio: 'Audio', video: 'Video' };
 const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -18,18 +21,21 @@ function button(text, className, action) {
 }
 
 /** One editor surface; drafts and microphone capture never outlive the tray. */
-export function initMemoryComposer(container, { onBack, onClose, onPreview, onClearPreview, onAdd, getLocation }) {
+export function initMemoryComposer(container, { onBack, onClose, onPreview, onReview, onClearPreview, onAdd, getLocation }) {
   let type;
   let selected = null;
   let noteText = '';
   let recorder = null;
   let objectURL = null;
   let generation = 0;
-  let placeLabel = null;
   let busy = false;
   let viewCleanup = null;
+  let updateLocationView = null;
+  let viewGeneration = 0;
 
   function clearView() {
+    viewGeneration++;
+    updateLocationView = null;
     viewCleanup?.();
     viewCleanup = null;
     recorder?.destroy();
@@ -40,7 +46,6 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       media.load();
     }
     container.replaceChildren();
-    placeLabel = null;
   }
 
   function reset() {
@@ -103,7 +108,14 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       body.classList.toggle('library-more', scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2);
     }
     scroll.addEventListener('scroll', syncEdges, { passive: true });
-    const choose = footer(`Choose ${titles[type]}`, () => review({ ...selected, location: { ...selected.location } }));
+    const choose = footer(`Choose ${titles[type]}`, async () => {
+      const memory = selected;
+      const currentView = viewGeneration;
+      choose.disabled = true;
+      const date = await resolveMediaDate(memory);
+      if (currentView !== viewGeneration) return;
+      chooseLocation({ ...memory, ...date, location: { ...memory.location } });
+    });
     choose.disabled = !selected;
     for (const item of items) {
       const cell = button('', 'library-item', () => {
@@ -143,7 +155,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
     field.maxLength = 5000;
     field.value = noteText;
     body.append(field);
-    const next = footer('Continue', () => review({ type: 'note', text: noteText.trim(), location: getLocation() }));
+    const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), location: getLocation(), experienceDate: localToday(), dateSource: 'user' }));
     next.disabled = !noteText.trim();
     field.addEventListener('input', () => { noteText = field.value; next.disabled = !noteText.trim(); });
   }
@@ -158,8 +170,134 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
     recorder = mountAudioRecorder(body, { onComplete({ blob, duration, mimeType }) {
       if (current !== generation) return;
       objectURL = URL.createObjectURL(blob);
-      review({ type: 'audio', src: objectURL, duration, mimeType, location: getLocation() });
+      chooseLocation({ type: 'audio', src: objectURL, duration, mimeType, location: getLocation(), experienceDate: localToday(), dateSource: 'user' });
     } });
+  }
+
+  function returnToMedia() {
+    if (type === 'note') note();
+    else if (type === 'audio') audio();
+    else library();
+  }
+
+  function chooseLocation(memory) {
+    const body = shell('Location', returnToMedia);
+    container.dataset.view = 'location';
+    body.classList.add('composer-location');
+    const view = viewGeneration;
+    let selectedPlace = { ...memory.location };
+    let searchController;
+    let searchTimer;
+    let searchVersion = 0;
+    let positionVersion = 0;
+    const form = element('form', 'location-search');
+    const searchIcon = element('span', 'location-search-icon');
+    searchIcon.setAttribute('aria-hidden', 'true');
+    const input = element('input');
+    input.type = 'search';
+    input.placeholder = 'Search for a place';
+    input.setAttribute('aria-label', 'Search for a place');
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    const submit = button('', 'location-search-submit', () => {});
+    submit.type = 'submit';
+    submit.setAttribute('aria-label', 'Search places');
+    submit.append(searchIcon);
+    form.append(input, submit);
+    const results = element('div', 'location-results');
+    const currentRow = button('', 'location-current', () => {
+      input.value = '';
+      clearTimeout(searchTimer);
+      searchVersion++;
+      searchController?.abort();
+      results.replaceChildren();
+      note.hidden = true;
+    });
+    const target = element('span', 'location-target');
+    target.setAttribute('aria-hidden', 'true');
+    const currentText = element('span', 'location-result-text');
+    const currentName = element('strong', '', selectedPlace.placeName || 'Map location');
+    const currentContext = element('span', '', selectedPlace.context || 'Move the map to adjust');
+    currentText.append(currentName, currentContext);
+    currentRow.append(target, currentText, element('span', 'location-selected', '✓'));
+    const note = element('p', 'location-search-status');
+    note.setAttribute('role', 'status');
+    note.hidden = true;
+    body.append(form, currentRow, results, note);
+    const choose = footer('Choose location', () => {
+      memory.location = { ...selectedPlace };
+      review(memory);
+    });
+    choose.disabled = true;
+
+    updateLocationView = (location, { pending = false } = {}) => {
+      selectedPlace = { ...location };
+      currentName.textContent = location.placeName || 'Map location';
+      currentContext.textContent = pending ? 'Finding this spot…' : location.context || 'Move the map to adjust';
+      currentRow.classList.toggle('location-current--pending', pending);
+      choose.disabled = pending;
+    };
+    async function position(location) {
+      const revision = ++positionVersion;
+      choose.disabled = true;
+      updateLocationView?.(location, { pending: true });
+      try {
+        const resolved = await onPreview({ ...memory, location });
+        if (view !== viewGeneration || revision !== positionVersion) return;
+        if (resolved) updateLocationView?.(resolved);
+      } catch {
+        if (view !== viewGeneration || revision !== positionVersion) return;
+        note.textContent = 'The map isn’t ready. Try again in a moment.';
+        note.hidden = false;
+      }
+    }
+    async function search() {
+      clearTimeout(searchTimer);
+      const query = input.value.trim();
+      const request = ++searchVersion;
+      searchController?.abort();
+      results.replaceChildren();
+      note.hidden = true;
+      if (query.length < 2) return;
+      searchController = new AbortController();
+      note.textContent = 'Searching…';
+      note.hidden = false;
+      try {
+        const places = await searchPlaces(query, { near: selectedPlace, signal: searchController.signal });
+        if (view !== viewGeneration || request !== searchVersion) return;
+        note.hidden = places.length > 0;
+        note.textContent = 'No places found';
+        for (const place of places) {
+          const row = button('', 'location-result', () => {
+            searchVersion++;
+            searchController?.abort();
+            input.value = '';
+            input.blur();
+            results.replaceChildren();
+            note.hidden = true;
+            void position(place);
+          });
+          const dot = element('span', 'location-result-dot');
+          dot.setAttribute('aria-hidden', 'true');
+          const copy = element('span', 'location-result-text');
+          copy.append(element('strong', '', place.placeName), element('span', '', place.context));
+          row.append(dot, copy);
+          results.append(row);
+        }
+      } catch (error) {
+        if (view !== viewGeneration || request !== searchVersion || searchController.signal.aborted) return;
+        note.textContent = 'Search is unavailable. You can still choose on the map.';
+      }
+    }
+    form.addEventListener('submit', event => { event.preventDefault(); void search(); });
+    input.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchVersion++;
+      searchController?.abort();
+      searchTimer = setTimeout(search, 700);
+    });
+    viewCleanup = () => { clearTimeout(searchTimer); searchVersion++; searchController?.abort(); };
+    void position(selectedPlace);
   }
 
   function trimEditor(body, video, memory) {
@@ -201,12 +339,9 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
   }
 
   function review(memory) {
-    const body = shell(titles[type], () => {
-      if (type === 'note') note();
-      else if (type === 'audio') audio();
-      else library();
-    });
+    const body = shell('Memory', () => chooseLocation(memory));
     container.dataset.view = 'review';
+    onReview?.(memory);
     body.classList.add('composer-review');
     const preview = element('div', 'review-art');
     preview.append(createMediaTile(memory, { size: 108 }));
@@ -231,15 +366,24 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       }
       if (type === 'note') body.append(element('p', 'note-review', memory.text));
     }
-    const location = element('div', 'review-location');
-    placeLabel = element('p', '', memory.location.placeName || 'Selected location');
-    location.append(placeLabel, element('span', '', 'Move map to adjust'));
-    body.append(location);
+    const details = element('div', 'review-details');
+    const location = button(memory.location.placeName || 'Map location', 'review-place', () => chooseLocation(memory));
+    location.setAttribute('aria-label', `Change location, ${memory.location.placeName || 'Map location'}`);
+    const dateLabel = element('label', 'review-date');
+    const dateText = element('span', '', memory.experienceDate ? formatDate(memory.experienceDate) : 'Add date');
+    const dateInput = element('input');
+    dateInput.type = 'date';
+    dateInput.value = memory.experienceDate;
+    dateInput.required = true;
+    dateInput.setAttribute('aria-label', 'Memory date');
+    dateLabel.append(dateText, dateInput);
+    details.append(location, dateLabel);
+    body.append(details);
     const error = element('p', 'composer-error');
     error.setAttribute('role', 'alert');
     error.hidden = true;
     body.append(error);
-    const add = footer(`Add ${titles[type]}`, async () => {
+    const add = footer('Add memory', async () => {
       if (busy) return;
       busy = true;
       const current = generation;
@@ -247,8 +391,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       for (const control of container.querySelectorAll('button,input,summary')) control.setAttribute('disabled', '');
       container.setAttribute('aria-busy', 'true');
       try {
-        const finalLocation = getLocation(memory.location);
-        await onAdd({ ...memory, location: finalLocation, scope: 'personal' }, preview.querySelector('.media-tile'));
+        await onAdd({ ...memory, scope: 'personal', addedAt: new Date().toISOString() }, preview.querySelector('.media-tile'));
         if (current !== generation) return;
         // The placed memory now owns its URL for this session.
         objectURL = null;
@@ -259,20 +402,19 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
         busy = false;
         error.textContent = 'Couldn’t place it. Try again.';
         error.hidden = false;
-        add.textContent = `Add ${titles[type]}`;
+        add.textContent = 'Add memory';
         for (const control of container.querySelectorAll('[disabled]')) control.removeAttribute('disabled');
       } finally { container.removeAttribute('aria-busy'); }
     });
-    // Geographic positioning completes before the confirmation can be sent.
-    add.disabled = true;
-    const current = generation;
-    Promise.resolve(onPreview(memory)).then(() => {
-      if (current === generation && add.isConnected) add.disabled = false;
-    }).catch(() => {
-      if (current !== generation || !error.isConnected) return;
-      error.textContent = 'The map isn’t ready. Try again in a moment.';
-      error.hidden = false;
+    dateInput.addEventListener('input', () => {
+      const valid = isCalendarDate(dateInput.value);
+      add.disabled = !valid;
+      if (!valid) { memory.experienceDate = ''; dateText.textContent = 'Add date'; return; }
+      memory.experienceDate = dateInput.value;
+      memory.dateSource = 'user';
+      dateText.textContent = formatDate(dateInput.value);
     });
+    add.disabled = !isCalendarDate(memory.experienceDate);
   }
 
   return {
@@ -283,7 +425,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       else if (type === 'audio') audio();
       else library();
     },
-    updateLocation(location) { if (placeLabel) placeLabel.textContent = location.placeName || 'Selected location'; },
+    updateLocation(location, options) { updateLocationView?.(location, options); },
     reset,
   };
 }

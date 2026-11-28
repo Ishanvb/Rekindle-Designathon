@@ -3,7 +3,6 @@ import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
 import { installSunlight } from './sun.js';
 import { installAutoTilt, viewForZoom } from './tilt.js';
 import { installCityDetails } from './city.js';
-import { PLACES } from './places.js';
 
 setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
@@ -31,7 +30,7 @@ export function createMemoryMap(container) {
       return { url };
     },
   });
-  map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  map.addControl(new AttributionControl({ compact: true, customAttribution: '<a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon search</a>' }), 'bottom-right');
   // Keep credits behind the info button from the first frame. Marking compact
   // now also prevents the SDK expanding them when source metadata first arrives.
   const attribution = container.querySelector('.maplibregl-ctrl-attrib');
@@ -42,8 +41,8 @@ export function createMemoryMap(container) {
   const stopSunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
-  // Street-zoom windows and swaying trees (src/city.js).
-  const stopCityDetails = installCityDetails(map, PLACES);
+  // Static street details; animated trees and miniature building markers are removed.
+  const stopCityDetails = installCityDetails(map);
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
   // an explicit target so a deliberate swipe can traverse several levels smoothly.
   map.scrollZoom.disable();

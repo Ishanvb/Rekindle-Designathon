@@ -1,14 +1,8 @@
-import { createCanopyLayer, canopyBalls } from './trees.js';
+// Static street-zoom details: windows on real building boxes, lampposts with
+// sun-cast shadows, and zebra crosswalks. No tree generation or repaint loop.
 
-// Street-zoom city details (DECISIONS, "Cartoon city at street zoom"): a window
-// pattern on the plain building boxes, small low-poly trees along sidewalks
-// and in parks, lampposts with sun-cast shadows, and zebra crosswalks. Trees are fill-extrusions so buildings hide them correctly,
-// and their round canopies (src/trees.js) sway gently in the shader.
-
-export const TREE_MIN_ZOOM = 15.5;
+export const STREET_MIN_ZOOM = 15.5;
 const ROAD_WIDTH_M = { minor: 7, service: 4.5, secondary: 11, tertiary: 10, primary: 15, trunk: 15, motorway: 18 };
-const CELL_M = 12;             // candidate grid, in Web Mercator metres (stable while panning)
-const MAX_TREES = 900;
 const R = 6378137;
 
 // ---------- deterministic helpers (exported for tests) ----------
@@ -90,64 +84,6 @@ export function roadIndex(roads, scale = 1) {
       return { edge: best, width, foot, dir, normal: [(p[0] - foot[0]) / away, (p[1] - foot[1]) / away] };
     },
   };
-}
-
-/**
- * Picks tree positions (mercator metres) around `centre` within `radius`:
- * a few metres off each road edge (street trees), and scattered inside parks,
- * never inside a building. Deterministic for a given area.
- */
-export function placeTrees({ centre, radius, roads, buildings, parks, scale = 1, index = roadIndex(roads, scale) }) {
-  const nearestRoad = p => index.nearest(p);
-
-  const trees = [];
-  const cell = CELL_M;
-  const [cx, cy] = centre;
-  for (let ix = Math.floor((cx - radius) / cell); ix <= Math.floor((cx + radius) / cell); ix++) {
-    for (let iy = Math.floor((cy - radius) / cell); iy <= Math.floor((cy + radius) / cell); iy++) {
-      const p = [(ix + .2 + .6 * hash2(ix, iy, 1)) * cell, (iy + .2 + .6 * hash2(ix, iy, 2)) * cell];
-      if (Math.hypot(p[0] - cx, p[1] - cy) > radius) continue;
-      const near = nearestRoad(p);
-      const chance = hash2(ix, iy, 3);
-      let spot = null;
-      if (near.foot && near.width >= 7 && near.edge < 6 * scale && chance < .75) {
-        // Street tree: snapped to the middle of the 3 m sidewalk of a real street (not an alley).
-        const out = (near.width / 2 + 1.9) * scale;
-        spot = [near.foot[0] + near.normal[0] * out, near.foot[1] + near.normal[1] * out];
-        if (trees.some(t => Math.hypot(t.x - spot[0], t.y - spot[1]) < 8 * scale)) spot = null;
-      } else if (near.edge > 4 * scale && chance < .4 && hitPolygon(p, parks)) {
-        spot = p;                                            // park tree
-      }
-      if (!spot || hitPolygon(spot, buildings)) continue;
-      trees.push({ x: spot[0], y: spot[1], size: .8 + .45 * hash2(ix, iy, 4), group: hash2(ix, iy, 5) < .5 ? 0 : 1,
-        tone: hash2(ix, iy, 6) < .35 ? 'orange' : 'green', shape: Math.floor(hash2(ix, iy, 7) * 5), turn: hash2(ix, iy, 8) });
-      if (trees.length >= MAX_TREES) return trees;
-    }
-  }
-  return trees;
-}
-
-function octagon([x, y], radius) {
-  const ring = [];
-  for (let i = 0; i <= 8; i++) {
-    const a = (i % 8) * Math.PI / 4 + Math.PI / 8;
-    ring.push(fromMercator([x + Math.cos(a) * radius, y + Math.sin(a) * radius]));
-  }
-  return [ring];
-}
-
-/** Trunk polygon for each tree (mercator scale applied to radii). */
-export function treeFeatures(trees, scale = 1) {
-  const features = [];
-  for (const t of trees) {
-    const s = t.size, p = [t.x, t.y];
-    const part = (kind, radius, base, height) => features.push({
-      type: 'Feature', properties: { kind, group: t.group, tone: t.tone || 'green', base: base * s, height: height * s },
-      geometry: { type: 'Polygon', coordinates: octagon(p, radius * s * scale) },
-    });
-    part('trunk', .22, 0, 2.6);   // canopies are round balls drawn by trees.js
-  }
-  return { type: 'FeatureCollection', features };
 }
 
 const LAMP_CELL_M = 26;
@@ -304,50 +240,40 @@ export function buildingWindows(buildings, { centre, radius, scale = 1, skip = (
   return features;
 }
 
-// ---------- images ----------
-
 // ---------- installation ----------
 
-const TREE_LAYERS = ['tree-trunks', 'tree-canopies', 'lampposts', 'lamp-shadows', 'crosswalks', 'building-windows'];
+const STREET_LAYERS = ['lampposts', 'lamp-shadows', 'crosswalks', 'building-windows'];
 export const WINDOW_MIN_ZOOM = 16;
-export const TREE_COLOURS = { green: '#6FB35A', orange: '#F0973C', trunk: '#4E5A76' };
 export const LAMP_COLOURS = { lit: '#8499C0', shaded: '#4E5A76', shadow: '#2E3550' };
 
-function addTreeLayers(map, canopies) {
-  if (!map.getSource('trees')) map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+function addStreetLayers(map) {
   const before = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
-  const fade = ['interpolate', ['linear'], ['zoom'], TREE_MIN_ZOOM, 0, TREE_MIN_ZOOM + .5, 1];
-  const common = { type: 'fill-extrusion', source: 'trees', minzoom: TREE_MIN_ZOOM };
-  if (!map.getLayer('tree-trunks')) map.addLayer({ ...common, id: 'tree-trunks', filter: ['==', ['get', 'kind'], 'trunk'],
-    paint: { 'fill-extrusion-color': TREE_COLOURS.trunk, 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-opacity': fade } }, before);
-  if (!map.getLayer(canopies.id)) map.addLayer(canopies, before);
+  const fade = ['interpolate', ['linear'], ['zoom'], STREET_MIN_ZOOM, 0, STREET_MIN_ZOOM + .5, 1];
   // Street furniture: crosswalks and lamp shadows lie on the road (below the flat
-  // building layer); lampposts are extruded with the trees.
+  // building layer); lampposts and windows use ordinary static extrusions.
   if (!map.getSource('street')) map.addSource('street', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const ground = map.getLayer('building') ? 'building' : before;
-  if (!map.getLayer('crosswalks')) map.addLayer({ id: 'crosswalks', type: 'fill', source: 'street', minzoom: TREE_MIN_ZOOM,
+  if (!map.getLayer('crosswalks')) map.addLayer({ id: 'crosswalks', type: 'fill', source: 'street', minzoom: STREET_MIN_ZOOM,
     filter: ['==', ['get', 'kind'], 'crosswalk'], paint: { 'fill-color': '#f7f8fb', 'fill-opacity': fade } }, ground);
-  if (!map.getLayer('lamp-shadows')) map.addLayer({ id: 'lamp-shadows', type: 'fill', source: 'street', minzoom: TREE_MIN_ZOOM,
-    filter: ['==', ['get', 'kind'], 'shadow'], paint: { 'fill-color': LAMP_COLOURS.shadow, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], TREE_MIN_ZOOM, 0, TREE_MIN_ZOOM + .5, .85] } }, ground);
+  if (!map.getLayer('lamp-shadows')) map.addLayer({ id: 'lamp-shadows', type: 'fill', source: 'street', minzoom: STREET_MIN_ZOOM,
+    filter: ['==', ['get', 'kind'], 'shadow'], paint: { 'fill-color': LAMP_COLOURS.shadow, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], STREET_MIN_ZOOM, 0, STREET_MIN_ZOOM + .5, .85] } }, ground);
   if (!map.getLayer('building-windows')) map.addLayer({ id: 'building-windows', type: 'fill-extrusion', source: 'street', minzoom: WINDOW_MIN_ZOOM,
     filter: ['==', ['get', 'kind'], 'window'], paint: { 'fill-extrusion-color': '#8fa6bd', 'fill-extrusion-base': ['get', 'base'],
       'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-vertical-gradient': false,
       'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], WINDOW_MIN_ZOOM, 0, WINDOW_MIN_ZOOM + .4, 1] } }, before);
   // Lit faces show #8499C0; the light's shading darkens the faces turned away towards #4E5A76.
-  if (!map.getLayer('lampposts')) map.addLayer({ id: 'lampposts', type: 'fill-extrusion', source: 'street', minzoom: TREE_MIN_ZOOM,
+  if (!map.getLayer('lampposts')) map.addLayer({ id: 'lampposts', type: 'fill-extrusion', source: 'street', minzoom: STREET_MIN_ZOOM,
     filter: ['==', ['get', 'kind'], 'lamp'], paint: { 'fill-extrusion-color': LAMP_COLOURS.lit, 'fill-extrusion-base': ['get', 'base'],
       'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-opacity': fade, 'fill-extrusion-vertical-gradient': false } }, before);
 }
 
-/** Installs windows + trees on the map. Returns a teardown function. */
+/** Installs static windows and street furniture. Returns a teardown function. */
 export function installCityDetails(map, visitedPlaces = []) {
-  const canopies = createCanopyLayer({ minzoom: TREE_MIN_ZOOM });
-
   let lastKey = '';
   const refresh = () => {
-    if (!map.getSource('trees')) return;
+    if (!map.getSource('street')) return;
     const zoom = map.getZoom();
-    if (zoom < TREE_MIN_ZOOM) return;
+    if (zoom < STREET_MIN_ZOOM) return;
     const c = map.getCenter();
     const centre = toMercator([c.lng, c.lat]);
     const scale = 1 / Math.cos(c.lat * Math.PI / 180);   // ground metres → mercator metres
@@ -361,13 +287,9 @@ export function installCityDetails(map, visitedPlaces = []) {
       .filter(f => ROAD_WIDTH_M[f.properties.class] && f.properties.brunnel !== 'tunnel')
       .flatMap(f => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [])
         .map(line => ({ points: line.map(toMercator), width: ROAD_WIDTH_M[f.properties.class] })));
-    const parks = polygonsOf([...query('park'), ...query('landcover').filter(f => ['grass', 'wood'].includes(f.properties.class))]);
     const buildingFeatures = query('building').filter(f => f.properties.hide_3d !== true);
     const buildings = polygonsOf(buildingFeatures);
     const index = roadIndex(roads, scale);
-    const trees = placeTrees({ centre, radius, roads, buildings, parks, scale, index });
-    map.getSource('trees').setData(treeFeatures(trees, scale));
-    canopies.setBalls(canopyBalls(trees, TREE_COLOURS, scale, (i, j) => hash2(Math.round(trees[i].x), Math.round(trees[i].y), 20 + j)));
     const lamps = placeLamps({ centre, radius, index, buildings, scale });
     const crossings = placeCrosswalks({ centre, radius, roads, scale });
     const street = streetFeatures(lamps, crossings, { azimuth, polar }, scale);
@@ -392,22 +314,15 @@ export function installCityDetails(map, visitedPlaces = []) {
     map.getSource('street')?.setData(street);
   };
 
-  const setup = () => { addTreeLayers(map, canopies); lastKey = ''; refresh(); };
+  const setup = () => { addStreetLayers(map); lastKey = ''; refresh(); };
   if (map.isStyleLoaded()) setup();
   map.on('style.load', setup);
   map.on('idle', refresh);
 
-  // Gentle sway: the canopy shader offsets each ball by time; repaint ~15 fps while visible.
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const timer = setInterval(() => {
-    if (reducedMotion.matches || document.hidden || map.getZoom() < TREE_MIN_ZOOM || !map.getLayer(canopies.id)) return;
-    map.triggerRepaint();
-  }, 66);
-
   return () => {
-    clearInterval(timer);
     map.off('style.load', setup);
     map.off('idle', refresh);
-    for (const id of TREE_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of STREET_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource('street')) map.removeSource('street');
   };
 }
