@@ -1,0 +1,142 @@
+/* Note editor (src/note-editor.js): word-limit gauge + @-mentions. */
+.note-editor-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 160px;
+  width: 100%;
+}
+
+/* A thin empty grey track down the left; it fills green → red as the note nears its word limit. */
+.note-gauge {
+  position: relative;
+  flex: 0 0 3px;
+  width: 3px;
+  margin: 22px 0 22px 14px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 9%);
+  overflow: hidden;
+}
+
+.note-gauge__fill {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  border-radius: inherit;
+  transition: height .35s cubic-bezier(.25, .8, .25, 1), background-color .35s ease;
+}
+
+.note-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The textarea's own text is invisible; this layer draws the same text beneath it
+   so mentions can be coloured. Both share every metric that affects wrapping. */
+.note-backdrop,
+.composer-note-body .note-editor {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 20px 20px 20px 14px;
+  border: 0;
+  font: 500 21px/1.45 Allo, system-ui, sans-serif;
+  letter-spacing: -.45px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+}
+
+.note-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #f5f5f7;
+  pointer-events: none;
+}
+
+.composer-note-body .note-editor {
+  position: relative;
+  display: block;
+  min-height: 160px;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: #fff;
+  border-radius: 26px;
+  outline: 0;
+  scrollbar-width: none;
+}
+
+.composer-note-body .note-editor::placeholder { color: #77777e; }
+.composer-note-body .note-editor::selection { background: rgb(10 132 255 / 35%); color: transparent; }
+
+.note-mention {
+  background: none;
+  color: inherit;
+}
+
+/* Mention dropdown: the profile panel's list look, a rounded grey group with thin dividers. */
+.note-mentions {
+  position: absolute;
+  z-index: 5;
+  width: 196px;
+  border-radius: 18px;
+  background: rgb(58 58 62 / 92%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 10px 28px rgb(0 0 0 / 45%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  overflow: hidden;
+  animation: note-mentions-in .18s ease-out both;
+}
+
+.note-mention-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 12px;
+  background: none;
+  color: #f2f2f4;
+  font-size: 15px;
+  letter-spacing: -.2px;
+  text-align: left;
+}
+
+.note-mention-option + .note-mention-option::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50px;
+  right: 0;
+  height: 1px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.note-mention-option[aria-selected="true"] { background: rgb(255 255 255 / 7%); }
+
+/* Blank avatar placeholder until friends have photos. */
+.note-mention-avatar {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+}
+
+@keyframes note-mentions-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-gauge__fill { transition: none; }
+  .note-mentions { animation: none; }
+}

@@ -39,7 +39,7 @@
 .location-search input{min-width:0;width:100%;border:0;outline:0;color:#f7f7f8;background:none;font:500 16px Allo,system-ui,sans-serif;user-select:text;-webkit-user-select:text}
 .location-search input::placeholder{color:#929299}.location-search:focus-within{box-shadow:inset 0 0 0 1px #ffffff35}
 .location-search-submit{display:grid;place-items:center;flex-shrink:0;width:48px;height:48px;border-radius:50%;background:none;color:#ccc}
-.location-search-icon{display:block;width:21px;height:21px;background:currentColor;mask:url('../assets/icons/mingcute/search-fill.svg') center/contain no-repeat;-webkit-mask:url('../assets/icons/mingcute/search-fill.svg') center/contain no-repeat}
+.location-search-icon{display:block;width:21px;height:21px;background:currentColor;mask:url('../assets/icons/search-line.svg') center/contain no-repeat;-webkit-mask:url('../assets/icons/search-line.svg') center/contain no-repeat}
 .location-current,.location-result{display:flex;align-items:center;gap:13px;width:100%;min-height:66px;flex-shrink:0;padding:12px 15px;text-align:left;border-radius:24px;background:#ffffff0a}
 .location-result{background:transparent;border-radius:18px;min-height:62px}.location-result:active{background:#ffffff0b}
 .location-result-text{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}.location-result-text strong{font-weight:500;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.location-result-text>span{color:#929299;font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
