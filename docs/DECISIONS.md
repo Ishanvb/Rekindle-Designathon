@@ -82,6 +82,28 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 The user requested hiding the visible OpenFreeMap watermark during internal design experiments. Start the compact attribution control closed, including before source metadata loads. The small info button still reveals all provider credits on demand; no source attribution is deleted.
 
+## 2026-11-28 — Custom media tiles in the add chooser
+
+**Confirmed latest user direction:** replace the colored MingCute option pills with distinct rounded-square media tiles. All four share a white frame, very thin dark inner border, soft shadow and slight static tilt. Photo contains preview artwork; Note is cropped into the top-left of paper with padded top/left edges and faint unreadable writing; Audio shows a waveform; Video uses a play symbol over a preview.
+
+**Current boundary:** the user authorizes a sample cartoon image for the chooser. It is decorative UI artwork, not a memory. Apply these tiles only to Photos, Note, Audio and Video in the add menu. Keep existing full-width rows, 5%-white resting fills, 4px gaps, labels, selected state, gestures and no-hover rule. MingCute still supplies general actions such as plus and profile.
+
+**Deferred:** reuse with actual user media on the map, overlapping piles/stacks, media editors and upload/save behavior. The tile visual system can be reused later without implementing those features now.
+
+## 2026-11-28 — Split-view media creation and session placement
+
+**Confirmed latest user direction:** implement creation states for Photos, Note, Audio and Video. The black lower pane becomes the editor while the upper map stays visible and **undimmed in every state**. Photos/video use a selectable demo library, preview and location confirmation. Notes get a writing field. Audio uses a large waveform with elapsed time and pause/stop controls. Use simple layouts, large rounded actions and minimal copy. A confirmed addition should float, spin in perspective and drop its framed tile onto the map.
+
+**Superseded:** the chooser-only stopping point; blanket deferral of all editors and map artefacts; restriction of all sample content to chooser artwork; and coupling tray height to whole-map dimming/blur. The user now explicitly permits demo photo/video grids. Earlier entries remain historical decisions. Preserve the current shared tile design, pure-black exposed corners, subtle lower border, continuous tray drag, no-hover rule, map continuity and reduced motion. Stacking/piles remain deferred.
+
+**Provisional implementation:** a local library of eight licensed stock photographs and three playable video clips, with source attribution in `assets/demo/README.md`. Their manifest locations are approximate demo metadata rather than extracted EXIF. The requested automatic-location concept is represented by a truthful proposed demo location; no device-library or EXIF integration is claimed. A real map centre target supports panning to correct placement before confirmation. The teammate can replace these examples with authentic content later.
+
+**Provisional implementation:** note text stays local; audio uses an explicit Record action, browser microphone permission, `MediaRecorder`, live waveform, pause/resume, stop and recorded preview. Permission/API failures are shown honestly, without fabricated recording. Video trim changes the preview range and stored metadata only; it does not crop pixels, re-encode or export a new file.
+
+**Provisional implementation:** confirmed additions become private session-only geographic tiles on Your Map. The shared tile frames content, with a short 3D spin/drop and a reduced-motion alternative. The map starts empty, Friends stays empty, and reload clears additions and audio. No backend uploads, durable saving, accounts, sharing, background geolocation or original-date editing are added. A session addition timestamp must not be presented as an original experience date.
+
+**Engineering boundary:** keep native modules and the persistent MapLibre instance. Creation stage work, the audio recorder, demo manifest and memory placement layer have separate responsibilities. Shared product/data contracts for mixed media, dates, privacy and multiple maps remain future requirements. This decision records the current implementation direction; it does not claim completed browser, microphone or end-to-end verification.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -89,7 +111,9 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Dark UI/map; glass controls; Allo Medium; colorful globe/charcoal streets | Dark direction and typeface confirmed; detailed refinement remains open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
-| Creation tray layout | Black chooser with colored icon pills; Photos/Note/Audio/Video | Opening layout and type set confirmed; individual editors remain open |
+| Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
+| Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | No working flow | Open — scope and privacy review |
 | Organization within Friends | Your Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
 | Surrounding memories during timeline | Timeline deferred; choose context behaviour later | Open — compare faint context |
@@ -97,11 +121,11 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Empty-day timeline behaviour | Timeline deferred; behaviour remains open | Open — test continuity |
 | Fast month/year navigation | Timeline deferred; compare date jump/momentum | Open — compare momentum/acceleration |
 | Chronological connections | No route lines | Open — avoid implying verified travel |
-| Clustering and zoom thresholds | Deferred until real geographic media layers | Open — choose SDK, test dense data |
+| Clustering and zoom thresholds | Session geographic tiles exist; piles and clustering deferred | Open — evaluate authentic dense data and overlap |
 | Frontend framework | Native JS shell with MapLibre; final framework still open | Open — collaborative stack selection |
 | Mapping library | MapLibre + OpenFreeMap/Mapzen relief implemented | Selected for current foundation — review production service needs |
 | Shared backend/auth | No active persistence adapter | Open — evaluate cross-device needs |
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Clear module boundaries, no named owners | Open — four-person team alignment |
 
-Suggested next order: review initial screens/wireframe, confirm framework, agree media schema and access model, assign module owners, implement real coordinates/camera and clustering, then shared persistence if needed. Record decisions here as the team makes them.
+Suggested next order: verify and review the four creation flows, integrate authentic team media, agree the original-date/media/access model, evaluate tile overlap and timeline behavior, then select shared persistence if needed. Record decisions here as the team makes them.

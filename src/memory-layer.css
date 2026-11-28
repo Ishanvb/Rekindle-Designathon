@@ -1,0 +1,8 @@
+.media-tile__writing{display:block;width:150%;height:150%;padding:calc(var(--tile-size)*.13) calc(var(--tile-size)*.12);color:#777970;font-family:Georgia,serif;font-size:calc(var(--tile-size)*.12);font-weight:400;line-height:1.5;letter-spacing:-.015em;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;background:#eeeae1}
+.draft-memory-pin{position:absolute;z-index:7;left:50%;top:calc(var(--creation-visible-bottom,844px)*.5);width:56px;height:56px;transform:translate(-50%,-50%);pointer-events:none}
+.draft-memory-pin:after{content:"";position:absolute;left:50%;bottom:-12px;width:5px;height:5px;transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0004,0 3px 5px #0005}
+.placed-memory-pin{width:56px;height:56px;pointer-events:none!important;user-select:none}
+.placed-memory-pin[hidden]{display:none}
+.memory-placement-flight{position:absolute;z-index:20;width:56px;height:56px;pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}
+.creation-dragging .draft-memory-pin{transition:none}
+@media(prefers-reduced-motion:reduce){.draft-memory-pin{transition:none}}

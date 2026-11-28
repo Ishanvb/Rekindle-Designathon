@@ -1,8 +1,8 @@
 # Interaction contracts
 
-## Current implementation: map foundation
+## Current implementation: map and creation prototype
 
-The current interface includes the real dark map, Your Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for the add chooser. No presentation UI exists outside the phone. No memories, annotations, photos, creation editors, timeline or bottom navigation appear yet.
+The interface includes the real dark map, Your Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The map starts empty; a confirmed photo, note, audio or video becomes a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Timeline, stacking and bottom navigation remain absent.
 
 ### Real geography and globe
 
@@ -22,15 +22,31 @@ The switcher is a radio group with one selected item and one Tab stop. Arrow key
 
 The top-right profile button toggles a matching dark glass panel beneath it. It contains a generic profile identity, personal-map entry and private-default product intent. There are no fake accounts, invitations, settings toggles or authentication. The personal-map entry selects Your Map, closes the profile and returns focus to that segment.
 
-### Add chooser
+### Add chooser and split view
 
-The horizontal glass plus pill opens a black chooser below the existing map UI. The map surface lifts, scales slightly and dims into a rounded card; the phone hardware stays still. Opening stops any active camera animation without replacing the map or changing its current position, zoom or pitch. The profile closes before the chooser opens.
+The horizontal glass plus pill opens a black chooser below the existing map UI. The map surface lifts and scales slightly into a rounded card; the phone hardware stays still. Opening stops active camera animation without replacing the map. The profile closes before the chooser opens. The map stays clear and undimmed in every creation state, superseding the original dim/blur behavior.
 
-The confirmed choices are **Photos, Note, Audio and Video**. Each uses a filled MingCute icon in a colored pill. Selecting a choice highlights that type and emits an integration event for a later creation flow. It does not open an editor, capture media, launch a file picker, request device permission, upload or save a memory. Those states are the next design pass.
+The confirmed choices are **Photos, Note, Audio and Video**. Each uses a tilted rounded-square media tile with a white frame: illustrated photo preview, cropped note writing, waveform or video preview/play symbol. Labels provide accessible names. Selecting a choice replaces the rows with its editor; it no longer ends at a type-selection highlight.
 
-Drag the handle in either direction. Upward movement expands the choice area and option rows; downward movement brings the map back while removing its dimming/subtle blur and greying/fading the options. The handle, card and options follow the pointer continuously. On release, position and recent velocity choose among closed, standard and expanded stops, with mild resistance above full expansion.
+Drag the handle up to expand the lower area or down to dismiss. The handle, card and choices follow continuously; options fade/desaturate as they retreat while the map remains undimmed. Release uses position and recent velocity to settle. Preserve handle keyboard equivalents, Escape, focus entry and focus return. In location review the upper map remains usable for placement; it must not behave as a click-to-dismiss backdrop or be made inert. Focus management must include the map when it is an active part of the task. Reduced motion removes animated snap/lift/scale travel while retaining direct drag response. There are no hover effects.
 
-Tap the raised map or handle, press Enter on the handle, or press Escape to close. On the handle, ArrowUp expands; ArrowDown returns an expanded tray to standard height, then closes it from standard height. The chooser is modal: focus enters it, Tab/Shift+Tab stay within its controls, and the background is inert until dismissal. Closing restores focus to the plus pill and returns to the same map camera. Reduced motion removes the animated snap/lift/scale transition while retaining direct drag response. There are no hover effects.
+### Photo and video library
+
+Photos opens a grid of eight local stock demo images. A selected image gets a visible and accessible selection state; Choose Photo leads to review with the image preview. Video uses the same flow with three actual playable demo clips and matching posters. Keep playback deliberate. A video start/end range previews a trim; it is metadata over the original local clip, not a re-encoded or cropped file.
+
+Each library entry has an approximate location in `src/demo-library.js`, explicitly marked `locationSource: 'demo'`. Selection can move the map to that proposed location, but the interface must not say EXIF was detected or that the device photo library was read. The source location is an example to confirm or adjust, not proof of an exact camera position. The library and licenses are documented in `assets/demo/README.md`.
+
+### Note and audio
+
+Note opens a simple textarea. Empty or whitespace-only notes cannot advance; nonempty text leads to review. No upload or network request is involved.
+
+Audio starts idle. Only explicit Record requests microphone access and starts `MediaRecorder`. Show a large live waveform and elapsed active recording time, with pause/resume and stop controls. Pausing must stop the elapsed active-time count; stopping releases the microphone and leads to recorded-audio review with explicit playback. Permission denial, unavailable devices and unsupported recording APIs need an honest recoverable state, not a simulated success. Leaving the recorder releases its stream and discards unfinished capture. Finished audio stays in browser-session memory.
+
+### Location review and addition
+
+All four types converge on review while the clear upper map stays visible. Photo/video start at their sample location; notes and audio use a proposed map location. Pan beneath the fixed centre target to adjust before confirming. Camera changes are real geographic changes, not illustration coordinates; do not request device geolocation.
+
+Adding creates a private session-only artefact on Your Map. The framed tile floats, spins in perspective and drops into its geographic position; reduced motion places it without the spin/travel. The map then returns from split view with the new tile retained for that session. No markers are seeded on initial load, and Friends remains empty. Refresh clears additions and recordings. This is not a backend upload, persistent save or shared contribution. Stacking, full memory-detail flows and original-date editing remain deferred.
 
 ### Profile dismissal and keyboard
 
@@ -48,9 +64,9 @@ A small spinner indicates initial map loading. Network/WebGL failures expose a c
 
 These remain product requirements, not currently displayed or implemented screens:
 
-- Memories use original dates, places and optional people; photos, text, audio and videos are geographically anchored. The teammate will supply authentic content. Do not reinsert sample artefacts.
+- The production memory model uses original dates, places and optional people. Current session artefacts demonstrate geographic placement only; original-date editing and authentic team-library integration remain deferred. User-authorized demo media must remain identified as sample content.
 - At close zoom show individual memories; at wider zoom let the same objects gather into tactile stacks. Evaluate overlap, representative imagery and thresholds with real data.
-- Memory details and creation editors will extend the existing chooser while preserving map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
+- Full memory details, media management and persistent creation will extend the current session flow while preserving map context. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
 - Timeline is opt-in and operates on individual calendar days, including empty days, beneath a fixed ruler indicator. Default and exit show all dates. An annual cumulative filter is not a substitute.
 - Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. Multiple distant same-day memories need a fit-bounds policy; empty-day camera behaviour, surrounding-memory visibility and long-range date navigation remain open.
 - Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.

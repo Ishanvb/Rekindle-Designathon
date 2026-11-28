@@ -1,0 +1,114 @@
+.audio-recorder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  color: #f4f4f5;
+}
+
+.audio-recorder__visual {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 158px;
+  padding: 8px 6px 20px;
+}
+
+.audio-recorder__waveform {
+  display: block;
+  width: 100%;
+  height: 132px;
+  max-width: 340px;
+  overflow: visible;
+  fill: #f4f4f5;
+}
+
+.audio-recorder[data-state="idle"] .audio-recorder__waveform,
+.audio-recorder[data-state="requesting"] .audio-recorder__waveform,
+.audio-recorder[data-state="error"] .audio-recorder__waveform {
+  opacity: .34;
+}
+
+.audio-recorder[data-state="paused"] .audio-recorder__waveform {
+  opacity: .48;
+}
+
+.audio-recorder__time {
+  margin: 4px 0 0;
+  color: #d2d2d4;
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.04em;
+}
+
+.audio-recorder__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.audio-recorder__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 30px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  touch-action: manipulation;
+  transition: transform 160ms var(--ease), opacity 160ms ease;
+}
+
+.audio-recorder__button--primary {
+  background: #f3f3f3;
+  color: #111;
+}
+
+.audio-recorder__button--secondary {
+  background: rgb(255 255 255 / 5%);
+  color: #f3f3f3;
+}
+
+.audio-recorder__button:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+.audio-recorder__button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+.audio-recorder__error {
+  margin: 0 12px 16px;
+  color: #d8d8dc;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.audio-recorder__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-recorder__button { transition: none; }
+}

@@ -32,7 +32,7 @@ The map is the application, not one tab in it. Keep a persistent full-screen map
 
 Personal memories are private by default. Becoming friends must not expose an entire history. Group membership exposes only content explicitly shared with that group. Users should eventually be able to edit, unshare and delete content and control sensitive locations. Recording conversations requires appropriate consent. Do not automatically play audio. Neither continuous GPS nor live location broadcasting is required.
 
-The current prototype contains no fictional people, demo memories or active memory persistence. It implements no accounts, access control or actual sharing; the switcher changes local UI scope, and Friends remains empty. The add chooser only selects a proposed media type: it does not capture, upload or save content, or request camera/microphone permissions. Do not claim these privacy intentions are implemented backend protections.
+The prototype starts with an empty map and no fictional people. The user has authorized a local demo photo/video library for testing creation. Choosing media, writing a note or explicitly recording audio can create a private session-only artefact at a confirmed location; reloading clears it. Audio uses microphone permission only after the user starts recording. Photos and videos have approximate, explicitly marked demo locations; there is no device-library access or EXIF extraction. Media is not uploaded. No accounts, server access controls, persistence or actual sharing exist; Friends remains empty. These local boundaries are not implemented backend privacy protections. Original experience dates, mixed media and multi-map sharing remain future product requirements.
 
 ## Challenge fit
 
