@@ -442,6 +442,11 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 
 **User direction (supersedes "All as a deactivated state"):** All is again its own dot at the far right of the timeline. Tapping the timeline on a date takes you to the All dot; tapping again jumps back to the date you were just on. Small arrows with "All" (top right) and the date (top left) indicate this. Kept from the intervening work: uniform ticks, the exponential swell, gold on any centred mark with release snapping to the nearest day, finger-following direction, bright stems with future dots, and the map camera staying still on returning to All. The activation balloon is gone with the deactivated state. Assumption: before any date is visited, a tap at All goes to the latest day.
 
+## 2026-11-28 — Friend clusters: one photo, curved count and distance
+
+- **Confirmed (user):** avatars are profile pictures (uploaded photo, person icon until then); the stick-figure experiment was removed and your own position is the blue dot again.
+- **Confirmed (user):** zoomed out, friends who group together show as one friend's profile photo in a thin ring of their colour, with "N+ friends · X miles away" curved around the top (or "· with you" when the group includes you or is within 0.1 mile). Distance is from your current (demo) position to the group's centre, in miles with one decimal under 10. `src/cluster-label.js` holds the text logic (tested); `renderCluster` in `src/location.js` draws it. Clustering itself is unchanged.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

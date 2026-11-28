@@ -105,3 +105,13 @@
   .loc-marker,.loc-cluster,.loc-self-dot{transition:none!important}
   .loc-self-ripple{animation:none!important}
 }
+
+/* Friend clusters (zoomed out): one friend's photo in a thin coloured ring, with the
+   count and distance curved around the top ("4+ friends · 1.2 miles away"). */
+.loc-cluster:has(.loc-cluster-pin--ring){width:46px;height:46px}
+.loc-cluster-pin--ring{display:block;width:46px;height:46px;background:none;box-shadow:none;overflow:visible}
+.loc-cluster-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:2px solid var(--tint,#b7c0ca);border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--tint,#b7c0ca) 19%,#151b24);color:color-mix(in srgb,var(--tint,#b7c0ca) 70%,#fff);box-shadow:0 3px 8px #0007}
+.loc-cluster-face img{width:100%;height:100%;object-fit:cover}
+.loc-cluster-face .icon{width:21px;height:21px}
+.loc-cluster-label{position:absolute;left:50%;top:50%;width:100px;height:100px;transform:translate(-50%,-50%);overflow:visible;pointer-events:none}
+.loc-cluster-label text{font:600 8.6px/1 Allo,system-ui,sans-serif;letter-spacing:.15px;fill:#f5f7fa;stroke:#0b0f16d9;stroke-width:2.6px;stroke-linejoin:round;paint-order:stroke}

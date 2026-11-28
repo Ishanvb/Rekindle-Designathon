@@ -126,10 +126,9 @@ test('Friends markers do no personal-map projection work and unchanged historica
     h.container.dataset.mapScope = 'friends'; h.container.dispatchEvent(new Event('map-scope-change')); h.flush(); h.flush();
     assert.ok(h.activeMarkers.size > 1);
     for (const marker of h.activeMarkers) if (marker.element.classList.contains('loc-marker')) {
-      const self = marker.element.classList.contains('is-self');
-      assert.equal(marker.anchor, self ? 'center' : 'bottom');
-      if (self) assert.doesNotMatch(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
-      else assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
+      assert.equal(marker.anchor, 'center', 'compact Friends rings stay on their coordinates');
+      assert.doesNotMatch(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
+      assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /<img|icon-user/);
     }
     h.clearWork();
     for (let index = 0; index < 20; index++) { h.map.fire('move'); h.flush(); }
