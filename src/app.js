@@ -1,6 +1,7 @@
 import { initCreationTray } from './creation.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
+import { createPlaceView } from './place/place.js';
 import { initLocationSharing } from './location.js';
 let locationSharing;
 import { reversePlace } from './geocoder.js';
@@ -19,6 +20,7 @@ let memoryMap;
 let mapScope = 'personal';
 let timeline;
 let memoryViewer;
+let placeView;
 let timelineCameraPending = false;
 let locationHistoryLayer;
 const locationHistory = createDemoLocationHistory();
@@ -233,7 +235,9 @@ let lookupVersion = 0;
 let lastLookupAt = 0;
 const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen'),
   onSelect(memory, element) {
-    if (!$('#screen').classList.contains('creation-open')) memoryViewer.show(memory, element);
+    if ($('#screen').classList.contains('creation-open')) return;
+    if (placeView?.selectMemory(memory)) return;
+    memoryViewer.show(memory, element);
   } });
 
 memoryViewer = initMemoryViewer($('#memory-viewer'), {
@@ -520,6 +524,7 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
+  placeView = createPlaceView($('#screen'), memoryMap.map);
   for (const eventName of ['pointerdown', 'wheel', 'keydown']) {
     memoryMap.map.getCanvasContainer().addEventListener(eventName, () => {
       timelineCameraPending = false;

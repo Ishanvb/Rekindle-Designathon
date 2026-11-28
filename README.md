@@ -21,6 +21,8 @@ npm test
 npm run build
 ```
 
+To preview the static STC place-view design, open `/?screen=place`. It is not yet linked from a map pin.
+
 `dist/` is ready for a static host. The renderer/worker are copied from the pinned npm dependency during dev/build. No API key is required.
 
 ## Map and integration

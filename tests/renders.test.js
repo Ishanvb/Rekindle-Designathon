@@ -12,7 +12,7 @@ test('every place has a unique id, valid coordinates and a render path matching 
     assert.ok(Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180, `${p.id} longitude`);
     assert.equal(p.render, `assets/renders/${p.id}.webp`);
     assert.ok(p.renderDetails && p.renderDetails.length > 10, `${p.id} renderDetails`);
-    assert.ok(p.renderSource?.startsWith('work/sources/'), `${p.id} renderSource stays in gitignored work/`);
+    assert.ok(/^(work\/sources|assets\/memories)\//.test(p.renderSource || ''), `${p.id} renderSource is a gitignored or committed reference`);
   }
 });
 

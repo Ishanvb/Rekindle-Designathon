@@ -313,6 +313,53 @@ The historical blue dot and recent 72-hour trail follow continuous scrub time. G
 **Confirmed demo-date correction:** initial authentic media and supplemental annotation records receive fictional trip dates matching visited public places, with dateSource: demo and Demo date in detail. sourceExperienceDate/sourceDateSource preserve original resolved date provenance. Authentic media provenance remains team, and gallery metadata/upload-day handling does not change. Unknown 77 Mutual Street coordinates stay city-precision; scenario time does not establish its precise location. Never present this coherent demo trip as recovered capture history.
 
 **Verification boundary:** these paragraphs record current requirements and implementation intent. Earlier test/browser records in SCOPE cover their named versions; record final combined verification separately.
+## 2026-11-28 — Place view design pass (STC)
+
+**Confirmed user direction:** design the screen that appears after selecting a place on the map, starting with the University of Waterloo Science Teaching Complex (STC). The user supplied a mockup: an isometric building above a rounded sheet titled with the experience count, a "Sort Recent" label and dated entry rows. This pass is **screens only**. Pin selection, transitions, row actions and animation are explicitly deferred. Photo, annotation and audio detail designs will be supplied by the user next.
+
+**Confirmed answers:** use dark mode to match the app (the mockup's light grey is a wireframe). The building comes from the live 3D map, not an illustration. Leave the top of this screen empty while the user designs its buttons, so the switcher and profile are hidden here. Use the mockup's entry text as text-only fixtures. There are no photos or audio, so row thumbnails are omitted.
+
+**Implementation:** the `?screen=place` URL is a design-preview switch, not navigation. The same map mounts tilted over STC, with camera padding framing it above the sheet. STC is drawn by the team's shared miniature layer (`src/markers.js`/`src/footprints.js`). The place view reuses the shared `stc-waterloo` entry from `src/places.js`. An earlier pale footprint highlight and building fade were removed at the merge because they duplicated that miniature. The sheet uses dark glass, 20px-radius rows, a muted date and a fading title truncation. The header count is derived from the data. The mockup's "12" and its duplicated Oct 14 row were treated as filler, so three distinct entries are shown. "Sort Recent" is a static label; entries are ordered by experience date, newest first.
+
+**Proposal accepted by the user — folder per screen:** new screens live in their own folder under `src/`, starting with `src/place/`. Existing flat files are not reorganised. The place module touches shared code only through two lines in `src/app.js`, an import and `initPlacePreview(...)`/`attach(memoryMap)`, plus a syntax-check entry in `package.json`. Future photo, annotation and audio detail screens are expected to join `src/place/` or sibling folders.
+
+**User request:** add a back button to return from the place preview to the default page. It is a top-left glass circle that mirrors the profile button and is a plain link to `/`. This supersedes "leave the top empty" for the left side only; the remaining top-bar design is still the user's.
+
+**User direction — wire the STC tap:** tapping the STC miniature on the map opens the place view. Implemented through the markers' existing `onSelect` hook. Only places with entries open it; others keep the default fly-in. Back changed from a page-reload link to an in-place close that restores the previous camera. The camera jumps without animation; animated transitions remain deferred.
+
+**User direction — entry page:** tapping a place-sheet row opens that experience, following the user's entry mockup: return arrow, centred date, building artwork, framed photo, time, play control and annotation. Dark, to match the place view.
+- **Content:** Nov 28 uses the mockup's time (1:35 PM) and annotation ("Rekindle with The Redeem Team."). Its photo is the team's own STC photo already in the shared repo (`assets/memories/stc-waterloo/team.jpg`), a different shot from the mockup's, since that exact image was not supplied. The mockup's "(Insert rest of Annotation)" placeholder is not rendered.
+- **Audio:** no entry has audio, so the play control is visible but inactive rather than playing anything.
+- **Bug fix:** the place view clips the phone screen (`overflow: clip`) because focusing controls had scrolled the `overflow: hidden` screen container by about 116px.
+
+**Merge adaptation — building icons removed upstream:** the team removed the miniature marker layer ("Remove building icons and decorative trees"), which the STC tap used. The place view now listens for taps on the real `buildings-3d` layer instead. A tap opens a place when the building's polygon contains that place's shared coordinate. This works on My Map only, since Friends now shows people's locations. Building artwork in the entry header still reads the retained `assets/renders/` manifest (placeholder for STC).
+
+**User direction — tile-to-sheet transition:** tapping the STC photo tile on the map (chosen over the building or the entry photo when asked) opens the place view with simultaneous motion:
+- the tile scales up;
+- the sheet slides up from the bottom;
+- the camera eases into the framing so the tile rises with it.
+
+Closing reverses it. This supersedes "no animation yet" for this transition only; entry-page transitions remain deferred.
+
+**User refinements — sheet header and entry transition:**
+- **Sheet header:** "Sort Recent" becomes "Recent". The count and label move up (header top padding 30px → 18px) with colours unchanged.
+- **Entry transition:** opening an entry expands the enlarged map photo tile into the entry page's photo frame (a temporary framed copy animated from the tile's rectangle and tilt to the frame). The other components blur and fade in.
+- **Still deferred:** the reverse transition on Back.
+
+**Final touch-ups to match the existing system:** the place sheet and entry page now reuse established project patterns rather than one-off styling.
+- **Sheet:** the location sheet's material (8px inset, 38px radius, `#101317` gradient fill, inset highlight).
+- **Text:** 18px Allo Medium headings, 13px `--muted` secondary text (dates, time, "Recent"), and rows with `#ffffff0b` fill and a hairline ring.
+- **Header and back icons:** the creation composer's header (40px back, 16px centred title). The filled MingCute `left-fill` back icon replaces the mockup's curved arrow and the custom chevron, per the MingCute product-icon rule.
+- **Alignment:** "You have N experiences" and "Recent" are centre-aligned on one line and sit midway (8px) between the rounded row boxes' edges and the row text, on both sides, with more space above and below.
+- **Content:** the Oct 20 entry is retitled "Watched "In this town" all class" at the user's request.
+
+**User refinements — play control and spacing:**
+- **Play control:** the triangle's centroid now sits at the button's exact centre (no optical nudge), and tapping toggles play ⇄ pause. This supersedes "visible but inactive". The toggle is visual only until a recording is attached; nothing plays and nothing autoplays.
+- **Spacing:** the time/play row sits 8px under the photo, with 30px before the annotation.
+
+**Merge adaptation — tappable tiles and memory viewer upstream:** map tiles are now buttons whose taps go to the team's memory viewer. In `app.js`'s `memoryLayer` `onSelect`, `placeView.selectMemory(memory)` claims taps on team tiles at places with entries (STC), on My Map only. Every other tile still opens the memory viewer. The place view hides the timeline and memory viewer while open, and enlarges the tile through its new inner `.media-tile`.
+
+**Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 
 ## Open alignment register
 
