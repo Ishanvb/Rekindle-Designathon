@@ -26,13 +26,16 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | Only phone hardware/status chrome, map container, Your Map / Friends switcher, profile and decorative blur layers |
-| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive bottom blur and accessibility |
-| `src/app.js` | Session map scope, profile state, fitting, cursor, map loading/error boundary |
+| `index.html` | Phone hardware/status chrome, persistent map surface, switcher, profile, blur layers, plus entry and add chooser |
+| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive blur, lifted map/add-tray transition and accessibility |
+| `src/app.js` | Session map scope, profile state, creation hook, fitting, cursor and map loading/error boundary |
+| `src/creation.js` | Continuous tray lift, snap points, type selection, modal focus and pointer/keyboard controls |
+| `src/status.css` | Fixed progressive top blur and simulated system status typography/icon proportions |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
 | `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
 | `src/model.js` | Calendar helpers retained for the future timeline; no sample data |
 | `assets/map-style.json` | Tracked dark vector style, elevation source, globe projection and atmospheric shader settings |
+| `assets/icons/mingcute/` | Locally hosted official filled SVG subset and license; no icon runtime dependency |
 | `scripts/vendor.mjs` | Pinned SDK/worker distribution preparation |
 | `scripts/serve.mjs`, `scripts/build.mjs` | Local serving and static packaging |
 | `tests/` | Calendar semantics, geographic camera boundaries and SDK style validation |
@@ -55,11 +58,19 @@ Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and spr
 
 ## UI scope and overlays
 
-The permanent Your Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile is the only expandable popover; its personal-map entry selects Your Map and closes it.
+The permanent Your Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile remains a nonmodal popover; its personal-map entry selects Your Map and closes it. The add chooser is a separate modal surface.
 
 `#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Future media layers can read the initial attribute and subscribe to that event while retaining the existing controller.
 
-Progressive bottom blur uses stacked backdrop-filter layers with graduated masks. These layers ignore pointer input, and attribution stays above them. The selected segment and profile transitions respect reduced motion.
+Progressive bottom blur uses six stacked backdrop-filter layers with graduated masks. `src/status.css` mirrors that stack in a fixed 76px top region, ending at the product controls. Both ignore pointer input; attribution stays above the bottom blur. Status text uses the system/SF stack at 17px/600 rather than Allo, within a simulated 59px status bar and 124×36px island. The selected segment, profile and add transitions respect reduced motion.
+
+The add entry uses the same glass material as the switcher. Opening its chooser stops the active camera animation, makes the existing map surface inert and transforms that surface into a lifted, dimmed card above the black tray. It does not resize or remount the map. Closing restores the surface, input and focus to the entry. The lifted surface is explicitly clipped over pure black with a subtle 10%-white lower border. Tab focus stays within the open chooser.
+
+`src/creation.js` drives live CSS variables from one lift value: 0px closed, 294px standard and 450px expanded. Translation/scale, dimming, subtle map blur, handle position, option opacity/saturation and row heights all follow that value. The expanded state grows rows within the available area. Layout maintains an 8px gap, 4px handle mark and 8px gap between the card and first option, with 4px row gaps. Drag input uses the visible transform when interrupting an animation, pointer capture, frame-coalesced updates and mild resistance above maximum expansion. Release uses position plus recent velocity to select a snap point.
+
+The handle closes on tap/Enter, expands on ArrowUp, and steps from expanded to standard to closed on ArrowDown. Escape and clicking the raised map also close. Direct manipulation remains available with reduced motion; snap transitions are removed. Hover styling is deliberately absent.
+
+The user confirmed the four type choices: Photos, Note, Audio and Video. `src/creation.js` exposes `initCreationTray({ onOpen })`; the app uses its opening hook to close the profile and stop the map. Choice activation updates `#add-tray.dataset.memoryType` and dispatches a bubbling `memory-type-select` event from `#add-tray`. Its detail is `{ type: 'photo' | 'note' | 'audio' | 'video', scope: 'personal' | 'friends' }`, providing the boundary for later editor integration. No media source, file input, capture API, permission request, upload or persistence is connected. Keep the real creation flow behind this boundary until its individual states are designed.
 
 ## Future teammate integration
 
@@ -97,7 +108,7 @@ This map foundation has no persistence adapter, account system, invitation flow,
 
 ## Verification
 
-Run syntax checks, camera/calendar tests, SDK style validation and static build. Browser-check actual vector tiles, styled globe relief and atmosphere, continuous zoom styling, pan/rotation/tilt, building volumes, Allo glyph loading, both switcher scopes and keyboard selection, profile, Escape/Tab behaviour, bottom-blur gesture pass-through and attribution readability, narrow viewport and map readiness/errors. Check browser console for resource/shader failures. The map must remain one mounted canvas through these interactions.
+Run syntax checks, camera/calendar tests, SDK style validation and static build. Browser-check actual vector tiles, styled globe relief and atmosphere, continuous zoom styling, pan/rotation/tilt, building volumes, Allo glyph loading, both switcher scopes and keyboard selection, profile, Escape/Tab behaviour, top/bottom-blur gesture pass-through and attribution readability, add-tray continuous drag/expanded rows/velocity snapping/selection/dismissal, background inertness, modal focus return, handle keyboard controls, reduced motion, narrow viewport and map readiness/errors. Check browser console for resource/shader failures. The map must remain one mounted canvas through these interactions.
 
 References: [MapLibre installation](https://maplibre.org/maplibre-gl-js/docs/), [globe atmosphere](https://maplibre.org/maplibre-gl-js/docs/examples/display-a-globe-with-an-atmosphere/), [OpenFreeMap quick start](https://openfreemap.org/quick_start/), [Mapzen elevation data](https://registry.opendata.aws/terrain-tiles/), [Allo](https://allo.joshpuckett.me/).
 

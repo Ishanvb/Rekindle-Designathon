@@ -1,0 +1,178 @@
+/** One continuous surface: the handle, choices and map follow the same lift. */
+export function initCreationTray({ onOpen } = {}) {
+  const screen = document.querySelector('#screen');
+  const surface = document.querySelector('#map-surface');
+  const trigger = document.querySelector('#add-button');
+  const tray = document.querySelector('#add-tray');
+  const dismiss = document.querySelector('#add-dismiss');
+  const handle = document.querySelector('#close-add');
+  const status = document.querySelector('#creation-status');
+  const options = [...tray.querySelectorAll('.creation-option')];
+  const focusable = [handle, ...options];
+  const REST_LIFT = 294;
+  const EXPANDED_LIFT = 450;
+  const REST_BOTTOM = 844 * .94 - REST_LIFT;
+  const CHOICES_BOTTOM = REST_BOTTOM + 20 + 4 * 62 + 3 * 4;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  let isOpen = false;
+  let currentLift = 0;
+  let drag = null;
+  let frame = 0;
+  let suppressHandleClick = false;
+
+  // The card both translates and scales. Invert its lower edge so the grabbed
+  // handle follows the finger one-to-one through both open sizes.
+  function liftForBottom(bottom) {
+    return bottom >= REST_BOTTOM
+      ? (844 - bottom) / (1 + 844 * .06 / REST_LIFT)
+      : REST_LIFT + (REST_BOTTOM - bottom) / (1 + 844 * .04 / (EXPANDED_LIFT - REST_LIFT));
+  }
+
+  function renderLift(lift) {
+    currentLift = lift;
+    const progress = clamp(lift / REST_LIFT, 0, 1);
+    const expansion = clamp((lift - REST_LIFT) / (EXPANDED_LIFT - REST_LIFT), 0, 1);
+    const scale = 1 - .06 * progress - .04 * expansion;
+    const trayTop = 844 * scale - lift + 20;
+    screen.style.setProperty('--creation-lift', `${lift}px`);
+    screen.style.setProperty('--creation-scale', String(scale));
+    screen.style.setProperty('--creation-radius', `${52 - 8 * progress}px`);
+    screen.style.setProperty('--creation-dim', String(.52 * progress));
+    screen.style.setProperty('--creation-blur', `${.7 * progress}px`);
+    screen.style.setProperty('--creation-progress', String(progress));
+    screen.style.setProperty('--creation-tray-top', `${trayTop}px`);
+    screen.style.setProperty('--creation-row-height', `${Math.max(62, (CHOICES_BOTTOM - trayTop - 12) / 4)}px`);
+    tray.dataset.expansion = lift > REST_LIFT + 30 ? 'expanded' : 'standard';
+    tray.dataset.lift = lift.toFixed(1);
+  }
+
+  function settle(lift) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    drag = null;
+    screen.classList.remove('creation-dragging');
+    renderLift(lift);
+  }
+
+  function setOpen(next) {
+    if (next === isOpen) return;
+    isOpen = next;
+    if (next) onOpen?.();
+    screen.classList.toggle('creation-open', next);
+    trigger.setAttribute('aria-expanded', String(next));
+    dismiss.hidden = !next;
+    tray.inert = !next;
+    settle(next ? REST_LIFT : 0);
+    if (next) {
+      delete tray.dataset.memoryType;
+      for (const option of options) option.setAttribute('aria-pressed', 'false');
+      status.textContent = '';
+      surface.inert = true;
+      requestAnimationFrame(() => {
+        if (isOpen && !tray.contains(document.activeElement)) options[0].focus({ preventScroll: true });
+      });
+    } else {
+      surface.inert = false;
+      trigger.focus({ preventScroll: true });
+    }
+  }
+
+  trigger.addEventListener('click', () => setOpen(true));
+  dismiss.addEventListener('click', () => setOpen(false));
+  handle.addEventListener('click', event => {
+    if (suppressHandleClick && event.detail !== 0) {
+      suppressHandleClick = false;
+      return;
+    }
+    setOpen(false);
+  });
+  handle.addEventListener('keydown', event => {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      settle(EXPANDED_LIFT);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (currentLift > REST_LIFT + 1) settle(REST_LIFT);
+      else setOpen(false);
+    }
+  });
+
+  for (const option of options) {
+    option.addEventListener('click', () => {
+      const type = option.dataset.memoryType;
+      tray.dataset.memoryType = type;
+      for (const item of options) item.setAttribute('aria-pressed', String(item === option));
+      status.textContent = `${option.innerText.trim()} selected`;
+      tray.dispatchEvent(new CustomEvent('memory-type-select', {
+        bubbles: true,
+        detail: { type, scope: screen.dataset.mapScope },
+      }));
+    });
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!isOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+    } else if (event.key === 'Tab') {
+      const index = focusable.indexOf(document.activeElement);
+      if (index === -1 || (event.shiftKey && index === 0) || (!event.shiftKey && index === focusable.length - 1)) {
+        event.preventDefault();
+        focusable[event.shiftKey ? focusable.length - 1 : 0].focus({ preventScroll: true });
+      }
+    }
+  });
+
+  handle.addEventListener('pointerdown', event => {
+    if (!isOpen || event.button !== 0) return;
+    suppressHandleClick = false;
+    // Interrupt an opening/snap animation from its visible position, not its target.
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(surface).transform);
+    const visibleLift = -matrix.m42;
+    const scale = screen.getBoundingClientRect().height / 844;
+    drag = { id: event.pointerId, startY: event.clientY, startLift: visibleLift, startBottom: 844 * matrix.a - visibleLift, scale,
+      lastY: event.clientY, lastTime: event.timeStamp, velocity: 0, moved: false };
+    screen.classList.add('creation-dragging');
+    renderLift(visibleLift);
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const distance = (event.clientY - drag.startY) / drag.scale;
+    const elapsed = Math.max(1, event.timeStamp - drag.lastTime);
+    const velocity = (event.clientY - drag.lastY) / drag.scale / elapsed;
+    drag.velocity = velocity * .65 + drag.velocity * .35;
+    drag.lastY = event.clientY;
+    drag.lastTime = event.timeStamp;
+    if (Math.abs(distance) > 4) drag.moved = suppressHandleClick = true;
+    const bottom = drag.startBottom + distance;
+    let lift = Math.max(0, liftForBottom(bottom));
+    // Gentle resistance beyond the expanded stop, without a hard edge.
+    if (lift > EXPANDED_LIFT) lift = EXPANDED_LIFT + Math.min(36, (lift - EXPANDED_LIFT) * .2);
+    drag.nextLift = lift;
+    drag.nextBottom = bottom;
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (drag) renderLift(drag.nextLift ?? currentLift);
+    });
+  });
+  function endDrag(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const gesture = drag;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+    if (!gesture.moved) { settle(gesture.startLift > REST_LIFT + 30 ? EXPANDED_LIFT : REST_LIFT); return; }
+    const recentVelocity = event.timeStamp - gesture.lastTime < 100 ? gesture.velocity : 0;
+    const projected = event.type === 'pointercancel' ? gesture.startLift
+      : liftForBottom((gesture.nextBottom ?? gesture.startBottom) + recentVelocity * 140);
+    const target = projected < REST_LIFT * .5 ? 0 : projected > (REST_LIFT + EXPANDED_LIFT) / 2 ? EXPANDED_LIFT : REST_LIFT;
+    if (target === 0) setOpen(false);
+    else settle(target);
+  }
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+
+  return { open: () => setOpen(true), close: () => setOpen(false) };
+}

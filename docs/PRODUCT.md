@@ -18,7 +18,7 @@ Young adults, especially university students moving between home, campus, cities
 
 ## Information architecture
 
-The map is the application, not one tab in it. Keep a persistent full-screen map, a compact top-centre map selector defaulting to **Your map**, a top-right profile/configuration entry, optional timeline mode, and contextual memory viewing/creation surfaces. Reveal secondary functions when needed. No permanent dashboard, bottom navigation or dedicated social feed.
+The map is the application, not one tab in it. Keep a persistent full-screen map, a compact top-centre **Your Map / Friends** switcher defaulting to Your Map, a top-right profile/configuration entry, a bottom plus entry for the contextual add chooser, optional timeline mode, and contextual memory viewing/creation surfaces. Reveal secondary functions when needed. No permanent dashboard, bottom navigation or dedicated social feed.
 
 ## Content objects
 
@@ -32,7 +32,7 @@ The map is the application, not one tab in it. Keep a persistent full-screen map
 
 Personal memories are private by default. Becoming friends must not expose an entire history. Group membership exposes only content explicitly shared with that group. Users should eventually be able to edit, unshare and delete content and control sensitive locations. Recording conversations requires appropriate consent. Do not automatically play audio. Neither continuous GPS nor live location broadcasting is required.
 
-The current prototype uses fictional people, stock demo photos and local browser storage. It implements no accounts, access control or actual sharing; map switching only changes fixtures. Do not put sensitive personal content in a public demo or claim these privacy intentions are implemented backend protections.
+The current prototype contains no fictional people, demo memories or active memory persistence. It implements no accounts, access control or actual sharing; the switcher changes local UI scope, and Friends remains empty. The add chooser only selects a proposed media type: it does not capture, upload or save content, or request camera/microphone permissions. Do not claim these privacy intentions are implemented backend protections.
 
 ## Challenge fit
 

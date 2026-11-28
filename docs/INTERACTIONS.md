@@ -2,7 +2,7 @@
 
 ## Current implementation: map foundation
 
-The latest user direction is to reserve the design and work on the real dark map, Your Map / Friends switcher, profile and decorative bottom progressive blur. No presentation UI exists outside the phone. No memories, annotations, photos, creation controls, timeline or bottom navigation appear yet.
+The current interface includes the real dark map, Your Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for the add chooser. No presentation UI exists outside the phone. No memories, annotations, photos, creation editors, timeline or bottom navigation appear yet.
 
 ### Real geography and globe
 
@@ -22,13 +22,23 @@ The switcher is a radio group with one selected item and one Tab stop. Arrow key
 
 The top-right profile button toggles a matching dark glass panel beneath it. It contains a generic profile identity, personal-map entry and private-default product intent. There are no fake accounts, invitations, settings toggles or authentication. The personal-map entry selects Your Map, closes the profile and returns focus to that segment.
 
-### Dismissal and keyboard
+### Add chooser
+
+The horizontal glass plus pill opens a black chooser below the existing map UI. The map surface lifts, scales slightly and dims into a rounded card; the phone hardware stays still. Opening stops any active camera animation without replacing the map or changing its current position, zoom or pitch. The profile closes before the chooser opens.
+
+The confirmed choices are **Photos, Note, Audio and Video**. Each uses a filled MingCute icon in a colored pill. Selecting a choice highlights that type and emits an integration event for a later creation flow. It does not open an editor, capture media, launch a file picker, request device permission, upload or save a memory. Those states are the next design pass.
+
+Drag the handle in either direction. Upward movement expands the choice area and option rows; downward movement brings the map back while removing its dimming/subtle blur and greying/fading the options. The handle, card and options follow the pointer continuously. On release, position and recent velocity choose among closed, standard and expanded stops, with mild resistance above full expansion.
+
+Tap the raised map or handle, press Enter on the handle, or press Escape to close. On the handle, ArrowUp expands; ArrowDown returns an expanded tray to standard height, then closes it from standard height. The chooser is modal: focus enters it, Tab/Shift+Tab stay within its controls, and the background is inert until dismissal. Closing restores focus to the plus pill and returns to the same map camera. Reduced motion removes the animated snap/lift/scale transition while retaining direct drag response. There are no hover effects.
+
+### Profile dismissal and keyboard
 
 Click the active trigger again, click outside the card or press Escape to close. Escape returns focus to the trigger. The profile is a nonmodal popover: Tab can move through the panel and closes it on exit; hidden contents are inert. Map gestures are blocked behind an open panel and resume after dismissal. Controls have accessible names and expanded states. The mouse touch circle does not interfere with pointer events; touch keeps native gesture handling.
 
-### Bottom blur
+### Progressive blur and system chrome
 
-The graduated blur at the bottom is decorative and does not intercept clicks, drags, wheel or touch gestures. It does not change the camera or add navigation. Attribution remains readable and interactive above it.
+The graduated bottom blur and mirrored 76px top blur are decorative and do not intercept clicks, drags, wheel or touch gestures. The top blur stays with the fixed status region and ends before the product controls. Neither changes the camera or adds navigation. Attribution remains readable and interactive above the bottom blur.
 
 ### Loading
 
@@ -40,7 +50,7 @@ These remain product requirements, not currently displayed or implemented screen
 
 - Memories use original dates, places and optional people; photos, text, audio and videos are geographically anchored. The teammate will supply authentic content. Do not reinsert sample artefacts.
 - At close zoom show individual memories; at wider zoom let the same objects gather into tactile stacks. Evaluate overlap, representative imagery and thresholds with real data.
-- Memory details and lightweight creation preserve map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
+- Memory details and creation editors will extend the existing chooser while preserving map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
 - Timeline is opt-in and operates on individual calendar days, including empty days, beneath a fixed ruler indicator. Default and exit show all dates. An annual cumulative filter is not a substitute.
 - Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. Multiple distant same-day memories need a fit-bounds policy; empty-day camera behaviour, surrounding-memory visibility and long-range date navigation remain open.
 - Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.

@@ -54,14 +54,38 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 **Workflow direction:** the user explicitly requested the localhost preview remain running for map testing. Keep completed revisions pushed to the existing GitHub repository under their earlier authorization.
 
+## 2026-11-28 — Add entry and lifted-map chooser
+
+**Confirmed latest user direction:** add a small horizontal plus pill at the bottom, matching the top switcher’s glass styling. Use filled MingCute icons. Opening reveals a black lower chooser while the existing map UI moves upward into a rounded, dimmed card. The supplied screenshot is a layout/motion reference. The phone frame remains fixed. Individual creation screens are explicitly deferred to the next pass.
+
+**Confirmed type set:** the user selected Photos, Note, Audio and Video in response to the clarification question. The screenshot supplies the layout/motion reference rather than its literal labels. A choice receives a selection highlight and exposes an event for future integration. No capture, file picker, permission, upload or save flow is connected; individual editors remain deferred.
+
+**Interaction contract:** preserve the mounted map and geographic camera, stop active movement on opening, make the lifted background inert, contain modal focus, and restore focus to the plus pill on dismissal. Tapping the raised map, the handle, downward drag and Escape close the tray. Reduced motion removes the travel/scale transition.
+
+**Superseded:** the blanket deferral of all creation UI. The add entry and chooser are now in scope; individual editors and persisted memories remain deferred.
+
+## 2026-11-28 — Add-tray surface refinement
+
+**Confirmed user refinement:** keep the exposed area around the lifted map’s rounded corners pure black. Explicitly clip map content and effects to the surface, with a subtle 10%-white border following its lower edge.
+
+**Implemented styling:** option rows span the tray width with 16px outer insets, 44px corner radii and 4px vertical gaps. Their white fill is 5% at rest, 8% on hover and 10% when selected. The wider pill-like rows echo the lifted card while preserving the colored MingCute icon pills.
+
+## 2026-11-28 — Continuous tray drag and fixed system chrome
+
+**Confirmed latest user direction:** the handle must move fluidly upward to expand the choices and downward to return the map. Couple map position/scale, dimming and subtle blur with option greying/fading throughout the drag. Remove hover styling; feedback comes from taps, presses and dragging. This supersedes the earlier 8%-white hover fill.
+
+**Implemented interaction:** one live lift value drives the composition, with closed/standard/expanded stops at 0/294/450px. Expanded rows grow while preserving 4px gaps and the 8px/4px/8px spacing around the handle mark. Position and recent velocity determine the release snap, with mild resistance above the maximum. Handle tap/Enter closes, ArrowUp expands, ArrowDown returns to standard then closes, and Escape/raised-map click dismiss. Modal focus and camera preservation remain unchanged.
+
+**System chrome refinement:** add a fixed 76px progressive top blur mirroring the bottom’s six-layer stack and stopping before the controls. Use system/SF 17px/600 status typography, refined icons, a 59px status region and a 124×36px island. These are browser-prototype proportions for the existing 390×844 screen, not a claim of exact native UI for a specified iPhone model.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
 | --- | --- | --- |
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Dark UI/map; glass controls; Allo Medium; colorful globe/charcoal streets | Dark direction and typeface confirmed; detailed refinement remains open |
-| Creation entry | Deferred; consider lightweight entry when media work begins | Open — interaction test |
-| Creation tray layout | Deferred; no creation UI currently | Open — test mixed media flow |
+| Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
+| Creation tray layout | Black chooser with colored icon pills; Photos/Note/Audio/Video | Opening layout and type set confirmed; individual editors remain open |
 | Friend discovery/invitations | No working flow | Open — scope and privacy review |
 | Organization within Friends | Your Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
 | Surrounding memories during timeline | Timeline deferred; choose context behaviour later | Open — compare faint context |
