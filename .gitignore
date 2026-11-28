@@ -7,3 +7,10 @@ outputs/
 .env
 .env.*
 !.env.example
+
+# Local originals and unrelated projects: never commit (CLAUDE.md §6)
+Rekindle Prop Photos/
+MariPortfolio/
+
+# Hand-made renders waiting to be imported (npm run render -- --import-dir=renders-in)
+renders-in/

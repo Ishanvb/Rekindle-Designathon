@@ -13,11 +13,16 @@ export function metresPerPixel(zoom, latitude) {
   return EARTH_CIRCUMFERENCE_M * Math.cos(latitude * Math.PI / 180) / (512 * 2 ** zoom);
 }
 
-/** Filter that keeps every building except ones touching a visited place. */
-export function visitedFootprintFilter(baseFilter, places) {
+/**
+ * Filter that hides buildings touching a visited place and, when zoomed out,
+ * the neighbours its enlarged model displaces (radius per integer zoom).
+ */
+export function visitedFootprintFilter(baseFilter, places, radiusAt = () => HIDE_RADIUS_M) {
   const points = { type: 'MultiPoint', coordinates: places.map(p => [p.longitude, p.latitude]) };
-  const keep = ['>', ['distance', points], HIDE_RADIUS_M];
-  return baseFilter ? ['all', baseFilter, keep] : keep;
+  const keep = r => (baseFilter ? ['all', baseFilter, ['>', ['distance', points], r]] : ['>', ['distance', points], r]);
+  const stops = [];
+  for (let z = 14; z <= 19; z++) stops.push(z, keep(Math.round(Math.max(HIDE_RADIUS_M, radiusAt(z)))));
+  return ['step', ['zoom'], keep(Math.round(Math.max(HIDE_RADIUS_M, radiusAt(13)))), ...stops];
 }
 
 /** Longest horizontal extent, in metres, of a polygon ring set in lng/lat. */
@@ -44,14 +49,14 @@ function pointInRing([x, y], ring) {
  * `footprintMetres(place)`, which reports the measured footprint once tiles
  * around the place have loaded, or DEFAULT_FOOTPRINT_M until then.
  */
-export function installVisitedFootprints(map, places) {
+export function installVisitedFootprints(map, places, radiusAt) {
   const apply = () => {
     const styleLayers = map.getStyle().layers;
     for (const id of LAYERS) {
       if (!map.getLayer(id)) continue;
       const baseFilter = styleLayers.find(layer => layer.id === id)?.filter ?? null;
       if (JSON.stringify(baseFilter).includes('"distance"')) continue; // already applied
-      map.setFilter(id, visitedFootprintFilter(baseFilter, places));
+      map.setFilter(id, visitedFootprintFilter(baseFilter, places, radiusAt));
     }
   };
   if (map.isStyleLoaded()) apply();

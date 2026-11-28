@@ -2,17 +2,29 @@ import { pitchForZoom, bearingForZoom } from './camera.js';
 
 // Zoom-coupled view. The camera is top-down on the globe and tilts gradually
 // as the user zooms in, reaching an isometric angle at street zoom
-// (curve in camera.js). Zooming out always reverses it, back to bird's-eye.
+// (curve in camera.js). Zooming out always reverses it, back to bird's-eye,
+// and the Earth always ends up north-up: a hand-set rotation fades out
+// between ROTATE_LOCK_ZOOM and ROTATE_FREE_ZOOM, and rotating is disabled below.
+
+export const ROTATE_LOCK_ZOOM = 10;   // at or below: north-up, rotation gestures off
+export const ROTATE_FREE_ZOOM = 14;   // at or above: a hand-set rotation is fully kept
+
+const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How much of a hand-set rotation survives at a zoom (0 on the globe, 1 at street level). */
+export const userTurnWeight = zoom => smoothstep(ROTATE_LOCK_ZOOM, ROTATE_FREE_ZOOM, zoom);
+const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
 
 /**
  * Pitch and bearing for moving from `fromZoom` to `zoom`. Pitch is absolute, so
- * zooming out always returns to top-down. The isometric turn is added as a
- * delta, so a rotation the user chose by hand is kept.
+ * zooming out always returns to top-down. Bearing = the isometric turn for the
+ * zoom plus the user's own rotation, scaled down to nothing on the globe.
  */
 export function viewForZoom({ zoom, fromZoom, bearing }) {
+  const weight = userTurnWeight(fromZoom);
+  const userTurn = weight > .001 ? wrap(bearing - bearingForZoom(fromZoom)) / weight : 0;
   return {
     pitch: pitchForZoom(zoom),
-    bearing: bearing + bearingForZoom(zoom) - bearingForZoom(fromZoom),
+    bearing: wrap(bearingForZoom(zoom) + userTurn * userTurnWeight(zoom)),
   };
 }
 
@@ -35,10 +47,22 @@ export function installAutoTilt(map) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.easeTo({ ...view, duration: reducedMotion ? 0 : 500, easing: t => 1 - (1 - t) ** 3, essential: false }, { autoTilt: true });
   };
+  // Rotation gestures only at city/street zoom, so the globe can't be turned sideways.
+  let rotateAllowed = null;
+  const onZoom = () => {
+    const allowed = map.getZoom() > ROTATE_LOCK_ZOOM;
+    if (allowed === rotateAllowed) return;
+    rotateAllowed = allowed;
+    if (allowed) { map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.keyboard.enableRotation?.(); }
+    else { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation?.(); }
+  };
+  onZoom();
   map.on('zoomstart', onZoomStart);
   map.on('zoomend', onZoomEnd);
+  map.on('zoom', onZoom);
   return () => {
     map.off('zoomstart', onZoomStart);
     map.off('zoomend', onZoomEnd);
+    map.off('zoom', onZoom);
   };
 }
