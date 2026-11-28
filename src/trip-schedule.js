@@ -1,4 +1,6 @@
 import { shiftDay } from './model.js';
+import { PLACES } from './places.js';
+import { distanceMeters } from './location-model.js';
 
 // Scripted demo timeline for the uploaded trip media (user direction, 2026-11-28).
 // Each item keeps its real capture metadata in sourceExperienceDate/capturedAt; the
@@ -73,8 +75,12 @@ function scheduleCity(items, cityId, first, last) {
       const place = spots[spotIndex++ % spots.length];
       location = { ...item.location, longitude: place.longitude, latitude: place.latitude, placeName: place.name };
     }
+    // A memory at a registered place belongs to it, so tapping it (or a stack of that
+    // place's memories) opens the place's annotations view rather than a map view.
+    const place = cityId === 'waterloo' ? PLACES.find(entry => entry.id === 'stc-waterloo')
+      : PLACES.find(entry => distanceMeters(entry, location) < 40);
     return {
-      ...item, location, experienceDate: day, demoTimestamp: timestamp, dateSource: 'demo',
+      ...item, location, ...(place ? { placeId: place.id } : {}), experienceDate: day, demoTimestamp: timestamp, dateSource: 'demo',
       sourceExperienceDate: item.sourceExperienceDate, sourceDateSource: 'capture-metadata',
     };
   });

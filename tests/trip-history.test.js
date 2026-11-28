@@ -68,3 +68,10 @@ test('scripted demo days: Barcelona, then India, then Toronto, Waterloo today', 
   assert.ok(Math.abs(at('2026-11-23T18:00:00Z').longitude + 79.4) < .3, 'Toronto Nov 23');
   assert.ok(Math.abs(at('2026-11-28T20:00:00Z').longitude + 80.54) < .05, 'STC today');
 });
+
+test('today\'s Waterloo memories belong to STC, so they open its annotations view', () => {
+  const media = scheduleTripMedia(TRIP_MEDIA, '2026-11-28');
+  const today = media.filter(item => item.experienceDate === '2026-11-28');
+  assert.ok(today.length);
+  assert.ok(today.every(item => item.placeId === 'stc-waterloo'));
+});
