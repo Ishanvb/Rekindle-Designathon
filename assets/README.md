@@ -22,3 +22,26 @@ The user-authorized creation library in `demo/` contains eight Unsplash photogra
 
 The globe, grey streets and simple 3D buildings share the same map projection/camera; the space backdrop is CSS. The map is not Apple MapKit and does not use Apple's proprietary assets. Styling and code were AI-assisted; provider imagery and geographic data are not AI-generated.
 - `renders/{pho-tien-thanh,biidaasige-park,basecamp-bloor-west,glen-baillie}/day.svg`: hand-built vector stand-ins drawn by Claude from Google Street View observation (no Google imagery is embedded), with Allo glyph outlines for the signage. Marked `standIn` in the manifest.
+
+### `memories/` provenance (added 2026-11-28)
+
+Authentic team photos and videos from the user's "Rekindle Prop Photos" upload, not AI-generated. They were converted per CLAUDE.md §6 (photos ≤ 1600 px, ≤ 400 KB, metadata including any GPS stripped; videos H.264/AAC ≤ 1080p with `+faststart` and a poster frame). Originals are kept locally in gitignored `work/originals/`.
+
+| File | Original | Notes |
+|---|---|---|
+| `pho-tien-thanh/pho.jpg` | `pho.HEIC` | Shows friends' faces: consent needed before the public demo |
+| `biidaasige-park/park.jpg` | `Park.JPG` | |
+| `basecamp-bloor-west/climb.mp4`, `climb-poster.jpg` | `Climb.MOV` | |
+| `glen-baillie/alley.jpg` | `8 Glen Baillie.JPG` | |
+| `stc-waterloo/team.jpg` | `STC.JPG` | Team photo with faces: consent needed |
+| `kinton-ramen-waterloo/ramen.jpg` | `Ramen.jpg` | |
+| `sagrada-familia/sagrada.jpg` | `Sagrada.JPG` | |
+| `nevermind-pub/pub.jpg` | `Pub.HEIC` | |
+| `encants-flea-market/flea.jpg` | `Flea.JPG` | |
+| `quadriga-aurora/horse.mp4`, `horse-poster.jpg` | `Horse.MOV` (4K) | |
+| `dlf-emporio/dinner.jpg` | `Dehli Mall.JPG` | |
+| `palm-green/wedding.jpg` | `Palm .JPG` | Wedding guests' faces: consent needed |
+| `gola-sizzlers/street.jpg` | `sizzler.JPG` | |
+| `77-mutual-street/dinner.jpg` | `77 Mutual Street.JPG` | Not yet a place in `src/places.js` or CLAUDE.md §5 |
+
+`Rekindle Designathon JAM.jpg` (an isometric-city design reference, likely third-party artwork) stays in `work/originals/` and is not published.
