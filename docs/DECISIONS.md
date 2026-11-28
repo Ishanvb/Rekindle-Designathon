@@ -257,6 +257,29 @@ Metadata extraction and the populated-map behavior require combined verification
 
 **Merge adaptation — building icons removed upstream:** the team removed the miniature marker layer ("Remove building icons and decorative trees"), which the STC tap used. The place view now listens for taps on the real `buildings-3d` layer instead. A tap opens a place when the building's polygon contains that place's shared coordinate. This works on My Map only, since Friends now shows people's locations. Building artwork in the entry header still reads the retained `assets/renders/` manifest (placeholder for STC).
 
+**User direction — tile-to-sheet transition:** tapping the STC photo tile on the map (chosen over the building or the entry photo when asked) opens the place view with simultaneous motion:
+- the tile scales up;
+- the sheet slides up from the bottom;
+- the camera eases into the framing so the tile rises with it.
+
+Closing reverses it. This supersedes "no animation yet" for this transition only; entry-page transitions remain deferred.
+
+**User refinements — sheet header and entry transition:**
+- **Sheet header:** "Sort Recent" becomes "Recent". The count and label move up (header top padding 30px → 18px) with colours unchanged.
+- **Entry transition:** opening an entry expands the enlarged map photo tile into the entry page's photo frame (a temporary framed copy animated from the tile's rectangle and tilt to the frame). The other components blur and fade in.
+- **Still deferred:** the reverse transition on Back.
+
+**Final touch-ups to match the existing system:** the place sheet and entry page now reuse established project patterns rather than one-off styling.
+- **Sheet:** the location sheet's material (8px inset, 38px radius, `#101317` gradient fill, inset highlight).
+- **Text:** 18px Allo Medium headings, 13px `--muted` secondary text (dates, time, "Recent"), and rows with `#ffffff0b` fill and a hairline ring.
+- **Header and back icons:** the creation composer's header (40px back, 16px centred title). The filled MingCute `left-fill` back icon replaces the mockup's curved arrow and the custom chevron, per the MingCute product-icon rule.
+- **Alignment:** "You have N experiences" and "Recent" are centre-aligned on one line and sit midway (8px) between the rounded row boxes' edges and the row text, on both sides, with more space above and below.
+- **Content:** the Oct 20 entry is retitled "Watched "In this town" all class" at the user's request.
+
+**User refinements — play control and spacing:**
+- **Play control:** the triangle's centroid now sits at the button's exact centre (no optical nudge), and tapping toggles play ⇄ pause. This supersedes "visible but inactive". The toggle is visual only until a recording is attached; nothing plays and nothing autoplays.
+- **Spacing:** the time/play row sits 8px under the photo, with 30px before the annotation.
+
 **Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 
 ## Open alignment register

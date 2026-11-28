@@ -5,26 +5,41 @@
 .screen[data-view="place"] .add-button,
 .screen[data-view="place"] .bottom-blur{display:none}
 
-.place-sheet{position:absolute;z-index:4;left:4px;right:4px;top:416px;bottom:4px;display:flex;flex-direction:column;border-radius:44px 44px 48px 48px;background:#1b2026eb;backdrop-filter:blur(28px) saturate(1.2);-webkit-backdrop-filter:blur(28px) saturate(1.2);border:1px solid #ffffff1c;box-shadow:0 -8px 30px #0005,inset 0 1px 0 #ffffff14;overflow:hidden}
+.place-sheet{position:absolute;z-index:4;left:8px;right:8px;top:416px;bottom:8px;display:flex;flex-direction:column;padding:0 16px;border-radius:38px;background:linear-gradient(#ffffff09,transparent 120px),#101317f5;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff0b,0 -10px 36px #0008;overflow:hidden}
 
-.place-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:30px 26px 16px 24px}
-.place-header h2{margin:0;font-size:21px;font-weight:500;letter-spacing:-.5px;color:#f5f6f8}
-.place-sort{flex-shrink:0;font-size:12px;color:var(--muted)}
+/* Header inset 8px: midway between the row boxes' edge (0) and the row text
+   (16px), on both sides. Location-sheet 18px heading and 13px muted meta. */
+.place-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:28px 8px 16px}
+.place-header h2{margin:0;font-size:18px;font-weight:500;letter-spacing:-.5px;color:#f2f4f6}
+.place-sort{flex-shrink:0;font-size:13px;color:var(--muted);letter-spacing:-.1px}
 
-.place-entries{list-style:none;margin:0;padding:0 20px 44px 16px;display:grid;gap:12px;align-content:start;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
-.place-entries::-webkit-scrollbar{width:4px}
-.place-entries::-webkit-scrollbar-thumb{background:#ffffff55;border-radius:4px}
+.place-entries{list-style:none;margin:0;padding:0 0 40px;display:grid;gap:8px;align-content:start;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.place-entries::-webkit-scrollbar{display:none}
 
-.place-entry{border-radius:20px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 #ffffff0d}
-.place-entry>button{display:grid;gap:8px;width:100%;min-height:74px;padding:13px 16px 14px;border-radius:inherit;background:none;text-align:left;color:inherit}
-.place-entry time{font-size:15px;color:var(--muted);letter-spacing:-.2px}
-.place-entry p{margin:0;font-size:17px;letter-spacing:-.35px;color:#f5f6f8;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 85%,transparent);-webkit-mask-image:linear-gradient(to right,#000 85%,transparent)}
+.place-entry{border-radius:22px;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff08}
+.place-entry>button{display:grid;gap:5px;width:100%;min-height:68px;padding:13px 16px;border-radius:inherit;background:none;text-align:left;color:inherit}
+.place-entry>button:focus-visible{outline-offset:-2px}
+.place-entry time{font-size:13px;color:var(--muted);letter-spacing:-.1px}
+.place-entry p{margin:0;font-size:15px;letter-spacing:-.25px;color:#e8edf1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 85%,transparent);-webkit-mask-image:linear-gradient(to right,#000 85%,transparent)}
 
 /* Top-left back control, mirroring the profile button's size and glass. */
 .place-back{position:absolute;z-index:9;left:18px;top:78px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#e6ebef;-webkit-tap-highlight-color:transparent}
 .place-back:active{filter:brightness(1.12)}
-.place-back>svg{width:20px;height:20px;margin-left:-2px}
+.place-back>.icon-back{width:20px;height:20px}
 
 /* The phone screen is a fixed frame: focusing controls in the place view or
    entry page must never scroll it (overflow:hidden still allows that). */
 .screen[data-view="place"]{overflow:clip}
+
+/* Opening motion: the sheet rises while the tapped photo tile grows (place.js
+   eases the camera over the same .56s). Reduced motion removes both. */
+.place-sheet{transition:transform .56s var(--ease)}
+.place-sheet--down{transform:translateY(calc(100% + 12px))}
+/* Scale the tile inside the marker: MapLibre positions the marker element with
+   its own transform, which a scale on that element would also multiply. */
+.placed-memory-pin.place-tile-link{pointer-events:auto!important;cursor:pointer}
+.placed-memory-pin.place-tile-link>.media-tile{scale:1;transition:scale .56s var(--ease)}
+.placed-memory-pin.place-tile-active{z-index:3}
+.placed-memory-pin.place-tile-active>.media-tile{scale:2.4}
+.placed-memory-pin.place-tile-link:focus-visible{outline:2px solid #b5d9f8;outline-offset:6px;border-radius:14px}
+@media(prefers-reduced-motion:reduce){.place-sheet,.placed-memory-pin.place-tile-link>.media-tile{transition:none}}

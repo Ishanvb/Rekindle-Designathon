@@ -95,13 +95,18 @@ The graduated bottom blur and mirrored 76px top blur are decorative and do not i
 
 ### Place view (design pass)
 
-On My Map, tap a place's real 3D building to open its place view, if that place has entries. Today only **STC** (`stc-waterloo`) has entries. The tap matches when the building's outline contains the place's coordinate. Other buildings do nothing. The camera jumps, with no animation yet, to a tilted framing of the building above a dark sheet listing that place's experiences as date and title rows, newest first. The switcher, profile and plus pill are hidden. The top-left glass **Back to map** button, or Escape, closes the view and restores the exact previous camera and padding. Focus moves to Back on opening. `?screen=place` opens STC directly for design review. Tapping an entry row opens its **entry page**, an opaque dark page over the map, following the user's entry mockup:
-- Header: a curved return arrow, the date centred, and the place's building artwork (the same render source as the map miniature) at top right.
+On My Map, tap a place's **photo tile** (the team's authentic media tile, e.g. the STC team photo) to open its place view, if that place has entries. In one shared 0.56s motion:
+- the tile grows to 2.4×;
+- the camera eases to the tilted place framing, carrying the tile upward;
+- the sheet rises from the bottom.
+
+Back reverses all three. Reduced motion removes the motion. The tile is keyboard-focusable (Enter/Space). Tapping the place's real 3D building also opens it, without a tile to grow. Today only **STC** (`stc-waterloo`) has entries. The tap matches when the building's outline contains the place's coordinate. Other buildings do nothing. The view frames the building above a dark sheet, headed by the experience count and a static "Recent" label, listing that place's experiences as date and title rows, newest first. The switcher, profile and plus pill are hidden. The top-left glass **Back to map** button, or Escape, closes the view and restores the exact previous camera and padding. Focus moves to Back on opening. `?screen=place` opens STC directly for design review. Tapping an entry row opens its **entry page**. When the place was opened from its photo tile and the entry has a photo, a framed copy of the enlarged map tile expands, untilting, into the page's photo frame (0.52s). Meanwhile the page backdrop fades in and the header, time/play row and annotation blur in. Entries without a photo just blur in. Reduced motion shows the page immediately. Returning is instant. The page itself is, an opaque dark page over the map, following the user's entry mockup:
+- Header: the filled MingCute back icon, the date centred, and the place's building artwork (the same render source as the map miniature) at top right.
 - Body: the photo in a white frame, then the original time, a round play control, then the annotation.
 
-The return arrow, or Escape, goes back to the sheet and returns focus to that row. A second Escape closes the place view. Entries without a photo or time show only their text. No entry has audio yet, so the play control is shown but inactive and labelled as having no voice note. Audio never autoplays.
+The return arrow, or Escape, goes back to the sheet and returns focus to that row. A second Escape closes the place view. Entries without a photo or time show only their text. Tapping the round play control toggles it to a pause symbol and back (`aria-pressed`). This is visual state only: no entry has audio yet, so nothing plays. Audio never autoplays.
 
-**Not wired:** animated transitions, sorting, sheet dragging and audio playback.
+**Not wired:** entry-page transitions, sorting, sheet dragging and audio playback.
 
 ### Loading
 

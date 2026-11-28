@@ -16,7 +16,7 @@ export const PLACE_ENTRIES = Object.freeze({
       annotation: 'Rekindle with The Redeem Team.',
       photo: { src: 'assets/memories/stc-waterloo/team.jpg', alt: 'The team gathered with laptops in the Science Teaching Complex' },
     },
-    { id: 'stc-2026-10-20', experiencedOn: '2026-10-20', title: 'Caught him lacking in class' },
+    { id: 'stc-2026-10-20', experiencedOn: '2026-10-20', title: 'Watched "In this town" all class' },
     { id: 'stc-2026-10-14', experiencedOn: '2026-10-14', title: 'Caught a Shiny Kyogre during class' },
   ]),
 });
