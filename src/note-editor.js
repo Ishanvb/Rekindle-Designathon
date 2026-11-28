@@ -94,6 +94,29 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
     html += '\u200b';
     backdrop.innerHTML = html;
     backdrop.scrollTop = field.scrollTop;
+    if (selecting) placeHandles();
+  }
+
+  /** Two handles: left end of the highlight's first line, right end of its last line. */
+  function placeHandles() {
+    const pieces = backdrop.querySelectorAll('.note-selection');
+    if (!pieces.length) return;
+    const origin = backdrop.getBoundingClientRect();
+    const first = pieces[0].getClientRects()[0];
+    const lastRects = pieces[pieces.length - 1].getClientRects();
+    const last = lastRects[lastRects.length - 1];
+    if (!first || !last) return;
+    const handle = (kind, x, rect) => {
+      const el = document.createElement('span');
+      el.className = `note-handle is-${kind}`;
+      el.setAttribute('aria-hidden', 'true');
+      el.style.left = `${x - origin.left - 1}px`;
+      el.style.top = `${rect.top - origin.top + backdrop.scrollTop}px`;
+      el.style.height = `${rect.height}px`;
+      backdrop.append(el);
+    };
+    handle('start', first.left + 4, first);   // the pill's 4px padding sits outside the text
+    handle('end', last.right - 4, last);
   }
 
   // Redraw the rounded selection whenever it changes (drag, shift-arrows, select all).

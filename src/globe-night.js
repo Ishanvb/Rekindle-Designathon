@@ -1,4 +1,5 @@
 import { NIGHT_CITIES } from './night-cities.js';
+import { globeViewForMap } from './globe-view.js';
 
 const LAYER = 'globe-night-lighting';
 const RAD = Math.PI / 180;
@@ -46,25 +47,25 @@ export function createGlobeNight(map) {
   const mesh = createNightMesh(), cities = createCityLights(), programs = new Map();
   const uniforms = ['u_projection_fallback_matrix', 'u_projection_matrix', 'u_projection_tile_mercator_coords',
     'u_projection_clipping_plane', 'u_projection_tile_origin', 'u_projection_tile_origin_position', 'u_projection_transition',
-    'u_sun', 'u_camera', 'u_horizon', 'u_ratio', 'u_opacity', 'u_city'];
+    'u_sun', 'u_camera', 'u_horizon', 'u_ratio', 'u_opacity', 'u_city', 'u_city_scale', 'u_city_opacity'];
   function shader(gl, description) {
     if (programs.has(description.variantName)) return programs.get(description.variantName);
     const vertexSource = `#version 300 es
       ${description.vertexShaderPrelude}
       ${description.define}
       in vec2 a_pos; in vec3 a_normal; in float a_size; in float a_strength;
-      uniform vec3 u_camera; uniform float u_horizon; uniform float u_ratio; uniform bool u_city;
+      uniform vec3 u_camera; uniform float u_horizon; uniform float u_ratio; uniform float u_city_scale; uniform bool u_city;
       out vec3 v_normal; out float v_visibility; out float v_strength;
       void main() {
         gl_Position = projectTileFor3D(a_pos, 0.0);
         v_normal = a_normal; v_strength = a_strength;
         v_visibility = smoothstep(u_horizon, u_horizon + 0.035, dot(a_normal, u_camera));
         if (u_city && dot(a_normal, u_camera) <= u_horizon) gl_Position.z = gl_Position.w * 2.0;
-        gl_PointSize = a_size * u_ratio;
+        gl_PointSize = a_size * u_ratio * u_city_scale;
       }`;
     const fragmentSource = `#version 300 es
       precision highp float;
-      uniform vec3 u_sun; uniform float u_opacity; uniform bool u_city;
+      uniform vec3 u_sun; uniform float u_opacity; uniform float u_city_opacity; uniform bool u_city;
       in vec3 v_normal; in float v_visibility; in float v_strength; out vec4 fragColor;
       void main() {
         float sunlight = dot(normalize(v_normal), u_sun);
@@ -73,7 +74,7 @@ export function createGlobeNight(map) {
           float radius = length(gl_PointCoord - 0.5) * 2.0;
           float core = exp(-radius * radius * 42.0);
           float glow = exp(-radius * radius * 4.6) * (1.0 - smoothstep(0.75, 1.0, radius));
-          float alpha = (core * 0.95 + glow * 0.38) * v_strength * night * v_visibility * u_opacity;
+          float alpha = (core * 0.95 + glow * 0.38) * v_strength * night * v_visibility * u_city_opacity;
           vec3 color = mix(vec3(1.0, 0.58, 0.22), vec3(1.0, 0.91, 0.72), core);
           fragColor = vec4(color * alpha, alpha);
         } else {
@@ -110,8 +111,8 @@ export function createGlobeNight(map) {
       }
     },
     render(gl, args) {
-      const zoom = map.getZoom();
-      if (disposed || !buffers || zoom >= 7) return;
+      const view = globeViewForMap(map);
+      if (disposed || !buffers || view.visibility <= 0) return;
       const projection = args.getProjectionData({ tileID: { wrap: 0, canonical: { x: 0, y: 0, z: 0 } }, applyGlobeMatrix: true });
       const { program, uniforms: u, attributes } = shader(gl, args.shaderData);
       gl.useProgram(program);
@@ -123,13 +124,14 @@ export function createGlobeNight(map) {
       gl.uniform2fv(u.u_projection_tile_origin_position, projection.tileOriginPosition);
       gl.uniform1f(u.u_projection_transition, projection.projectionTransition);
       const container = map.getContainer(), center = map.getCenter();
-      const radius = 512 * 2 ** zoom / (2 * Math.PI * Math.max(.015, Math.cos(center.lat * RAD)));
+      const radius = view.radius;
       const distance = container.clientHeight / (2 * Math.tan((map.getVerticalFieldOfView?.() || 36.87) * RAD / 2));
       gl.uniform3fv(u.u_camera, globeNormal(center.lng, center.lat)); gl.uniform3fv(u.u_sun, sun);
       gl.uniform1f(u.u_horizon, radius / (radius + distance));
       gl.uniform1f(u.u_ratio, gl.drawingBufferWidth / container.clientWidth);
-      const fade = clamp((7 - zoom) / 2, 0, 1);
-      gl.uniform1f(u.u_opacity, fade * fade * (3 - 2 * fade));
+      gl.uniform1f(u.u_opacity, view.visibility);
+      gl.uniform1f(u.u_city_scale, view.cityScale);
+      gl.uniform1f(u.u_city_opacity, view.cityOpacity);
       const bind = buffer => {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         [2, 3, 1, 1].forEach((size, index) => {
@@ -153,7 +155,7 @@ export function createGlobeNight(map) {
     setSun(position) {
       if (disposed || !position || ![position.longitude, position.latitude].every(Number.isFinite)) return;
       sun = globeNormal(position.longitude, position.latitude);
-      if (map.getZoom() < 7) map.triggerRepaint?.();
+      if (globeViewForMap(map).visibility > 0) map.triggerRepaint?.();
     },
     destroy() { if (disposed) return; disposed = true; if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context) release(context); },
   };

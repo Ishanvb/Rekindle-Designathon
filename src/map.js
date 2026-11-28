@@ -2,6 +2,7 @@ import { Map, AttributionControl, setWorkerUrl } from '../assets/vendor/maplibre
 import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
 import { installSunlight } from './sun.js';
 import { installAutoTilt, viewForZoom } from './tilt.js';
+import { installGlobeZoomLimit, minimumGlobeZoomForMap, globeViewForMap } from './globe-view.js';
 
 setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
@@ -17,7 +18,9 @@ export function createMemoryMap(container) {
     attributionControl: false,
     maplibreLogo: false,
     canvasContextAttributes: { antialias: true },
-    pixelRatio: Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.5)),
+    // Render at the display's own resolution (3× on iPhone). Supersampling at 1.5× DPR
+    // cost 2.25× the pixels on every frame and made the tray motion stutter.
+    pixelRatio: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
     trackResize: true,
     fadeDuration: 220,
     transformRequest(url, type) {
@@ -40,6 +43,7 @@ export function createMemoryMap(container) {
   const sunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
+  const stopZoomLimit = installGlobeZoomLimit(map);
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
   // an explicit target so a deliberate swipe can traverse several levels smoothly.
   map.scrollZoom.disable();
@@ -52,7 +56,7 @@ export function createMemoryMap(container) {
     lastWheelTime = now;
     const pixels = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 400 : 1);
     const delta = Math.max(-4.5, Math.min(4.5, -pixels * (event.ctrlKey ? .025 : .014)));
-    targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
+    targetZoom = Math.max(minimumGlobeZoomForMap(map), Math.min(MAX_ZOOM, targetZoom + delta));
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Centre anchoring works continuously on the globe; `around` is unsupported
     // by MapLibre's globe camera and produces inconsistent intercontinental zoom.
@@ -87,6 +91,13 @@ export function createMemoryMap(container) {
     container.dataset.projection = map.getProjection()?.type || 'globe';
     container.closest('.screen').classList.toggle('globe-view', map.getZoom() < 6);
     container.dataset.pitch = map.getPitch().toFixed(2);
+    const globe = globeViewForMap(map);
+    container.dataset.globeVisibility = globe.visibility.toFixed(3);
+    container.dataset.globeRadius = globe.apparentRadius.toFixed(1);
+    container.dataset.cityLightScale = globe.cityScale.toFixed(3);
+    container.dataset.cityLightOpacity = globe.cityOpacity.toFixed(3);
+    container.dataset.minZoom = minimumGlobeZoomForMap(map).toFixed(3);
+    container.dataset.sdkMinZoom = map.getMinZoom().toFixed(3);
   };
   map.on('move', recordCamera);
   map.on('movestart', () => { container.dataset.moving = 'true'; });
@@ -115,6 +126,6 @@ export function createMemoryMap(container) {
       map.flyTo(options);
     },
     setTimelineTime: (date, options) => sunlight.setTimelineTime(date, options),
-    destroy() { sunlight.destroy(); stopAutoTilt(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+    destroy() { sunlight.destroy(); stopAutoTilt(); stopZoomLimit(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
   };
 }

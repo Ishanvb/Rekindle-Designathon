@@ -33,6 +33,10 @@ svg{display:block;pointer-events:none}
 .bottom-blur{position:absolute;inset:auto 0 0;height:236px;z-index:1;pointer-events:none}
 .bottom-blur>span{position:absolute;inset:0;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end));-webkit-mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end))}
 .bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#080b12df 0%,#080b12b8 22%,#080b1270 55%,#080b1220 82%,transparent 100%)}
+/* While the tray lifts the map (and while it stays lifted) the live backdrop blurs are
+   paused; the dark tint stays, so the gradient keeps one colour instead of
+   re-blurring every frame and repainting (a visible blink) when the motion ends. */
+.creation-open .bottom-blur>span,.creation-moving .bottom-blur>span,.creation-dragging .bottom-blur>span,.creation-open .top-blur>span,.creation-moving .top-blur>span,.creation-dragging .top-blur>span{backdrop-filter:none;-webkit-backdrop-filter:none}
 /* Subtle liquid glass: dark translucent body, a faint sheen from the top-left,
    a soft gradient rim (::before) and gentle inner edge light. Keep highlights low. */
 .glass{background:radial-gradient(120% 90% at 30% -15%,#ffffff12,transparent 58%),var(--glass);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:0;box-shadow:inset 0 1px .5px #ffffff2e,inset 0 -1px .5px #ffffff0f,0 8px 24px -6px #0007,0 2px 6px #0004}
@@ -139,9 +143,23 @@ svg{display:block;pointer-events:none}
 .creation-open .add-tray{visibility:visible;opacity:1;transition:top var(--sheet-time) var(--sheet-ease),opacity .25s,visibility 0s}
 .tray-handle{position:absolute;top:-32px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;height:44px;width:84px;padding:0;background:none;border-radius:22px;touch-action:none}
 .tray-handle>span{display:block;width:42px;height:4px;background:#404144;border-radius:4px;pointer-events:none}
-.creation-options{display:grid;gap:4px;opacity:var(--creation-progress,0);filter:saturate(var(--creation-progress,0));transition:opacity var(--sheet-time) var(--sheet-ease),filter var(--sheet-time) var(--sheet-ease)}
-.creation-option{display:flex;align-items:center;gap:15px;min-height:var(--creation-row-height,62px);width:100%;padding:7px 12px;border-radius:44px;text-align:left;background:rgba(255,255,255,.05);color:#f5f5f7;font-size:21px;font-weight:500;letter-spacing:-.45px;transition:background .18s,min-height var(--sheet-time) var(--sheet-ease)}
-.creation-option[aria-pressed="true"]{background:rgba(255,255,255,.1)}
+.creation-options{display:grid;gap:0;opacity:var(--creation-progress,0);filter:saturate(var(--creation-progress,0));transition:opacity var(--sheet-time) var(--sheet-ease),filter var(--sheet-time) var(--sheet-ease)}
+.creation-option{position:relative;display:flex;align-items:center;gap:15px;min-height:var(--creation-row-height,62px);width:100%;padding:7px 10px;border-radius:0;text-align:left;background:none;color:#f5f5f7;font-size:21px;font-weight:500;letter-spacing:-.45px;transition:background .18s,min-height var(--sheet-time) var(--sheet-ease)}
+.creation-option[aria-pressed="true"]{background:none}
+/* Chooser rows (user, 2026-11-28): no grey row pills; a thin divider that fades out
+   toward both ends; a coloured pill with a black icon per type. */
+.creation-option+.creation-option:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2) 50%,transparent);pointer-events:none}
+.creation-option:active .creation-pill{transform:scale(.94)}
+.creation-option:focus-visible{outline:2px solid rgba(148,182,239,.7);outline-offset:-2px;border-radius:16px}
+.creation-pill{position:relative;display:grid;place-items:center;flex-shrink:0;width:56px;height:36px;border-radius:18px;overflow:hidden;color:#000;transition:transform .15s}
+.creation-pill .icon{width:21px;height:21px}
+.creation-pill__svg{width:21px;height:21px;fill:currentColor}
+.creation-pill--photo{background:#94b6ef}
+.creation-pill--note{background:#e6e279}
+.creation-pill--audio{background:#990808}
+.creation-pill--video{background:#f4f2ef}
+/* A black shape growing out of the tapped pill into its editor (creation.js expandFrom). */
+.creation-expand{position:absolute;inset:0;z-index:4;background:#000;pointer-events:none}
 .selection-dot{height:5px;width:5px;margin-left:auto;margin-right:5px;border-radius:50%;background:currentColor;opacity:0;transition:opacity .2s}
 .creation-option[aria-pressed="true"] .selection-dot{opacity:1}
 .creation-dragging .map-surface,.creation-dragging .map-surface:before,.creation-dragging .map-surface:after,.creation-dragging #map,.creation-dragging .add-tray,.creation-dragging .creation-options,.creation-dragging .creation-option{transition:none}
@@ -150,16 +168,10 @@ svg{display:block;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* ── Globe backdrop: twinkling stars + atmospheric glow (src/sky.js) ─────────────
-   Sits behind the transparent map canvas. The glow is a ring centred on the globe and
-   sized from its real radius (--glow-size = 2 × 1.6 × radius, so the rim is at 62.5%). */
+/* Globe backdrop follows the orbital camera; its rim uses the actual apparent Earth radius. */
 .screen.globe-view #map{background:none}
-.sky{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
-.sky-stars{position:absolute;inset:0;opacity:var(--space)}
-.star{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:#eef4ff;box-shadow:0 0 calc(var(--s) * 2.5) #cfe0ff99;opacity:var(--o);animation:star-breathe var(--d) ease-in-out var(--delay) infinite}
-.star.blink{animation-name:star-blink}
-.sky-off .star{animation-play-state:paused}
-@keyframes star-breathe{0%,100%{opacity:var(--o)}50%{opacity:calc(var(--o) * .35)}}
-@keyframes star-blink{0%,38%,62%,100%{opacity:var(--o)}46%,54%{opacity:0}}
+.sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
+.sky-stars{position:absolute;inset:0;width:100%;height:100%;opacity:var(--space)}
+.sky-off .sky-stars{visibility:hidden}
 .sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#80baff7a 62.5%,#4287db4d 66%,#2763cb26 73%,#2a4fb012 85%,transparent 100%)}
 .sky-off .sky-glow{display:none}

@@ -1,11 +1,11 @@
-// Space behind the globe: a few scattered twinkling stars and an atmospheric glow
-// coming off the Earth. Decorative only (aria-hidden, no pointer events); it sits
-// behind the transparent map canvas and fades out as the camera zooms in.
+import { globeViewForMap, globeView } from './globe-view.js';
+export { globeRadiusPixels, apparentGlobeRadius } from './globe-view.js';
+const RAD = Math.PI / 180;
+const GLOW_REACH = 1.6;
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const wrapAngle = value => ((value + 180) % 360 + 360) % 360 - 180;
 
-const STAR_COUNT = 42;
-const GLOW_REACH = 1.6; // glow element half-size as a multiple of the globe radius
-
-/** Small deterministic PRNG so the star field is identical on every load (no layout shift between visits). */
+/** Identical star positions on every visit. */
 export function seededRandom(seed) {
   let a = seed >>> 0;
   return () => {
@@ -16,75 +16,98 @@ export function seededRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+export const spaceOpacity = (zoom, latitude = 0) => globeView({ zoom, latitude }).visibility;
 
-/** On-screen globe radius in CSS px, using MapLibre's globe formula (512 px tiles, scaled by latitude). */
-export function globeRadiusPixels(zoom, latitude) {
-  const lat = Math.min(Math.abs(latitude), 85.051129) * Math.PI / 180;
-  return (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos(lat);
-}
-
-/**
- * Radius of the globe's visible outline. The camera sits a finite distance c from the surface point at the
- * map centre (c = 0.5 / tan(fov / 2) × viewport height), so the silhouette of a sphere of radius R appears
- * at R × sqrt(c / (c + 2R)), a little smaller than R.
- */
-export function apparentGlobeRadius(radius, fovDegrees, viewportHeight) {
-  const c = 0.5 / Math.tan((fovDegrees * Math.PI / 180) / 2) * viewportHeight;
-  return radius * Math.sqrt(c / (c + 2 * radius));
-}
-
-/** How visible the space layer is at a zoom: fully at world view, gone by regional zoom. */
-export function spaceOpacity(zoom) {
-  return Math.max(0, Math.min(1, (5.5 - zoom) / 1.5));
-}
-
-export function createSky(screen, map) {
-  const sky = document.createElement('div');
-  sky.className = 'sky';
-  sky.setAttribute('aria-hidden', 'true');
-  const glow = document.createElement('div');
-  glow.className = 'sky-glow';
-  const stars = document.createElement('div');
-  stars.className = 'sky-stars';
+/** A fixed celestial sphere, rather than a star texture glued to the screen. */
+export function createStarCatalog(count = 2600) {
   const random = seededRandom(1928);
-  for (let i = 0; i < STAR_COUNT; i++) {
-    const star = document.createElement('span');
-    const blink = random() < 0.4; // some blink fully off and on; the rest breathe softly
-    const size = random() < 0.15 ? 2 : random() < 0.5 ? 1.5 : 1;
-    star.className = blink ? 'star blink' : 'star';
-    star.style.cssText = [
-      `left:${(random() * 100).toFixed(2)}%`,
-      `top:${(random() * 100).toFixed(2)}%`,
-      `--s:${size}px`,
-      `--o:${(0.45 + random() * 0.5).toFixed(2)}`,
-      `--d:${(blink ? 3 + random() * 6 : 4 + random() * 5).toFixed(2)}s`,
-      `--delay:${(-random() * 9).toFixed(2)}s`,
-    ].join(';');
-    stars.append(star);
-  }
-  sky.append(stars, glow);
-  screen.querySelector('#map').before(sky);
+  return Array.from({ length: count }, () => {
+    const z = random() * 2 - 1, angle = random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+    return { vector: [Math.cos(angle) * r, Math.sin(angle) * r, z], size: .45 + random() ** 4 * .8,
+      opacity: .38 + random() * .52 };
+  });
+}
+export function projectStar(vector, { longitude, latitude, bearing = 0, width, height, fovDegrees = 36.87 }) {
+  const lng = longitude * RAD, lat = latitude * RAD;
+  const sinLng = Math.sin(lng), cosLng = Math.cos(lng), sinLat = Math.sin(lat), cosLat = Math.cos(lat);
+  const [x, y, z] = vector;
+  const depth = -(x * cosLat * cosLng + y * cosLat * sinLng + z * sinLat);
+  if (depth <= .01) return null;
+  const focal = height / (2 * Math.tan(fovDegrees * RAD / 2));
+  const east = (-x * sinLng + y * cosLng) * focal / depth;
+  const north = (-x * sinLat * cosLng - y * sinLat * sinLng + z * cosLat) * focal / depth;
+  const angle = bearing * RAD, cos = Math.cos(angle), sin = Math.sin(angle);
+  const point = { x: width / 2 + east * cos + north * sin, y: height / 2 - north * cos + east * sin };
+  return point.x < -10 || point.x > width + 10 || point.y < -10 || point.y > height + 10 ? null : point;
+}
+export function skyMotionSpeed(previous, current, seconds) {
+  if (!previous || !Number.isFinite(seconds) || seconds <= 0) return 0;
+  const latitude = (previous.latitude + current.latitude) * RAD / 2;
+  return Math.hypot(wrapAngle(current.longitude - previous.longitude) * Math.cos(latitude),
+    current.latitude - previous.latitude, wrapAngle((current.bearing || 0) - (previous.bearing || 0)) * .35,
+    (current.zoom - previous.zoom) * 12) / Math.max(1 / 240, seconds);
+}
+export function skyBlurForSpeed(speed) {
+  const t = clamp((speed - 35) / 185, 0, 1);
+  return 1.25 * t * t * (3 - 2 * t);
+}
 
-  let frame = 0;
-  const update = () => {
+export function createSky(screen, map, {
+  requestFrame = callback => requestAnimationFrame(callback), cancelFrame = id => cancelAnimationFrame(id),
+  now = () => performance.now(), reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+} = {}) {
+  const sky = document.createElement('div'); sky.className = 'sky'; sky.setAttribute('aria-hidden', 'true');
+  const glow = document.createElement('div'); glow.className = 'sky-glow';
+  const stars = document.createElement('canvas'); stars.className = 'sky-stars';
+  const context = stars.getContext('2d'), catalog = createStarCatalog();
+  sky.append(stars, glow); screen.querySelector('#map').before(sky);
+  let frame = 0, disposed = false, previous = null, previousAt = null, blur = 0;
+  function update(timestamp = now()) {
     frame = 0;
-    const zoom = map.getZoom();
-    const visible = spaceOpacity(zoom);
-    sky.style.setProperty('--space', visible.toFixed(3));
-    sky.classList.toggle('sky-off', visible === 0);
-    if (visible === 0) return;
-    // With little pitch the globe's centre projects to the middle of the map; fade the glow as tilt moves it.
-    const container = map.getContainer();
-    const radius = apparentGlobeRadius(globeRadiusPixels(zoom, map.getCenter().lat), map.getVerticalFieldOfView(), container.clientHeight);
-    const tilt = Math.max(0, 1 - map.getPitch() / 25);
-    sky.style.setProperty('--globe-x', `${container.clientWidth / 2}px`);
-    sky.style.setProperty('--globe-y', `${container.clientHeight / 2}px`);
-    sky.style.setProperty('--glow-size', `${(2 * GLOW_REACH * radius).toFixed(1)}px`);
-    sky.style.setProperty('--glow', (visible * tilt).toFixed(3));
-  };
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-  map.on('move', schedule);
-  map.on('resize', schedule);
-  update();
-  return { element: sky, update };
+    if (disposed) return;
+    const container = map.getContainer(), center = map.getCenter();
+    const width = container.clientWidth, height = container.clientHeight;
+    const camera = { longitude: center.lng, latitude: center.lat, zoom: map.getZoom(), bearing: map.getBearing?.() || 0,
+      width, height, fovDegrees: map.getVerticalFieldOfView?.() || 36.87 };
+    const view = globeViewForMap(map), visible = view.visibility;
+    const speed = skyMotionSpeed(previous, camera, previousAt === null ? 0 : (timestamp - previousAt) / 1000);
+    const targetBlur = visible && !reducedMotion() ? skyBlurForSpeed(speed) : 0;
+    blur += (targetBlur - blur) * (targetBlur > blur ? .65 : .28);
+    if (blur < .015 || reducedMotion() || !visible) blur = 0;
+    previous = camera; previousAt = timestamp;
+    sky.style.setProperty('--space', visible.toFixed(3)); sky.classList.toggle('sky-off', visible === 0);
+    sky.dataset.motionBlur = blur.toFixed(3);
+    if (visible > 0) {
+      sky.style.setProperty('--globe-x', `${width / 2}px`); sky.style.setProperty('--globe-y', `${height / 2}px`);
+      sky.style.setProperty('--glow-size', `${(2 * GLOW_REACH * view.apparentRadius).toFixed(1)}px`);
+      sky.style.setProperty('--glow', visible.toFixed(3));
+      if (context) {
+        const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+        if (stars.width !== Math.round(width * ratio) || stars.height !== Math.round(height * ratio)) {
+          stars.width = Math.round(width * ratio); stars.height = Math.round(height * ratio);
+        }
+        context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, width, height);
+        context.fillStyle = '#e6efff'; context.shadowColor = '#bad4ff';
+        for (const star of catalog) {
+          const point = projectStar(star.vector, camera); if (!point) continue;
+          const edge = clamp(Math.hypot((point.x - width / 2) / width, (point.y - height / 2) / height) * 1.5, 0, 1);
+          const softness = blur * (.3 + .7 * edge);
+          context.globalAlpha = star.opacity; context.shadowBlur = 2.2 + softness * 2;
+          context.filter = softness > .02 ? `blur(${softness.toFixed(2)}px)` : 'none';
+          context.beginPath(); context.arc(point.x, point.y, star.size, 0, Math.PI * 2); context.fill();
+        }
+        context.filter = 'none'; context.shadowBlur = 0; context.globalAlpha = 1;
+      }
+    }
+    // Only finish the brief motion blur; camera events schedule all other draws.
+    if (blur > 0) frame = requestFrame(update);
+  }
+  const schedule = () => { if (!disposed && !frame) frame = requestFrame(update); };
+  map.on('move', schedule); map.on('resize', schedule); update();
+  function destroy() {
+    if (disposed) return;
+    disposed = true; if (frame) cancelFrame(frame); frame = 0;
+    map.off('move', schedule); map.off('resize', schedule); sky.remove();
+  }
+  return { element: sky, update, destroy };
 }

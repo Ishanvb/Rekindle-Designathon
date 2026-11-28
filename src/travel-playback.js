@@ -3,6 +3,7 @@
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const LONG_TRAVEL_METRES = 250_000;
+const PURSUIT_FREQUENCY = 40;
 
 /** Initial jumps are brief; drag tracking uses a roughly 100ms response. */
 export function travelDuration(distance, { interacting = false, releasing = false } = {}) {
@@ -54,6 +55,9 @@ export function createTravelPlayback({ initialCursor = 0, epsilon = .15 } = {}) 
     journeyDistance = active ? Math.max(journeyDistance, Math.abs(delta)) : Math.abs(delta);
     if (velocity * delta < 0) velocity = 0;
     if (interacting) {
+      // A nearer intent must brake into its endpoint instead of having the
+      // position clamp turn a fast incoming velocity into a one-frame stop.
+      velocity = Math.sign(delta) * Math.min(Math.abs(velocity), PURSUIT_FREQUENCY * Math.abs(delta));
       active = true; segment = null; chaseAge = 0; settleBudget = 0;
     } else {
       if (wasInteracting) settleBudget = travelDuration(delta, { releasing: true });
@@ -65,10 +69,11 @@ export function createTravelPlayback({ initialCursor = 0, epsilon = .15 } = {}) 
   }
   function update(elapsedSeconds) {
     if (!active || !finite(elapsedSeconds) || elapsedSeconds <= 0) return snapshot();
-    const dt = Math.min(.1, elapsedSeconds);
+    const elapsed = Math.min(.1, elapsedSeconds);
+    const dt = interacting ? Math.min(.05, elapsed) : elapsed;
     if (interacting) {
-      chaseAge += dt;
-      const delta = target - cursor, error = -delta, omega = 40;
+      chaseAge += elapsed;
+      const delta = target - cursor, error = -delta, omega = PURSUIT_FREQUENCY;
       const decay = Math.exp(-omega * dt), coefficient = velocity + omega * error;
       const nextError = (error + coefficient * dt) * decay;
       const next = target + nextError;
