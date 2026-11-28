@@ -1,7 +1,7 @@
 // Stick-figure avatars (DECISIONS, "Stick-figure avatars"). Each person is a small
 // black stick figure whose head is their profile picture: a drawn face with eyes and
-// one of three hairstyles. They replace the blue "you" dot and the round friend pins
-// on the map. Customising is not built yet; hair is assigned per person for now.
+// one of three hairstyles. They replace the round friend pins on the map (your own
+// position stays the blue dot). Customising is not built yet; hair is assigned per person for now.
 //
 // Every stroke is drawn twice: a pale halo underneath, then black on top, so the
 // figure reads as black but stays visible on the dark map.

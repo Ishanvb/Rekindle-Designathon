@@ -39,18 +39,22 @@ export function initLocationSharing({ controller, onOpen } = {}) {
   // This is the same explicit demo coordinate as the Friends self marker. A
   // personal blue dot is not permission to start device or background tracking.
   const selfDot = document.createElement('div');
-  selfDot.className = 'loc-self-dot has-avatar';
+  selfDot.className = 'loc-self-dot';
   selfDot.setAttribute('role', 'img');
   selfDot.setAttribute('aria-label', 'Your location (demo)');
-  // Your stick-figure avatar stands on the point (feet at the coordinate) in place of the blue dot.
-  selfDot.innerHTML = `<span class="loc-self-ripple" aria-hidden="true"></span><span class="loc-self-core" aria-hidden="true"></span>${avatarSvg({ hair: hairFor(self) })}`;
-  const selfDotMarker = new Marker({ element: selfDot, anchor: 'bottom', opacityWhenCovered: 0 })
+  selfDot.innerHTML = '<span class="loc-self-ripple" aria-hidden="true"></span><span class="loc-self-core" aria-hidden="true"></span>';
+  const selfDotMarker = new Marker({ element: selfDot, anchor: 'center', opacityWhenCovered: 0 })
     .setLngLat([self.longitude, self.latitude]).addTo(map);
 
   // ----- Markers -----
   // Everyone is a stick figure whose head is their profile picture (src/avatar.js).
   // `variant: 'head'` fits round spaces: cluster bubbles and the person sheet.
+  // You keep your original look (round pin with your photo/icon); friends are stick figures.
   function avatarHtml(person, variant = 'full') {
+    if (person.self) {
+      if (person.photo) return `<img src="${escapeHtml(person.photo)}" alt="" />`;
+      return '<span class="icon icon-user" aria-hidden="true"></span>';
+    }
     return avatarSvg({ hair: hairFor(person), variant });
   }
 
@@ -75,11 +79,11 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     element.className = `loc-marker${person.self ? ' is-self' : ''}`;
     element.style.setProperty('--tint', person.color);
     element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
-      + '<span class="loc-pin has-avatar"><span class="loc-avatar"></span></span>';
+      + `<span class="loc-pin${person.self ? '' : ' has-avatar'}"><span class="loc-avatar"></span></span>`;
     element.addEventListener('click', event => { event.stopPropagation(); select(person); });
     element.inert = !inFriendsScope();
     element.classList.toggle('scope-visible', inFriendsScope());
-    const marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]).addTo(map);
+    const marker = new Marker({ element, anchor: person.self ? 'center' : 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]).addTo(map);
     markers.set(person.id, marker);
     renderMarker(person);
   }
