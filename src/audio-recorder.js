@@ -1,21 +1,36 @@
-const HISTORY_BARS = 34;
-const HISTORY_STEP = 5;
-const HISTORY_BIN_MS = 160;
+const HISTORY_BARS = 22;
+const HISTORY_STEP = 8;
+const HISTORY_BIN_MS = 250;
 const SAMPLE_INTERVAL_MS = 50;
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+let recorderSequence = 0;
 
 /** A local-only microphone editor. Requesting access always follows a Record tap. */
 export function mountAudioRecorder(container, { onComplete } = {}) {
   const root = document.createElement('div');
+  const gradientId = `audio-capsule-${++recorderSequence}`;
   root.className = 'audio-recorder';
   root.innerHTML = `
     <div class="audio-recorder__visual">
-      <svg class="audio-recorder__waveform" viewBox="0 0 320 132" aria-hidden="true">
+      <svg class="audio-recorder__waveform" viewBox="0 0 320 148" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0" stop-color="#ffac88"/>
+            <stop offset=".25" stop-color="#ff7059"/>
+            <stop offset=".65" stop-color="#f34d43"/>
+            <stop offset="1" stop-color="#c32e31"/>
+          </linearGradient>
+        </defs>
         <path class="audio-recorder__baseline" d="M0 66H320"/>
         <svg class="audio-recorder__history" x="0" y="0" width="160" height="132" viewBox="0 0 160 132" overflow="hidden">
-          ${Array.from({ length: HISTORY_BARS }, () => '<rect x="0" y="65" width="2.4" height="2" rx="1.2" opacity="0"/>').join('')}
+          ${Array.from({ length: HISTORY_BARS }, () => `<rect class="audio-recorder__capsule" x="0" y="63.5" width="5" height="5" rx="2.5" fill="url(#${gradientId})" opacity="0"/>`).join('')}
         </svg>
-        <path class="audio-recorder__cursor" d="M160 12V120"/>
+        <path class="audio-recorder__ruler" d="${Array.from({ length: 49 }, (_, index) => {
+          const x = (index - 4) * 8;
+          return `M${x} 139v${index % 4 === 0 ? 5 : 2}`;
+        }).join('')}"/>
+        <path class="audio-recorder__cursor" d="M160 12V128"/>
+        <circle class="audio-recorder__head" cx="160" cy="10" r="3"/>
       </svg>
       <p class="audio-recorder__time" role="timer" aria-live="off" aria-label="0 seconds">0:00</p>
     </div>
@@ -29,6 +44,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   container.append(root);
 
   const bars = [...root.querySelectorAll('.audio-recorder__history rect')];
+  const ruler = root.querySelector('.audio-recorder__ruler');
   const timer = root.querySelector('.audio-recorder__time');
   const error = root.querySelector('.audio-recorder__error');
   const primary = root.querySelector('[data-audio-action="primary"]');
@@ -105,6 +121,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     envelope = 0;
     lastSampleAt = null;
     for (const bar of bars) bar.setAttribute('opacity', '0');
+    ruler.setAttribute('transform', 'translate(0 0)');
   }
 
   function sampleVoice() {
@@ -138,13 +155,15 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   function renderHistory() {
     const position = elapsed() / HISTORY_BIN_MS;
     const latest = Math.floor(position);
+    // A one-second repeating ruler moves beneath the fixed recording head.
+    ruler.setAttribute('transform', `translate(${-((position * HISTORY_STEP) % 32)} 0)`);
     for (let i = 0; i < bars.length; i++) {
       const index = latest - (bars.length - 1 - i);
       const bin = history[index];
       bars[i].setAttribute('opacity', bin ? '1' : '0');
       if (!bin) continue;
-      const height = 2 + bin.level * 94;
-      bars[i].setAttribute('x', String(158.8 - (position - index) * HISTORY_STEP));
+      const height = 5 + bin.level * 91;
+      bars[i].setAttribute('x', String(157.5 - (position - index) * HISTORY_STEP));
       bars[i].setAttribute('y', String(66 - height / 2));
       bars[i].setAttribute('height', String(height));
     }

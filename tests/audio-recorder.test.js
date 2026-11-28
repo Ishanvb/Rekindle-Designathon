@@ -14,6 +14,7 @@ class Element extends EventTarget {
     this.markup = value;
     this.nodes = new Map([
       '.audio-recorder__time', '.audio-recorder__error',
+      '.audio-recorder__ruler',
       '[data-audio-action="primary"]', '[data-audio-action="pause"]',
       '.audio-recorder__announcement',
     ].map(selector => [selector, new Element()]));
@@ -234,7 +235,7 @@ test('the waveform preserves real amplitude history and moves it left without re
   h.renderFrame();
   const visible = () => h.root.bars.filter(bar => bar.attributes.opacity === '1');
   assert.ok(visible().length > 0);
-  assert.ok(visible().every(bar => Number(bar.attributes.height) === 2), 'silence stays flat');
+  assert.ok(visible().every(bar => Number(bar.attributes.height) === 5), 'silence stays flat');
   h.setSignal(20);
   for (let time = 450; time <= 1600; time += 50) h.tick(time);
   h.renderFrame();

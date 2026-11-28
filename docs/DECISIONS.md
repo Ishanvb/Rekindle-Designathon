@@ -116,6 +116,18 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Requested content change, explicitly deferred by the user:** replace stock with Eshan’s authentic photos and collected media once he fixes the missing source. A repo/branch/Markdown search and nearby CLAUDE.md search found no source or link; the user said to skip this for now. Keep the stock library identified as stock. Do not invent personal content or locations.
 
+## 2026-11-28 — Location selection, editable dates and continuous placement
+
+**Confirmed latest direction:** provide substantially more photos to scroll, then make the sequence media → Location → Choose location → final review → Add memory. Final review shows content, place and an editable experience date. The clear upper map accepts pan gestures during Location and locks them during final review; Back/Edit location reopens placement. A white dot with a white pill/black place name replaces the image draft marker. Confirmed map memories still use content tiles.
+
+**Provisional implementation:** 32 distinct licensed stock photos plus the existing three clips, with illustrative `experienceDate`/`dateSource: 'demo'` metadata. User edits mark the date as user supplied; `addedAt` separately records session addition time. No EXIF detection is implied. Eshan’s authentic-media replacement remains deferred under the previous user instruction.
+
+**Provisional implementation:** Photon public OpenStreetMap-based search/reverse geocoding, with 700ms query debounce, throttled reverse lookup after map movement, cancellation/cache/timeout handling and a map-label fallback. Queries and chosen coordinates go to Photon; media and note content remain local. Credit stays with existing map attribution. This is not device geolocation or a backend memory upload.
+
+**Superseded motion:** replace the 2.7-second central hold/turn/drop with one continuous approximately 1.5-second arc and spring settling, without a spin or held pose. Reduced motion removes travel. Audio now uses thick rounded red capsules of real amplitude history with a time ruler and tactile controls. Gallery viewport clipping and solid-backed fades prevent image leakage into fixed chrome. Preserve no-hover behavior and minimal copy.
+
+This entry records the implementation direction; new end-to-end verification is tracked separately. Earlier decisions remain historical context.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -123,8 +135,8 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Dark UI/map; glass controls; Allo Medium; colorful globe/charcoal streets | Dark direction and typeface confirmed; detailed refinement remains open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
-| Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
-| Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
+| Media source and save behavior | 32 demo photos, three clips, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
 | Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |

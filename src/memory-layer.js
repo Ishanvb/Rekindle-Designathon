@@ -48,6 +48,7 @@ export function createMemoryLayer({ getMapController, screen }) {
   const ownedBlobURLs = new Set();
   const activeFlights = new Set();
   let draft = null;
+  let draftLabel = null;
   let destroyed = false;
   const mapContainer = screen.querySelector('#map');
 
@@ -60,6 +61,14 @@ export function createMemoryLayer({ getMapController, screen }) {
   function clearDraft() {
     draft?.remove();
     draft = null;
+    draftLabel = null;
+  }
+
+  function updateDraftLocation(location) {
+    if (!draft || !draftLabel) return;
+    const place = location?.placeName || 'Selected location';
+    draftLabel.textContent = place;
+    draft.setAttribute('aria-label', `Memory location: ${place}`);
   }
 
   function showDraft(memory) {
@@ -67,8 +76,15 @@ export function createMemoryLayer({ getMapController, screen }) {
     clearDraft();
     draft = document.createElement('div');
     draft.className = 'draft-memory-pin';
-    draft.setAttribute('aria-hidden', 'true');
-    draft.append(createMediaTile(memory));
+    draft.setAttribute('role', 'img');
+    draftLabel = document.createElement('span');
+    draftLabel.className = 'draft-memory-label';
+    draftLabel.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('span');
+    dot.className = 'draft-memory-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    draft.append(draftLabel, dot);
+    updateDraftLocation(memory.location);
     screen.append(draft);
   }
 
@@ -127,32 +143,41 @@ export function createMemoryLayer({ getMapController, screen }) {
     if (originElement) originElement.style.visibility = 'hidden';
 
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = reducedMotion ? 160 : 2400;
+    const duration = reducedMotion ? 160 : 1380;
     const deltaX = target.x - start.x;
     const deltaY = target.y - start.y;
-    // The pause is centered on the phone display, independent of the split-map
-    // viewport. The landing target still comes from the real geographic marker.
-    const centerX = screen.clientWidth / 2 - start.x;
-    const centerY = screen.clientHeight / 2 - start.y;
     const finalScale = target.width / 56 || 1;
     const startScale = Math.max(1, Math.min(2.1, Math.min(start.width, start.height) / 56));
-    const nearScale = Math.min(3.3, screen.clientWidth * .48 / 56);
-    const flightTransform = (x, y, size, turn = 0, tilt = 0, pitch = 0) =>
-      `perspective(850px) translate3d(${x}px,${y}px,0) rotateY(${turn}deg) rotateX(${pitch}deg) rotateZ(${tilt}deg) scale(${size})`;
+    const flightTransform = (x, y, size, tilt = 0) =>
+      `translate3d(${x}px,${y}px,0) rotateZ(${tilt}deg) scale(${size})`;
     const softEase = 'cubic-bezier(.22,.7,.24,1)';
-    const floatEase = 'cubic-bezier(.4,0,.6,1)';
+    // Sample one cubic path, always advancing toward its geographic endpoint.
+    // Bending perpendicular to the path gives even a straight-up throw an arc.
+    const distance = Math.hypot(deltaX, deltaY) || 1;
+    const bend = Math.min(54, distance * .18);
+    const sideX = -deltaY / distance * bend;
+    const sideY = deltaX / distance * bend;
+    const control1 = { x: deltaX * .24 + sideX, y: deltaY * .24 + sideY };
+    const control2 = { x: deltaX * .72 + sideX, y: deltaY * .72 + sideY };
+    const arcFrames = Array.from({ length: 25 }, (_, index) => {
+      const progress = index / 24;
+      const t = 1 - (1 - progress) ** 1.3;
+      const inverse = 1 - t;
+      const x = 3 * inverse ** 2 * t * control1.x + 3 * inverse * t ** 2 * control2.x + t ** 3 * deltaX;
+      const y = 3 * inverse ** 2 * t * control1.y + 3 * inverse * t ** 2 * control2.y + t ** 3 * deltaY;
+      const lift = Math.sin(Math.PI * t);
+      const size = startScale + (finalScale - startScale) * t + .36 * lift;
+      return { offset: progress * .84, transform: flightTransform(x, y, size, -3 * lift), opacity: 1,
+        filter: `drop-shadow(0 ${2 + 12 * lift}px ${2 + 8 * lift}px #0004)` };
+    });
     const frames = reducedMotion ? [
       { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 0 },
       { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 1 },
     ] : [
-      { offset: 0, transform: flightTransform(0, 0, startScale), opacity: 1, filter: 'drop-shadow(0 12px 12px #0005)', easing: softEase },
-      { offset: .25, transform: flightTransform(centerX, centerY, nearScale, -20, -7, 8), filter: 'drop-shadow(0 28px 22px #0008)', easing: floatEase },
-      { offset: .43, transform: flightTransform(centerX, centerY - 8, nearScale * 1.025, 18, 4, -5), filter: 'drop-shadow(0 32px 26px #0008)', easing: floatEase },
-      { offset: .65, transform: flightTransform(centerX, centerY - 3, nearScale, 345, -5, 5), filter: 'drop-shadow(0 28px 22px #0007)', easing: 'cubic-bezier(.36,0,.5,1)' },
-      { offset: .82, transform: flightTransform(deltaX, deltaY - 58, finalScale * 1.3, 360, 4), filter: 'drop-shadow(0 19px 12px #0004)', easing: 'cubic-bezier(.5,0,.8,.6)' },
-      { offset: .9, transform: flightTransform(deltaX, deltaY + 2, finalScale * .96, 360, -2), filter: 'drop-shadow(0 2px 2px #0003)', easing: softEase },
-      { offset: .96, transform: flightTransform(deltaX, deltaY - 3, finalScale * 1.025, 360, 1), filter: 'drop-shadow(0 4px 3px #0002)', easing: softEase },
-      { offset: 1, transform: flightTransform(deltaX, deltaY, finalScale, 360), opacity: 1, filter: 'drop-shadow(0 0 0 transparent)' },
+      ...arcFrames,
+      { offset: .9, transform: flightTransform(deltaX, deltaY + 2, finalScale * .965, -1), filter: 'drop-shadow(0 2px 2px #0003)', easing: softEase },
+      { offset: .955, transform: flightTransform(deltaX, deltaY - 2, finalScale * 1.018, .4), filter: 'drop-shadow(0 3px 2px #0002)', easing: softEase },
+      { offset: 1, transform: flightTransform(deltaX, deltaY, finalScale), opacity: 1, filter: 'drop-shadow(0 0 0 transparent)' },
     ];
     const animations = [];
     const overlays = [flight];
@@ -178,9 +203,8 @@ export function createMemoryLayer({ getMapController, screen }) {
         overlays.push(scrim);
         animations.push(scrim.animate([
           { offset: 0, opacity: 0, easing: softEase },
-          { offset: .23, opacity: .57 },
-          { offset: .6, opacity: .57, easing: floatEase },
-          { offset: .94, opacity: 0 },
+          { offset: .24, opacity: .18, easing: softEase },
+          { offset: .76, opacity: 0 },
           { offset: 1, opacity: 0 },
         ], { duration, fill: 'both' }));
 
@@ -191,21 +215,21 @@ export function createMemoryLayer({ getMapController, screen }) {
         landing.style.top = `${target.y}px`;
         screen.append(landing);
         overlays.push(landing);
-        for (let index = 0; index < 10; index++) {
+        for (let index = 0; index < 8; index++) {
           const speck = document.createElement('span');
           speck.className = 'memory-landing-speck';
           landing.append(speck);
-          const angle = index * Math.PI * 2 / 10 + .18;
-          const reach = 44 + (index % 3) * 7;
+          const angle = index * Math.PI * 2 / 8 + .18;
+          const reach = 36 + (index % 3) * 5;
           const startX = Math.cos(angle) * 24 * finalScale;
           const startY = Math.sin(angle) * 20 * finalScale;
           const endX = Math.cos(angle) * reach;
           const endY = Math.sin(angle) * reach * .75 + 8;
           animations.push(speck.animate([
             { offset: 0, transform: `translate(${startX}px,${startY}px) scale(.4)`, opacity: 0 },
-            { offset: .16, opacity: .76 },
+            { offset: .16, opacity: .52 },
             { offset: 1, transform: `translate(${endX}px,${endY}px) scale(.1)`, opacity: 0 },
-          ], { duration: 420 + (index % 3) * 45, delay: duration * .9, easing: 'cubic-bezier(.16,.6,.3,1)', fill: 'both' }));
+          ], { duration: 250 + (index % 3) * 30, delay: duration * .84, easing: 'cubic-bezier(.16,.6,.3,1)', fill: 'both' }));
         }
       }
       await Promise.all(animations.map(animation => animation.finished));
@@ -236,5 +260,5 @@ export function createMemoryLayer({ getMapController, screen }) {
     ownedBlobURLs.clear();
   }
 
-  return { showDraft, clearDraft, place, destroy };
+  return { showDraft, updateDraftLocation, clearDraft, place, destroy };
 }
