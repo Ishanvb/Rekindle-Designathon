@@ -8,6 +8,7 @@
 - Renderer, projection and atmospheric scattering shader: [MapLibre GL JS](https://maplibre.org/), pinned through package-lock.json. Dev/build copies the renderer, shared module, worker, CSS and BSD license into ignored `assets/vendor/` and the static distribution.
 - `mark.svg` is the earlier AI-assisted project favicon. It is not displayed outside the phone.
 - Interface icons: [MingCute Core Filled](https://github.com/mingcute-design/mingcute-icons), copied unchanged from the official `packages/svg/core-filled/` distribution at commit `9dc7d3ad074fb16477096a6a8109a6467d0e2fe3`. The small local SVG subset and Apache-2.0 license live in `icons/mingcute/`; no icon runtime or font is required. Local filenames add `-fill` to identify their style. The SVGs use a 24×24 view box and `currentColor`; use them as decorative CSS masks or inline SVG with `aria-hidden="true"`, with accessible names on their containing actions.
+- `icons/search-line.svg`: a team-drawn outline magnifier (2px round stroke, 24×24 grid) for the location search field, where the filled MingCute glyph read as a solid disc. Original work, not MingCute.
 
 The initial screen-study fixtures and illustrated Waterloo map are removed. No user media is transmitted by this prototype.
 

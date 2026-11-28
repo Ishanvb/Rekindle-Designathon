@@ -1,4 +1,8 @@
+/* Voice memo recorder (src/audio-recorder.js). Top → bottom: dot-grid level meter,
+   timer, live transcript rolling up beneath the timer, then [×] [Stop listening] [‖]. */
 .audio-recorder {
+  --rec-red: #ec3f37;
+  --voice: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -12,106 +16,45 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   min-height: 0;
-  padding: 6px 6px 20px;
+  padding: 4px 6px 0;
 }
 
-.audio-recorder__waveform {
+/* ── Dot grid ── */
+.audio-recorder__grid {
   display: block;
   width: 100%;
-  height: 148px;
-  flex: 0 1 148px;
-  min-height: 48px;
-  max-height: 148px;
   max-width: 340px;
-  overflow: hidden;
-  fill: none;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  height: 132px;
+  flex: 0 0 auto; /* the graph keeps its size and moves up as the transcript grows */
+  margin: 0 auto;
+  transition: opacity .3s ease;
 }
 
-.audio-recorder__baseline {
-  stroke: #39393d;
-  stroke-width: 1;
-}
+.audio-recorder[data-state="idle"] .audio-recorder__grid,
+.audio-recorder[data-state="error"] .audio-recorder__grid,
+.audio-recorder[data-state="requesting"] .audio-recorder__grid { opacity: .75; }
 
-.audio-recorder__history {
-  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 55%)) drop-shadow(0 0 5px rgb(255 76 61 / 16%));
-}
-
-.audio-recorder__capsule {
-  stroke: rgb(255 180 147 / 28%);
-  stroke-width: .5px;
-}
-
-.audio-recorder__ruler {
-  stroke: #6d6d73;
-  stroke-width: 1;
-  stroke-linecap: round;
-  opacity: .5;
-}
-
-.audio-recorder__cursor {
-  stroke: #69696c;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.audio-recorder__head {
-  fill: #78787e;
-  stroke: rgb(255 255 255 / 20%);
-  stroke-width: .5px;
-}
-
-.audio-recorder[data-state="recording"] .audio-recorder__cursor,
-.audio-recorder[data-state="stopping"] .audio-recorder__cursor {
-  stroke: #ff6d58;
-  filter: drop-shadow(0 0 4px rgb(255 76 61 / 25%));
-}
-
-.audio-recorder[data-state="recording"] .audio-recorder__head,
-.audio-recorder[data-state="stopping"] .audio-recorder__head {
-  fill: #ff7862;
-  filter: drop-shadow(0 0 5px rgb(255 76 61 / 35%));
-}
-
-.audio-recorder[data-state="paused"] .audio-recorder__history {
-  opacity: .5;
-}
-
-.audio-recorder[data-state="paused"] .audio-recorder__cursor {
-  stroke: #a74340;
-}
-
+/* ── Timer ── */
 .audio-recorder__readout {
+  position: relative;
+  z-index: 1; /* the transcript scrolls up beneath it */
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   min-height: 44px;
-  margin-top: 8px;
+  margin-top: 14px;
+  background: #000;
+  box-shadow: 0 10px 12px #000;
 }
 
 .audio-recorder__recorded {
   color: #9c9ca4;
   font-size: 13px;
   letter-spacing: -.15px;
-}
-
-.audio-recorder__play {
-  min-width: 58px;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 24px;
-  background: rgb(255 255 255 / 7%);
-  color: #e8e8eb;
-  font-size: 14px;
-  transition: transform 160ms var(--ease);
-}
-
-.audio-recorder__play:active {
-  transform: scale(.94);
 }
 
 .audio-recorder__time {
@@ -123,7 +66,38 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -.045em;
-  text-shadow: 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+/* Odometer digits: each character has a window clipped just above and below the
+   numerals; a changing digit slides up and out while the next rises from below. */
+.audio-recorder__time { display: inline-flex; }
+
+.audio-recorder__slot {
+  position: relative;
+  display: inline-block;
+  height: 1.08em;
+  overflow: hidden;
+  line-height: 1.08em;
+}
+
+.audio-recorder__digit { display: block; }
+
+.audio-recorder__digit.is-entering { animation: audio-digit-in .34s var(--ease) both; }
+
+.audio-recorder__digit.is-leaving {
+  position: absolute;
+  inset: 0 auto auto 0;
+  animation: audio-digit-out .34s var(--ease) both;
+}
+
+@keyframes audio-digit-in {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes audio-digit-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-100%); opacity: 0; }
 }
 
 .audio-recorder__time::before {
@@ -135,45 +109,155 @@
   left: -15px;
   border-radius: 50%;
   background: #606067;
-  box-shadow: inset 0 .5px 1px rgb(255 255 255 / 20%);
 }
 
 .audio-recorder[data-state="recording"] .audio-recorder__time::before {
-  background: #ff6754;
-  box-shadow: inset 0 .5px 1px rgb(255 255 255 / 35%), 0 0 7px rgb(255 76 61 / 28%);
+  background: var(--rec-red);
+  box-shadow: 0 0 7px rgb(255 76 61 / 35%);
 }
 
-.audio-recorder[data-state="recorded"] .audio-recorder__time::before {
-  display: none;
+.audio-recorder[data-state="recorded"] .audio-recorder__time::before { display: none; }
+
+/* ── Transcript ──
+   Starts at zero height (no gap under the timer). JS sets its height to fit the
+   words, and the transition eases the graph and timer upwards as lines arrive.
+   Once there's no more room it stops growing, and older lines roll up and fade
+   into black beneath the timer. */
+.audio-recorder__transcript {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  transition: height .7s cubic-bezier(.25, .8, .25, 1);
 }
 
-.audio-recorder[data-state="recorded"] .audio-recorder__history {
-  transform-origin: 80px 66px;
-  animation: audio-history-settle .42s var(--ease) both;
+.audio-recorder__transcript.is-full {
+  mask-image: linear-gradient(to top, #000 0, #000 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0, #000 55%, transparent 100%);
 }
 
-.audio-recorder[data-state="recorded"] .audio-recorder__controls {
-  animation: audio-review-enter .3s var(--ease) both;
+.audio-recorder__words {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 10px 8px 4px;
+  transition: transform .7s cubic-bezier(.25, .8, .25, 1); /* matches the area's height easing */
+  color: #a1a1a8;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -.2px;
+  text-align: left;
 }
 
-.audio-recorder[data-state="recorded"] .audio-recorder__readout {
-  animation: audio-review-enter .3s var(--ease) both;
+/* One word at a time: each fades and lifts in, grey while it's being spoken… */
+.audio-recorder__word {
+  color: #a1a1a8;
+  transition: color .45s ease;
 }
 
+.audio-recorder__word.is-new { animation: audio-word-in .32s ease-out both; }
+
+/* …then fills to white once its sentence is settled (delays stagger left → right). */
+.audio-recorder__word.is-final { color: #f4f4f6; }
+
+@keyframes audio-word-in {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+/* ── Controls ── */
 .audio-recorder__controls {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 0;
   flex-shrink: 0;
+  position: relative;
   width: 100%;
+  padding-bottom: 14px; /* room for the glow to fade out below the button instead of being clipped */
+  transition: gap .36s var(--ease);
 }
+
+/* Voice aura: a soft red glow behind Stop listening that spreads outwards. JS eases
+   three blurred lobes with the live voice level and lets them drift slightly out of
+   step, so the glow is gently uneven. No outline; it simply fades out. */
+.audio-recorder__aura {
+  position: absolute;
+  z-index: 0;
+  inset: 0 62px 14px;
+  pointer-events: none;
+}
+
+.audio-recorder__aura i {
+  position: absolute;
+  inset: -14px -26px; /* spreads well past the button and fades smoothly outwards */
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgb(236 63 55 / 62%) 0%, rgb(236 63 55 / 38%) 45%, rgb(236 63 55 / 12%) 75%, rgb(236 63 55 / 0%) 100%);
+  filter: blur(12px);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.audio-recorder:not([data-state="recording"]) .audio-recorder__aura i {
+  opacity: 0 !important;
+  transition: opacity .35s ease;
+}
+
+.audio-recorder__controls > button { position: relative; z-index: 1; }
+
+.audio-recorder[data-controls="split"] .audio-recorder__controls { gap: 8px; }
+
+.audio-recorder__round {
+  display: grid;
+  place-items: center;
+  flex: 0 0 0;
+  width: 0;
+  height: 54px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(#2f2f33, #252528);
+  color: #ececef;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 -1px 0 rgb(0 0 0 / 30%);
+  opacity: 0;
+  transform: scale(.6);
+  pointer-events: none;
+  transition: flex-basis .36s var(--ease), width .36s var(--ease), opacity .24s ease, transform .36s var(--ease);
+}
+
+.audio-recorder[data-controls="split"] .audio-recorder__round {
+  flex-basis: 54px;
+  width: 54px;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.audio-recorder__round:disabled { opacity: .45; }
+.audio-recorder[data-controls="single"] .audio-recorder__round:disabled { opacity: 0; }
+.audio-recorder__round:active:not(:disabled) { transform: scale(.92); }
+
+.audio-recorder__round svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.audio-recorder__round svg .fill { fill: currentColor; stroke: none; }
 
 .audio-recorder__button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 54px;
   padding: 14px 20px;
   border: 0;
@@ -182,9 +266,10 @@
   font-size: 18px;
   font-weight: 500;
   line-height: 1.25;
+  white-space: nowrap;
   text-align: center;
   touch-action: manipulation;
-  transition: transform 160ms var(--ease), opacity 160ms ease, box-shadow 160ms ease;
+  transition: background .3s ease, color .3s ease, transform 160ms var(--ease), opacity 160ms ease, box-shadow .3s ease;
 }
 
 .audio-recorder__button--primary {
@@ -193,36 +278,33 @@
   box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgb(0 0 0 / 10%), 0 3px 10px rgb(0 0 0 / 35%);
 }
 
+/* The red record dot beside "Record audio". */
 .audio-recorder__button--primary::before {
   content: "";
   flex-shrink: 0;
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #ff795f, #ed4038 62%, #d22b31);
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 40%), 0 1px 2px rgb(114 20 17 / 20%);
+  background: var(--rec-red);
+}
+
+/* Listening: the button takes on that same red and says "Stop listening". */
+.audio-recorder[data-state="recording"] .audio-recorder__button--primary,
+.audio-recorder[data-state="paused"] .audio-recorder__button--primary,
+.audio-recorder[data-state="stopping"] .audio-recorder__button--primary {
+  background: var(--rec-red);
+  color: #fff;
+  box-shadow: none;
 }
 
 .audio-recorder[data-state="recording"] .audio-recorder__button--primary::before,
 .audio-recorder[data-state="paused"] .audio-recorder__button--primary::before,
-.audio-recorder[data-state="stopping"] .audio-recorder__button--primary::before {
-  border-radius: 4px;
-}
-
+.audio-recorder[data-state="stopping"] .audio-recorder__button--primary::before,
 .audio-recorder[data-state="recorded"] .audio-recorder__button--primary::before,
-.audio-recorder[data-state="complete"] .audio-recorder__button--primary::before {
-  display: none;
-}
-
-.audio-recorder__button--secondary {
-  background: linear-gradient(rgb(255 255 255 / 8%), rgb(255 255 255 / 5%));
-  color: #f3f3f3;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), inset 0 -1px 0 rgb(0 0 0 / 28%);
-}
+.audio-recorder[data-state="complete"] .audio-recorder__button--primary::before { display: none; }
 
 .audio-recorder__button:active:not(:disabled) {
   transform: translateY(1px) scale(.985);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 20%);
 }
 
 .audio-recorder__button:disabled {
@@ -248,28 +330,27 @@
   white-space: nowrap;
 }
 
-/* The compact tray keeps every action visible while the recording display
-   yields space. At a 202px body: 48px waveform + 44px readout + 8px spacing,
-   followed by two 48px controls and their 6px gap. */
-@container audio-recorder (max-height: 260px) {
-  .audio-recorder__visual { padding: 0 6px 4px; }
-  .audio-recorder__readout { margin-top: 4px; }
+.audio-recorder[data-state="recorded"] .audio-recorder__readout {
+  animation: audio-review-enter .3s var(--ease) both;
+}
+
+/* Short trays: the grid and transcript yield space; every control stays visible. */
+@container audio-recorder (max-height: 330px) {
+  .audio-recorder__grid { height: 84px; }
+  .audio-recorder__readout { margin-top: 8px; }
   .audio-recorder__time { font-size: 26px; }
-  .audio-recorder__controls { gap: 6px; }
-  .audio-recorder__button { min-height: 48px; padding: 11px 20px; }
+  .audio-recorder__button, .audio-recorder__round { min-height: 48px; height: 48px; }
+  .audio-recorder[data-controls="split"] .audio-recorder__round { flex-basis: 48px; width: 48px; }
+  .audio-recorder__aura { inset: 0 56px 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .audio-recorder__button, .audio-recorder__play { transition: none; }
-  .audio-recorder[data-state="recorded"] .audio-recorder__history,
-  .audio-recorder[data-state="recorded"] .audio-recorder__controls,
+  .audio-recorder__button, .audio-recorder__round, .audio-recorder__controls { transition: none; }
+  .audio-recorder__aura { display: none; }
+  .audio-recorder__transcript, .audio-recorder__word, .audio-recorder__words { transition: none; }
+  .audio-recorder__word.is-new { animation: none; }
+  .audio-recorder__digit.is-entering, .audio-recorder__digit.is-leaving { animation: none; }
   .audio-recorder[data-state="recorded"] .audio-recorder__readout { animation: none; }
-}
-
-@keyframes audio-history-settle {
-  0% { transform: scaleY(1); opacity: 1; }
-  55% { transform: scaleY(.82); opacity: .78; }
-  100% { transform: scaleY(.9); opacity: .9; }
 }
 
 @keyframes audio-review-enter {
