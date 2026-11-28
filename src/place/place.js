@@ -311,7 +311,14 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
       if (!layer || disposed || current !== place) return;
       const record = await layer.prepare(place);
       if (!record || disposed || current !== place) return;
+      // When the model is already cached it can arrive before the opening frame has
+      // run. That frame also raises the sheet, so raise it here instead of leaving it
+      // lowered off-screen (a second visit used to show the map without the sheet).
+      const sheetStillLowered = Boolean(openingFrame);
       cancelAnimationFrame(openingFrame); openingFrame = 0;
+      if (sheetStillLowered) requestAnimationFrame(() => {
+        if (!disposed && current === place) sheet.classList.remove('place-sheet--down');
+      });
       setActiveTile(null); tileObserver.disconnect();
       screen.dataset.focusedBuilding = place.id;
       map.stop();
