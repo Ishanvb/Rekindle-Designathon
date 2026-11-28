@@ -7,8 +7,9 @@ const mercator = ([longitude, latitude, altitude = 0]) => [(longitude + 180) / 3
 const LAYER = 'personal-flight-arcs';
 
 export function createFlightTrail(map) {
-  let data = new Float32Array(), point = null, dirty = true, visible = true;
-  let context, buffer, mapRef;
+  let data = new Float32Array(), point = null, dirty = true, pointDirty = true, visible = true;
+  let context, buffer, pointBuffer, mapRef;
+  const container = map.getContainer();
   const shaders = new Map();
   function shader(gl, description) {
     if (shaders.has(description.variantName)) return shaders.get(description.variantName);
@@ -56,7 +57,7 @@ export function createFlightTrail(map) {
           vec3 color = mix(vec3(0.055,0.49,1.0),vec3(1.0),smoothstep(0.62,0.72,radius));
           fragColor = vec4(color * alpha * u_alpha,alpha * u_alpha);
         } else {
-          float alpha = u_alpha * mix(0.25,1.0,v_progress);
+          float alpha = u_alpha * v_progress;
           fragColor = vec4(vec3(0.22,0.64,1.0) * alpha,alpha);
         }
       }`;
@@ -80,9 +81,14 @@ export function createFlightTrail(map) {
   }
   const layer = {
     id: LAYER, type: 'custom', renderingMode: '3d',
-    onAdd(value, gl) { mapRef = value; context = gl; buffer = gl.createBuffer(); dirty = true; },
+    onAdd(value, gl) {
+      mapRef = value; context = gl; buffer = gl.createBuffer(); pointBuffer = gl.createBuffer();
+      dirty = true; pointDirty = true;
+    },
     render(gl, args) {
-      if (!visible || !data.length || mapRef.getZoom() >= 7) return;
+      const airborne = visible && point !== null && mapRef.getZoom() < 7;
+      container.dataset.airborneRender = String(airborne);
+      if (!visible || (!data.length && !point) || mapRef.getZoom() >= 7) return;
       const { program, uniforms: u, attributes } = shader(gl, args.shaderData);
       gl.useProgram(program);
       const projection = args.defaultProjectionData;
@@ -97,49 +103,71 @@ export function createFlightTrail(map) {
       // A readable globe-scale illustration; true 11km cruise altitude would be
       // below a pixel at this distance. Exaggeration fades on approach to land.
       gl.uniform1f(u.u_lift, 1 + 38 * Math.max(0, Math.min(1, (6 - mapRef.getZoom()) / 3)));
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      const bind = target => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, target);
+        [3, 3, 1, 1].forEach((size, index) => {
+          gl.enableVertexAttribArray(attributes[index]);
+          gl.vertexAttribPointer(attributes[index], size, gl.FLOAT, false, 32, [0, 12, 24, 28][index]);
+        });
+      };
+      bind(buffer);
       if (dirty) { gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); dirty = false; }
-      [3, 3, 1, 1].forEach((size, index) => {
-        gl.enableVertexAttribArray(attributes[index]);
-        gl.vertexAttribPointer(attributes[index], size, gl.FLOAT, false, 32, [0, 12, 24, 28][index]);
-      });
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const fade = Math.max(0, Math.min(1, 7 - mapRef.getZoom()));
-      const vertices = data.length / 8 - (point ? 1 : 0);
+      const vertices = data.length / 8;
       gl.uniform1i(u.u_point, 0);
       gl.uniform1f(u.u_width, 9 * ratio); gl.uniform1f(u.u_alpha, .13 * fade);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
       gl.uniform1f(u.u_width, 2.4 * ratio); gl.uniform1f(u.u_alpha, .95 * fade);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
       if (point) {
+        bind(pointBuffer);
+        if (pointDirty) {
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...point, point[0] + .000001, point[1], point[2], 0, 1]), gl.DYNAMIC_DRAW);
+          pointDirty = false;
+        }
         gl.uniform1i(u.u_point, 1); gl.uniform1f(u.u_alpha, 1);
-        gl.drawArrays(gl.POINTS, vertices, 1);
+        gl.drawArrays(gl.POINTS, 0, 1);
       }
     },
-    onRemove(_, gl) { gl.deleteBuffer(buffer); for (const { program } of shaders.values()) gl.deleteProgram(program); shaders.clear(); },
+    onRemove(_, gl) {
+      container.dataset.airborneRender = 'false';
+      gl.deleteBuffer(buffer); gl.deleteBuffer(pointBuffer);
+      for (const { program } of shaders.values()) gl.deleteProgram(program);
+      shaders.clear();
+    },
   };
   return {
     install(before) { if (!map.getLayer(LAYER)) map.addLayer(layer, before); },
-    setData(route, position) {
+    setData(route) {
       const values = [];
       for (const feature of route.features.filter(feature => feature.properties.mode === 'flight')) {
         const coordinates = feature.geometry.coordinates.map(mercator);
         for (let index = 1; index < coordinates.length; index++) {
           const a = coordinates[index - 1], b = coordinates[index];
-          const first = (index - 1) / (coordinates.length - 1), last = index / (coordinates.length - 1);
+          const recency = feature.properties.recency ?? 1;
+          const first = (index - 1) / (coordinates.length - 1) * recency, last = index / (coordinates.length - 1) * recency;
           for (const [p, other, side, progress] of [[a,b,-1,first],[a,b,1,first],[b,a,1,last],[b,a,1,last],[a,b,1,first],[b,a,-1,last]]) {
             values.push(...p, ...other, side, progress);
           }
         }
       }
-      point = position?.mode === 'flight' ? mercator([position.longitude, position.latitude, position.altitude || 0]) : null;
-      if (point) values.push(...point, point[0] + .000001, point[1], point[2], 0, 1);
       data = new Float32Array(values); dirty = true;
       map.triggerRepaint?.();
     },
-    setVisible(value) { visible = value; map.triggerRepaint?.(); },
+    setPosition(position) {
+      point = position?.historical && position.mode === 'flight' ? mercator([position.longitude, position.latitude, position.altitude || 0]) : null;
+      pointDirty = true;
+      if (!point) container.dataset.airborneRender = 'false';
+      map.triggerRepaint?.();
+    },
+    setVisible(value) {
+      visible = value;
+      if (!visible) container.dataset.airborneRender = 'false';
+      map.triggerRepaint?.();
+    },
     destroy() { if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context && buffer) layer.onRemove(map, context); },
   };
 }

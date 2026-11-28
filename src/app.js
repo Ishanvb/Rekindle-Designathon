@@ -251,7 +251,7 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
 
 function followHistoryPosition(position) {
   if (!timelineCameraPending || !position || !memoryMap || mapScope !== 'personal'
-    || $('#screen').classList.contains('creation-open')) return;
+    || $('#screen').classList.contains('creation-open') || $('#screen').dataset.view === 'place') return;
   const map = memoryMap.map;
   const center = map.getCenter();
   if (Math.abs(center.lng - position.longitude) < .0000001 && Math.abs(center.lat - position.latitude) < .0000001) return;
@@ -273,7 +273,6 @@ timeline = initTimeline($('#memory-timeline'), {
       const latestTime = locationHistory.samples.at(-1).timestamp;
       const time = date !== null && phase > -1
         ? Math.min(date, latestTime) + (latestTime - Math.min(date, latestTime)) * (phase + 1) : date;
-      memoryMap?.setTimelineTime?.(time, { phase });
       locationHistoryLayer?.setTime(time);
     }
   },
@@ -456,6 +455,7 @@ const composer = initMemoryComposer($('#memory-composer'), {
 const creationTray = initCreationTray({
   onOpen() {
     creationSession++;
+    timelineCameraPending = false;
     memoryLayer.setInteractive(false);
     clearTimeout(restoreCameraTimer);
     setPanel(null, { restoreFocus: false });
@@ -464,8 +464,7 @@ const creationTray = initCreationTray({
     // tile being placed. Keep the current camera rather than running a reset flight.
     timeline.reset({ animate: false, notify: false });
     memoryLayer.setDate(null);
-    locationHistoryLayer?.setTime(null);
-    timelineCameraPending = false;
+    locationHistoryLayer?.setTime(null, { immediate: true });
     locationSharing?.close({ restoreFocus: false });
     memoryMap?.map.stop();
     const map = memoryMap?.map;
@@ -549,7 +548,11 @@ try {
     try {
       locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
       locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
-        onPosition: position => { locationSharing.setSelfPosition(position); followHistoryPosition(position); } });
+        onPosition: position => {
+          locationSharing.setSelfPosition(position);
+          if (mapScope === 'personal') memoryMap.setTimelineTime(position.historical ? position.timestamp : null);
+          followHistoryPosition(position);
+        } });
       locationHistoryLayer.setTime(null);
       timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
     } catch (error) {

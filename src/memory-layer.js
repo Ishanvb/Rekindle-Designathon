@@ -123,7 +123,8 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
       const expanded = members.every(record => expandedIds.has(record.key)) && zoom >= expansionZoom - .05
         && (samePlace || zoom >= 17.4);
       if (expanded) {
-        memoryFanOffsets(members.length).forEach((offset, index) => offsets.set(members[index], offset));
+        memoryFanOffsets(members.length).forEach((offset, index) => offsets.set(members[index],
+          [offset[0] + group[0].x - group[index].x, offset[1] + group[0].y - group[index].y]));
         continue;
       }
       const key = members.map(record => record.key).sort().join('|');

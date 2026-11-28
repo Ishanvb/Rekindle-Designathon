@@ -13,7 +13,7 @@
       "tiles": [
         "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
       ],
-      "attribution": "Terrain <a href=\"https://registry.opendata.aws/terrain-tiles/\" target=\"_blank\" rel=\"noopener\">Mapzen</a> · <a href=\"/assets/terrain-attribution.html\" target=\"_blank\" rel=\"noopener\">sources</a>"
+      "attribution": "Terrain <a href=\"https://registry.opendata.aws/terrain-tiles/\" target=\"_blank\" rel=\"noopener\">Mapzen</a> \u00b7 <a href=\"/assets/terrain-attribution.html\" target=\"_blank\" rel=\"noopener\">sources</a>"
     }
   },
   "sprite": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
@@ -32,7 +32,7 @@
             "zoom"
           ],
           3,
-          "#3c956b",
+          "#217e60",
           8,
           "#337a70",
           13,
@@ -67,7 +67,7 @@
             "zoom"
           ],
           3,
-          "#27865c",
+          "#147951",
           8,
           "#167366",
           13,
@@ -100,7 +100,7 @@
             "zoom"
           ],
           3,
-          "#3d8a73",
+          "#297f68",
           8,
           "#3b6270",
           13,
@@ -132,7 +132,7 @@
             "zoom"
           ],
           3,
-          "#237651",
+          "#126343",
           8,
           "#096b60",
           13,
@@ -165,7 +165,7 @@
             "zoom"
           ],
           3,
-          "#419d6a",
+          "#2b8d59",
           8,
           "#2d8069",
           13,
@@ -265,7 +265,7 @@
             "zoom"
           ],
           3,
-          "#2d956b",
+          "#1c8059",
           8,
           "#1c8065",
           13,
@@ -296,7 +296,7 @@
             "zoom"
           ],
           3,
-          "#338f6a",
+          "#247c5b",
           8,
           "#267e67",
           13,
@@ -327,7 +327,7 @@
             "zoom"
           ],
           3,
-          "#368d69",
+          "#287b5e",
           8,
           "#2b7964",
           13,
@@ -610,21 +610,21 @@
             "elevation"
           ],
           -11000,
-          "#071b43",
+          "#061635",
           -1,
-          "#164982",
+          "#103b75",
           0,
-          "#298b66",
+          "#167d5a",
           500,
-          "#389263",
+          "#23865a",
           1500,
-          "#6c9a68",
+          "#4e8959",
           3000,
-          "#a2a179",
+          "#85885f",
           4500,
-          "#c3c9b3",
+          "#a9b9a9",
           6500,
-          "#e1e5dc"
+          "#d3e0dc"
         ]
       }
     },
@@ -643,9 +643,9 @@
             "zoom"
           ],
           0,
-          0.45,
+          0.3,
           5,
-          0.6,
+          0.45,
           9,
           0.35,
           13,
@@ -654,7 +654,7 @@
         "hillshade-illumination-direction": 315,
         "hillshade-illumination-anchor": "viewport",
         "hillshade-shadow-color": "#0b2e47",
-        "hillshade-highlight-color": "#77b99d",
+        "hillshade-highlight-color": "#3f927c",
         "hillshade-accent-color": "#315e58"
       }
     },
@@ -681,7 +681,7 @@
             "zoom"
           ],
           3,
-          "#123b78",
+          "#0c326d",
           7,
           "#1b3c7d",
           10,
@@ -714,7 +714,7 @@
             "zoom"
           ],
           3,
-          "#b3ad77",
+          "#999766",
           8,
           "#858e70",
           13,
@@ -6637,7 +6637,7 @@
   "name": "Rekindle Night Atlas",
   "metadata": {
     "source": "https://tiles.openfreemap.org/styles/liberty",
-    "purpose": "One cartographic globe-to-street map. Colorful lit globe gradually desaturates into a grey 3D city map. Allo Medium labels."
+    "purpose": "One cartographic globe-to-street map. Saturated blue/green globe gradually blends into dark slate streets, teal parks and blue-grey 3D buildings. Allo Medium labels."
   },
   "projection": {
     "type": "globe"
@@ -6658,9 +6658,9 @@
         "zoom"
       ],
       0,
-      0.32,
+      0.1,
       4,
-      0.35,
+      0.14,
       8,
       0
     ]

@@ -38,7 +38,7 @@ const covered = (feature, point) => feature.geometry.coordinates.some(polygon =>
 test('night caps cover actual darkness without equinox, dateline or polar seams', () => {
   for (const latitude of [-23, -.1, 0, .1, 23]) for (const longitude of [-179, 0, 179]) {
     const features = nightFeatures({ latitude, longitude }).features;
-    assert.equal(features.length, 6);
+    assert.equal(features.length, 48);
     for (const feature of features) {
       for (const [ring] of feature.geometry.coordinates) {
         assert.deepEqual(ring[0], ring.at(-1));
@@ -70,18 +70,20 @@ test('street-zoom light follows the local sun but keeps roofs lit from above', a
   near(raw[2], 65, 3);
 });
 
-test('timeline sunlight completes one rotation across eleven days, independent of rail phase', async () => {
-  const { timelineSunPoint, TIMELINE_SUN_DEGREES_PER_STEP } = await import('../src/sun.js');
+test('timeline sunlight matches the selected UTC time and season, independent of rail phase', async () => {
+  const { timelineSunPoint } = await import('../src/sun.js');
   const now = new Date('2026-11-28T17:35:00Z');
+  for (const timestamp of ['2026-03-20T05:42:00Z', '2026-06-21T20:15:00Z', '2026-11-28T23:50:00Z']) {
+    assert.deepEqual(timelineSunPoint(Date.parse(timestamp), { now, phase: -100 }), subsolarPoint(new Date(timestamp)));
+  }
   const start = timelineSunPoint('2026-11-07', { now, phase: -1 });
-  const end = timelineSunPoint('2026-11-18', { now, phase: -100 });
+  const next = timelineSunPoint('2026-11-08', { now, phase: -100 });
   const wrap = n => ((n + 180) % 360 + 360) % 360 - 180;
-  near(wrap(end.longitude - start.longitude), 0, .00001);
-  const next = timelineSunPoint('2026-11-08', { now });
-  near(wrap(next.longitude - start.longitude), TIMELINE_SUN_DEGREES_PER_STEP, .00001);
-  const half = timelineSunPoint(Date.parse('2026-11-07T12:00:00Z') + 43200000, { now });
-  near(wrap(half.longitude - start.longitude), TIMELINE_SUN_DEGREES_PER_STEP / 2, .00001);
+  near(wrap(next.longitude - start.longitude), 0, .2); // Same UTC noon; small equation-of-time change.
+  const evening = timelineSunPoint(Date.parse('2026-11-07T18:00:00Z'), { now });
+  near(wrap(evening.longitude - start.longitude), -90, .2);
   near(timelineSunPoint('2026-06-21', { now }).latitude, 23.44, .1);
+  near(timelineSunPoint('2026-12-21', { now }).latitude, -23.44, .1);
 });
 
 test('All and malformed dates restore the actual sun; extreme phase stays finite', async () => {
@@ -106,7 +108,7 @@ test('sun interpolation crosses the dateline without a full reversal and clamps 
 });
 
 function sunlightHarness(zoom = 2) {
-  const handlers = new Map(), frames = new Map(), sources = new Map();
+  const handlers = new Map(), frames = new Map(), sources = new Map(), layers = [];
   const container = { dataset: {} };
   let nextFrame = 0, light = { color: '#fff', intensity: .4 }, writes = 0, lightWrites = 0;
   const map = {
@@ -117,14 +119,14 @@ function sunlightHarness(zoom = 2) {
     setLight: value => { light = value; lightWrites++; },
     getSource: key => sources.get(key),
     addSource: (key, value) => sources.set(key, { data: value.data, setData(data) { this.data = data; writes++; } }),
-    addLayer() {},
+    addLayer(layer) { layers.push(layer); },
     getStyle: () => ({ layers: [{ type: 'symbol', id: 'labels' }] }),
     isStyleLoaded: () => true,
     on: (event, handler) => handlers.set(event, handler),
     off: (event, handler) => { if (handlers.get(event) === handler) handlers.delete(event); },
   };
   return {
-    map, container, handlers, frames,
+    map, container, handlers, frames, layers,
     options: { now: () => new Date('2026-11-28T17:35:00Z'),
       requestFrame: callback => { frames.set(++nextFrame, callback); return nextFrame; },
       cancelFrame: id => frames.delete(id), reducedMotion: () => false },
@@ -161,16 +163,16 @@ test('sun retargeting stays continuous through rapid reversals and settles witho
   const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
   try {
     sun.setTimelineTime('2026-11-07', { animate: false });
-    sun.setTimelineTime('2026-11-10');
+    sun.setTimelineTime(Date.parse('2026-11-07T18:00:00Z'));
     assert.equal(h.frames.size, 1);
     h.step(0); h.step(16);
     const before = Number(h.container.dataset.sunUnwrappedLongitude);
-    sun.setTimelineTime('2026-11-06');
+    sun.setTimelineTime(Date.parse('2026-11-07T06:00:00Z'));
     assert.equal(h.frames.size, 1, 'one running chase is retargeted, never queued');
     h.step(32);
     const reversed = Number(h.container.dataset.sunUnwrappedLongitude);
-    assert.ok(reversed < before, 'reversing the timeline reverses sunlight immediately');
-    assert.ok(before - reversed <= 12, 'a reversal cannot jump the shader direction');
+    assert.ok(reversed > before, 'reversing the timeline reverses sunlight immediately');
+    assert.ok(reversed - before <= 3, 'a reversal stays below the 180°/s speed bound');
     for (let frame = 3; frame < 150 && h.frames.size; frame++) h.step(frame * 16);
     assert.equal(h.frames.size, 0);
     const writes = h.state().writes; h.step(4000); assert.equal(h.state().writes, writes);
@@ -179,17 +181,55 @@ test('sun retargeting stays continuous through rapid reversals and settles witho
   assert.equal(h.frames.size, 0); assert.equal(h.handlers.size, 0);
 });
 
-test('unwrapped sunlight preserves a full turn during continuous eleven-day scrubbing', async () => {
+test('unwrapped sunlight preserves a full westward turn during continuous 24-hour scrubbing', async () => {
   const { installSunlight } = await import('../src/sun.js');
   const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
   try {
     const start = Date.parse('2026-11-07T12:00:00Z');
     sun.setTimelineTime(start, { animate: false });
     const initial = Number(h.container.dataset.sunUnwrappedLongitude);
-    for (let day = 1; day <= 11; day++) sun.setTimelineTime(start + day * 86400000, { animate: false });
-    near(Number(h.container.dataset.sunUnwrappedLongitude) - initial, 360, .02);
+    for (let hour = 1; hour <= 24; hour++) sun.setTimelineTime(start + hour * 3600000, { animate: false });
+    near(Number(h.container.dataset.sunUnwrappedLongitude) - initial, -360, .2);
     const writes = h.state().writes;
     h.handlers.get('moveend')?.({ timelineFollow: true });
     assert.equal(h.state().writes, writes, 'timeline-follow camera frames do not rebuild night geometry');
+  } finally { sun.destroy(); }
+});
+
+test('large noon-to-noon jumps discard skipped revolutions and do not queue spins', async () => {
+  const { installSunlight, timelineSunPoint } = await import('../src/sun.js');
+  const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
+  try {
+    sun.setTimelineTime('2026-08-12', { animate: false });
+    const initial = Number(h.container.dataset.sunUnwrappedLongitude);
+    for (const date of ['2026-11-20', '2026-08-14', '2026-10-04', '2026-11-28']) sun.setTimelineTime(date);
+    assert.equal(h.frames.size, 1);
+    for (let frame = 0; frame < 200 && h.frames.size; frame++) h.step(frame * 16);
+    assert.equal(h.frames.size, 0);
+    near(Number(h.container.dataset.sunLongitude), timelineSunPoint('2026-11-28').longitude, .01);
+    assert.ok(Math.abs(Number(h.container.dataset.sunUnwrappedLongitude) - initial) < 15, 'skipped days do not accumulate rotation');
+  } finally { sun.destroy(); }
+});
+
+test('reduced motion applies the selected time immediately without animation frames', async () => {
+  const { installSunlight, timelineSunPoint } = await import('../src/sun.js');
+  const h = sunlightHarness(), sun = installSunlight(h.map, { ...h.options, reducedMotion: () => true });
+  try {
+    const time = Date.parse('2026-08-14T03:00:00Z');
+    sun.setTimelineTime(time);
+    assert.equal(h.frames.size, 0);
+    near(Number(h.container.dataset.sunLongitude), timelineSunPoint(time).longitude, .01);
+    near(Number(h.container.dataset.sunLatitude), timelineSunPoint(time).latitude, .01);
+  } finally { sun.destroy(); }
+});
+
+test('48 subtle twilight bands retain the original six-band cumulative darkness', async () => {
+  const { installSunlight } = await import('../src/sun.js');
+  const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
+  try {
+    const opacity = h.layers.find(layer => layer.id === 'night-shade').paint['fill-opacity'];
+    near(1 - (1 - opacity[4]) ** 48, 1 - (1 - .16) ** 6, 1e-12);
+    near(1 - (1 - opacity[6]) ** 48, 1 - (1 - .1) ** 6, 1e-12);
+    assert.ok(opacity[4] < .022, 'individual boundaries have at most roughly 2% contrast');
   } finally { sun.destroy(); }
 });

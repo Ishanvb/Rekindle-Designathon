@@ -361,13 +361,21 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 
 **Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 
+## 2026-11-28 — Bottom ruler, tap-to-All and coherent solar time
+
+**Latest confirmed layout supersedes the earlier top ruler:** put the full-width timeline immediately above the bottom row of profile, My Map / Friends and circular plus. Remove Go back to All entirely. A tap/click on the ruler without dragging returns to its rightmost All endpoint; dragging still scrubs, and date-picker/wheel/keyboard navigation remains. All is a 4px white dot with a white label. Dated selections keep the actual long gold tick and gold label; continuous mark morphing and incremental DOM identity remain.
+
+**Latest lighting requirement supersedes the eleven-day art direction:** use the astronomical subsolar position for the timestamp currently presented by the historical location dot. Follow that same presented dot with the camera. History seeking uses one finite movement-distance clock along actual cached roads/great circles, compresses stationary dwell during travel and eventually settles at the exact requested time/location. Trail tails and older segments fade within the 72-hour window. Continuous traversal of a day retains a westward rotation; jumping noon-to-noon shares nearly the same orientation. Fast/large jumps discard skipped full revolutions, while one bounded low-pass retargets without queued spins. The current implementation uses a 180°/s cap and reduced-motion bypass. Browser review found visible steps with twelve twilight caps at regional zoom, so the gradient now uses 48 caps across the same 15° twilight width, with one-eighth of the original six-band optical depth per cap and unchanged cumulative night darkness. No idle animation loop is added. All restores current sunlight. These are solar calculations for fictional trip timestamps, not verification of capture dates or actual travel.
+
+**Verification boundary:** pure solar/geometry tests cover actual selected timestamps, seasons, 24-hour continuity, large jumps, reversals, reduced motion and twilight opacity. Combined browser checks remain separately recorded in SCOPE.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
 | --- | --- | --- |
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Dark map default, optional natural day asset; dark glass UI; Allo Medium; quiet globe labels with borders | Latest dark-default direction confirmed; no automatic whole-style switching |
-| Creation entry | Bottom-right circular glass plus shares the bottom row with profile/switcher; timeline is at the top | Confirmed latest direction; implementation subject to visual review |
+| Creation entry | Bottom-right circular glass plus shares the bottom row with profile/switcher; timeline sits immediately above it | Confirmed latest direction; implementation subject to visual review |
 | Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
 | Media source and save behavior | Initial 22 fixtures use labelled fictional trip dates with source provenance preserved; creation uses metadata/upload-day dates | Fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
@@ -376,7 +384,7 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 | Surrounding memories during timeline | Hide all other days; exact experienceDate match only | Confirmed latest direction |
 | Camera on distant same-day locations | Continuous center-only follow during scrubbing, preserving apparent magnification; manual map input interrupts; no fitBounds/flyTo | Confirmed latest direction |
 | Empty-day timeline behaviour | Every day/time remains traversable with synthetic location history, including zero-memory days | Confirmed latest direction; replaces active-day skipping |
-| Fast month/year navigation | Continuous pointer momentum/snap, wheel, keyboard and date jump; All endpoint/reset | Combined interaction verification separate |
+| Fast month/year navigation | Continuous pointer momentum/snap, wheel, keyboard and date jump; tap ruler to reset All, no reset button | Combined interaction verification separate |
 | Chronological connections | Fictional 72-hour trail using cached OpenStreetMap/Valhalla ground polylines and raised great-circle flight ribbons; blue dot, no plane icon | Explicit demo data, not route inference or real GPS |
 | Clustering and zoom thresholds | Building icons/city stacks removed; overlapping memory tiles form tactile stacks | Stack taps separate geographically; coincident tiles fan at street zoom |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |

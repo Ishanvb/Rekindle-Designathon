@@ -53,7 +53,11 @@ export function localLightPositionFor(sun, { latitude, longitude }, { radial = 1
 /** At and above this zoom the light serves 3D buildings, not the globe atmosphere. */
 export const STREET_LIGHT_ZOOM = 10;
 
-const TWILIGHT_STEPS = [0, -3, -6, -9, -12, -15];
+const TWILIGHT_CAP_COUNT = 48;
+const TWILIGHT_STEPS = Array.from({ length: TWILIGHT_CAP_COUNT }, (_, index) => -15 * index / (TWILIGHT_CAP_COUNT - 1));
+// Spread the original six caps' optical depth over finer bands. Deep night has
+// the same darkness, while individual twilight edges stay around 1–2% opacity.
+const twilightOpacity = opacity => 1 - (1 - opacity) ** (6 / TWILIGHT_CAP_COUNT);
 
 function clipLongitude(points, boundary, keepRight) {
   const output = [];
@@ -116,7 +120,7 @@ function nightCap(sun, elevation, steps) {
   return polygons;
 }
 
-/** Six stable twilight caps, correctly clipped even at equinox and the poles. */
+/** Forty-eight subtle twilight caps, clipped even at equinox and the poles. */
 export function nightFeatures(sun, steps = 180) {
   const count = Math.max(36, Math.min(720, Math.round(steps) || 180));
   return { type: 'FeatureCollection', features: TWILIGHT_STEPS.map(elevation => ({
@@ -126,8 +130,6 @@ export function nightFeatures(sun, steps = 180) {
 }
 
 const DAY_MS = 86_400_000;
-export const TIMELINE_SUN_CYCLE_DAYS = 11;
-export const TIMELINE_SUN_DEGREES_PER_STEP = 360 / TIMELINE_SUN_CYCLE_DAYS;
 export const GLOBE_SUN_MAX_ZOOM = 7;
 
 function timeValue(value) {
@@ -141,23 +143,22 @@ function timeValue(value) {
 }
 
 /**
- * An art-directed time-travel cue, not historical time-of-day reconstruction.
- * Selected dates supply seasonal declination and rotate the sun once per eleven
- * days, independent of timeline spacing. Null/invalid dates restore actual current sunlight.
+ * Match the selected UTC timestamp, including seasonal declination and equation
+ * of time. An unwrapped nominal -360°/day phase retains travel direction across
+ * midnight; the small astronomical correction matches subsolarPoint exactly.
+ * The demo timestamp itself remains fictional, never recovered capture metadata.
  */
 function timelineSunState(date, now) {
-  const real = subsolarPoint(now);
   const time = timeValue(date);
-  if (time === null) return real;
-  const seasonal = subsolarPoint(new Date(time));
-  const todayNoon = Math.floor(now.getTime() / DAY_MS) * DAY_MS + DAY_MS / 2;
-  return { latitude: Math.max(-23.5, Math.min(23.5, seasonal.latitude)),
-    longitude: real.longitude + (time - todayNoon) / DAY_MS * TIMELINE_SUN_DEGREES_PER_STEP };
+  if (time === null) return subsolarPoint(now);
+  const solar = subsolarPoint(new Date(time));
+  const nominal = 180 - time / DAY_MS * 360;
+  return { latitude: solar.latitude, longitude: nominal + wrapLng(solar.longitude - nominal) };
 }
 
 export function timelineSunPoint(date, { now = new Date() } = {}) {
-  const result = timelineSunState(date, now);
-  return { ...result, longitude: wrapLng(result.longitude) };
+  const time = timeValue(date);
+  return subsolarPoint(time === null ? now : new Date(time));
 }
 
 /** Smooth steps cross the dateline by the short route and never overshoot poles. */
@@ -237,8 +238,8 @@ export function installSunlight(map, {
     // A non-overshooting low-pass follows new input without cancelling an easing
     // curve. Retargeting backwards immediately reverses direction; large date
     // jumps cannot queue rotations or create an abrupt shader-direction jump.
-    const response = 1 - Math.exp(-dt / .09);
-    const longitudeStep = Math.max(-720 * dt, Math.min(720 * dt, (target.longitude - displayed.longitude) * response));
+    const response = 1 - Math.exp(-dt / .14);
+    const longitudeStep = Math.max(-180 * dt, Math.min(180 * dt, (target.longitude - displayed.longitude) * response));
     displayed = { longitude: displayed.longitude + longitudeStep,
       latitude: displayed.latitude + (target.latitude - displayed.latitude) * response };
     const settled = Math.abs(target.longitude - displayed.longitude) < .015 && Math.abs(target.latitude - displayed.latitude) < .001;
@@ -249,12 +250,14 @@ export function installSunlight(map, {
 
   function setTimelineTime(date, { animate = true } = {}) {
     if (disposed) return;
-    const time = timeValue(date), wasTimeline = Boolean(timeline);
+    const time = timeValue(date), previousTime = timeline?.date;
     timeline = time === null ? null : { date: time };
     const raw = timelineSunState(time, now());
-    if (timeline && (!wasTimeline || Math.abs(raw.longitude + phaseOffset - displayed.longitude) > 540)) {
-      // Pick the nearby revolution on an isolated date jump, then keep longitude
-      // unwrapped through continuous scrubbing so eleven days remain a full turn.
+    if (timeline && (previousTime === undefined || Math.abs(time - previousTime) >= DAY_MS / 2
+      || Math.abs(raw.longitude + phaseOffset - displayed.longitude) > 180)) {
+      // Preserve each visible partial rotation, but discard whole turns skipped
+      // by large/fast jumps. Noon-to-noon jumps share an orientation rather than
+      // queueing a full spin; traversing a day continuously still makes a turn.
       phaseOffset = Math.round((displayed.longitude - raw.longitude) / 360) * 360;
     }
     target = currentTarget();
@@ -276,7 +279,7 @@ export function installSunlight(map, {
         paint: {
           'fill-color': '#020a1c',
           'fill-antialias': false,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.16, 4.5, 0.1, 6.5, 0],
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, twilightOpacity(.16), 4.5, twilightOpacity(.1), 6.5, 0],
         },
       }, firstLabel);
     }

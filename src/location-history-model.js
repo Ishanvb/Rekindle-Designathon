@@ -124,9 +124,10 @@ export function splitAntimeridian(coordinates) {
       const adjusted = to[0] + (from[0] >= 0 ? 360 : -360);
       const progress = (boundary - from[0]) / (adjusted - from[0]);
       const latitude = from[1] + (to[1] - from[1]) * progress;
-      current.push([boundary, latitude]);
+      const altitude = from.length > 2 && to.length > 2 ? [from[2] + (to[2] - from[2]) * progress] : [];
+      current.push([boundary, latitude, ...altitude]);
       if (current.length > 1) parts.push(current);
-      current = [[-boundary, latitude], to];
+      current = [[-boundary, latitude, ...altitude], to];
     } else current.push(to);
   }
   if (current.length > 1) parts.push(current);
@@ -158,11 +159,13 @@ function trailFor(points, time, { horizonMs = 3 * DAY } = {}) {
     });
     const previous = routes.at(-1);
     const last = previous?.coordinates.at(-1), first = coordinates[0];
-    if (previous?.mode === to.mode && last && Math.abs(last[0] - first[0]) < 1e-7 && Math.abs(last[1] - first[1]) < 1e-7) previous.coordinates.push(...coordinates.slice(1));
-    else routes.push({ coordinates, mode: to.mode });
+    if (previous?.mode === to.mode && last && Math.abs(last[0] - first[0]) < 1e-7 && Math.abs(last[1] - first[1]) < 1e-7) {
+      previous.coordinates.push(...coordinates.slice(1)); previous.endTime = from.timestamp + duration * end;
+    } else routes.push({ coordinates, mode: to.mode, endTime: from.timestamp + duration * end });
   }
   return { type: 'FeatureCollection', features: routes.flatMap(route => splitAntimeridian(route.coordinates).map(coordinates => ({
-    type: 'Feature', properties: { demo: true, mode: route.mode }, geometry: { type: 'LineString', coordinates },
+    type: 'Feature', properties: { demo: true, mode: route.mode,
+      recency: Math.exp(-(endTime - route.endTime) / (12 * 3_600_000)) }, geometry: { type: 'LineString', coordinates },
   }))) };
 }
 
@@ -173,5 +176,38 @@ export function historyTrail(history, time, options) {
 /** Prepare the data once for repeated gesture frames without sorting/copying each time. */
 export function createHistoryModel(history) {
   const points = prepareHistorySamples(history?.samples || history);
-  return { atTime: time => atTime(points, time), trail: (time, options) => trailFor(points, time, options) };
+  // A movement clock removes hours of stationary dwell from seek animations.
+  // Interpolating this distance follows all road turns at a continuous pace,
+  // rather than crawling through a night then jumping an entire street leg.
+  const travel = [0];
+  for (let index = 1; index < points.length; index++) {
+    const to = points[index];
+    const length = to.mode === 'stay' ? 0 : to._path?.length ?? distanceMeters(points[index - 1], to);
+    travel.push(travel.at(-1) + length);
+  }
+  function cursorAtTime(time) {
+    if (!points.length) return 0;
+    if (time === null || time === undefined) return travel.at(-1);
+    let low = 0, high = points.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (points[middle].timestamp <= time) low = middle; else high = middle - 1;
+    }
+    if (low === points.length - 1) return travel[low];
+    const t = clamp((time - points[low].timestamp) / (points[low + 1].timestamp - points[low].timestamp), 0, 1);
+    return travel[low] + (travel[low + 1] - travel[low]) * t;
+  }
+  function timeAtCursor(cursor) {
+    if (!points.length) return null;
+    let low = 0, high = points.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (travel[middle] <= cursor) low = middle; else high = middle - 1;
+    }
+    if (low === points.length - 1) return points[low].timestamp;
+    const length = travel[low + 1] - travel[low];
+    const t = length ? clamp((cursor - travel[low]) / length, 0, 1) : 0;
+    return points[low].timestamp + (points[low + 1].timestamp - points[low].timestamp) * t;
+  }
+  return { atTime: time => atTime(points, time), trail: (time, options) => trailFor(points, time, options), cursorAtTime, timeAtCursor };
 }

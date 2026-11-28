@@ -141,9 +141,119 @@ function routeHarness() {
   return { map, container, sources, layers, handlers, writes: () => writes };
 }
 
+function animatedRouteHarness(options = {}) {
+  const mapHarness = routeHarness(), frames = new Map(), positions = [];
+  let nextFrame = 0, timestamp = 0;
+  const layer = createLocationHistoryLayer({
+    controller: { map: mapHarness.map }, history: { samples },
+    requestFrame: callback => { frames.set(++nextFrame, callback); return nextFrame; },
+    cancelFrame: id => frames.delete(id), reducedMotion: () => false,
+    onPosition: position => positions.push(position), ...options,
+  });
+  function step() {
+    timestamp += 16;
+    const callbacks = [...frames.values()];
+    frames.clear();
+    for (const callback of callbacks) callback(timestamp);
+  }
+  return { ...mapHarness, frames, positions, layer, step,
+    settle() {
+      for (let count = 0; count < 600 && frames.size; count++) {
+        assert.equal(frames.size, 1, 'one animation follows the latest target');
+        step();
+      }
+      assert.equal(frames.size, 0, 'seeking finishes instead of leaving an idle frame loop');
+    },
+  };
+}
+
+test('animated seeking moves from the presented position without immediately jumping to its target', () => {
+  const h = animatedRouteHarness();
+  try {
+    const initial = h.layer.getPosition(), publications = h.positions.length;
+    h.layer.setTime(10 * HOUR);
+    assert.deepEqual(h.layer.getPosition(), initial);
+    assert.equal(h.positions.length, publications, 'requesting time does not publish the target before a frame');
+    assert.equal(h.frames.size, 1);
+    h.step();
+    const shown = h.layer.getPosition(), target = historyAtTime(samples, 10 * HOUR);
+    assert.ok(shown.timestamp > target.timestamp && shown.timestamp < 14 * HOUR,
+      'the first frame traverses the flight instead of waiting through the arrival dwell');
+    assert.ok(distanceMeters(initial, shown) > 0);
+    assert.ok(distanceMeters(shown, target) < distanceMeters(initial, target));
+    assert.notDeepEqual(shown, target);
+    assert.deepEqual(h.positions.at(-1), shown, 'camera/light consumers receive the actual presented position');
+    h.settle();
+    assert.deepEqual(h.layer.getPosition(), target);
+    assert.equal(h.container.dataset.locationHistorySettling, 'false');
+  } finally { h.layer.destroy(); }
+});
+
+test('rapid retargeting reverses one pending seek and settles at the exact requested dwell time', () => {
+  const h = animatedRouteHarness();
+  try {
+    h.layer.setTime(7 * HOUR);
+    h.step(); h.step(); h.step();
+    const beforeReverse = h.layer.getPosition();
+    h.layer.setTime(13.9 * HOUR);
+    assert.deepEqual(h.layer.getPosition(), beforeReverse);
+    assert.equal(h.frames.size, 1);
+    h.step();
+    assert.ok(h.layer.getPosition().timestamp > beforeReverse.timestamp, 'new direction replaces the old target immediately');
+    for (const time of [9 * HOUR, 12 * HOUR, 4 * HOUR]) h.layer.setTime(time);
+    assert.equal(h.frames.size, 1, 'rapid requests do not queue independent animations');
+    h.settle();
+    assert.deepEqual(h.layer.getPosition(), historyAtTime(samples, 4 * HOUR));
+    assert.equal(h.layer.getPosition().timestamp, 4 * HOUR, 'settling restores the requested time within a compressed dwell');
+    const publications = h.positions.length;
+    h.step(); h.step();
+    assert.equal(h.positions.length, publications, 'settled playback does no idle publication');
+    h.layer.setTime(null);
+    h.settle();
+    assert.equal(h.layer.getPosition().historical, false);
+    assert.equal(h.container.dataset.locationHistoryTime, 'current');
+    assert.equal(h.container.dataset.routePointCount, '0');
+  } finally { h.layer.destroy(); }
+});
+
+test('destroy cancels a pending animated seek and prevents later position publications', () => {
+  const h = animatedRouteHarness();
+  h.layer.setTime(10 * HOUR);
+  h.step();
+  assert.equal(h.frames.size, 1);
+  const publications = h.positions.length;
+  h.layer.destroy();
+  assert.equal(h.frames.size, 0);
+  h.step(); h.layer.setTime(12 * HOUR); h.step();
+  assert.equal(h.positions.length, publications);
+  assert.equal(h.frames.size, 0);
+  assert.equal(h.sources.size, 0); assert.equal(h.layers.size, 0); assert.equal(h.handlers.size, 0);
+});
+
+test('reduced motion and explicit immediate seeks apply exact time without pending animation', () => {
+  let reduced = true;
+  const h = animatedRouteHarness({ reducedMotion: () => reduced });
+  try {
+    h.layer.setTime(10 * HOUR);
+    assert.deepEqual(h.layer.getPosition(), historyAtTime(samples, 10 * HOUR));
+    assert.equal(h.frames.size, 0);
+    reduced = false;
+    h.layer.setTime(12 * HOUR); h.step();
+    assert.equal(h.frames.size, 1);
+    h.layer.setTime(4 * HOUR, { immediate: true });
+    assert.deepEqual(h.layer.getPosition(), historyAtTime(samples, 4 * HOUR));
+    assert.equal(h.frames.size, 0, 'immediate updates cancel a previous animation');
+    h.layer.setTime(13 * HOUR); h.step();
+    reduced = true;
+    h.layer.setTime(11 * HOUR);
+    assert.deepEqual(h.layer.getPosition(), historyAtTime(samples, 11 * HOUR));
+    assert.equal(h.frames.size, 0, 'enabling reduced motion also cancels an active seek');
+  } finally { h.layer.destroy(); }
+});
+
 test('route layer publishes positions immediately, hides in Friends, restores current on All and cleans up', () => {
   const h = routeHarness(), positions = [];
-  const layer = createLocationHistoryLayer({ controller: { map: h.map }, history: { samples }, onPosition: point => positions.push(point) });
+  const layer = createLocationHistoryLayer({ animate: false, controller: { map: h.map }, history: { samples }, onPosition: point => positions.push(point) });
   try {
     assert.equal(positions.at(-1).historical, false);
     layer.setTime(10 * HOUR);
@@ -177,7 +287,7 @@ test('creation hides routes and restores the latest scrubbed path with a final c
   t.after(() => { if (originalObserver) globalThis.MutationObserver = originalObserver; else delete globalThis.MutationObserver; });
   const h = routeHarness();
   h.container.closest = () => ({ classList: { contains: name => name === 'creation-open' && creating } });
-  const layer = createLocationHistoryLayer({ controller: { map: h.map }, history: { samples } });
+  const layer = createLocationHistoryLayer({ animate: false, controller: { map: h.map }, history: { samples } });
   try {
     layer.setTime(8 * HOUR); layer.setTime(9 * HOUR); layer.setTime(10 * HOUR);
     await new Promise(resolve => setTimeout(resolve, 45));
