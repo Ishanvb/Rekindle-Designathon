@@ -19,3 +19,6 @@
 @font-face{font-family:Allo;src:url('../assets/fonts/Allo-SemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
 :root{font-family:Allo,system-ui,sans-serif;font-weight:500}.map-selector,.option-copy,.profile-heading h1,.profile-map{font-weight:500}.maplibregl-map{font-family:Allo,system-ui,sans-serif}
 .status-bar{color:#29302c}.status-wash{background:linear-gradient(#f1f3ef80,transparent)}.home-indicator{background:#29302c}
+/* Crisp, readable labels and system chrome throughout the changing palette. */
+.section-label{color:#526158}.option-copy small,.profile-heading p{color:#536259}.private-label{color:#59695d}.chevron{color:#536057}
+.screen.globe-view .status-wash{opacity:1;background:linear-gradient(#030a18b3,transparent)}

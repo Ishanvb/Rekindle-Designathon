@@ -48,3 +48,9 @@ Use [Allo](https://allo.joshpuckett.me/) by Josh Puckett. **Medium (500)** is th
 At street zoom, real footprint geometry and known render heights become simple lit building volumes. Use light grey faces, subtle directional light and vertical gradients. Start flat; allow right-drag, Control-drag, two-finger tilt and Shift+arrow keys up to 70 degrees. There are no imported photogrammetric landmarks. Buildings without supplied heights use a simple minimum volume; do not claim measured heights or complete worldwide coverage.
 
 Zoom must feel easy: deliberate wheel/trackpad swipes can move several zoom levels without per-frame caps. Keep fine movements smooth, centre the zoom on the phone map and retain pinch controls. Limit the widest view to a readable complete Earth rather than a tiny distant dot.
+
+## Contrast and road hierarchy
+
+Labels use opaque, high-contrast foregrounds and crisp opposing halos, with zero halo blur. Below zoom 6 use pale text/dark halo; from zoom 6 use dark text/pale halo. Do not interpolate both into similar mid-tones. Geographic text has a readable minimum size, and the map backing canvas uses 2×–3× resolution with antialiasing. System chrome uses a subtle safe-area wash for contrast.
+
+Roads are geographic context, not navigation emphasis. No numbered highway shields, yellow motorway treatment or oversized trunk-road strokes. Keep roads in the same quiet neutral family; city/place labels and future personal memories have priority.

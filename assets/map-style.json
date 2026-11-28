@@ -13,7 +13,7 @@
       "tiles": [
         "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
       ],
-      "attribution": "Terrain <a href=\"https://registry.opendata.aws/terrain-tiles/\" target=\"_blank\" rel=\"noopener\">Mapzen</a> \u00b7 <a href=\"/assets/terrain-attribution.html\" target=\"_blank\" rel=\"noopener\">sources</a>"
+      "attribution": "Terrain <a href=\"https://registry.opendata.aws/terrain-tiles/\" target=\"_blank\" rel=\"noopener\">Mapzen</a> · <a href=\"/assets/terrain-attribution.html\" target=\"_blank\" rel=\"noopener\">sources</a>"
     }
   },
   "sprite": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
@@ -884,9 +884,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-dasharray": [
           0.5,
@@ -902,13 +902,13 @@
             "zoom"
           ],
           12,
-          1,
+          0.45,
           13,
-          3,
+          1.35,
           14,
-          4,
+          1.8,
           20,
-          15
+          6.75
         ]
       }
     },
@@ -954,9 +954,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-dasharray": [
           0.5,
@@ -1017,9 +1017,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -1083,9 +1083,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-opacity": [
           "interpolate",
@@ -1162,9 +1162,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -1224,9 +1224,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -1238,13 +1238,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -1293,9 +1293,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-dasharray": [
           0.5,
@@ -1311,13 +1311,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -1372,9 +1372,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-dasharray": [
           1,
@@ -1441,9 +1441,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1457,11 +1457,11 @@
           12.5,
           0,
           13,
-          1.5,
+          0.8250000000000001,
           14,
-          2.5,
+          1.375,
           20,
-          11.5
+          6.325
         ]
       }
     },
@@ -1507,9 +1507,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1566,9 +1566,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1631,9 +1631,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1695,9 +1695,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1759,9 +1759,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1775,9 +1775,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -1826,9 +1826,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -1842,9 +1842,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -2177,9 +2177,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2191,13 +2191,13 @@
             "zoom"
           ],
           12,
-          1,
+          0.45,
           13,
-          3,
+          1.35,
           14,
-          4,
+          1.8,
           20,
-          15
+          6.75
         ]
       }
     },
@@ -2249,9 +2249,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2331,9 +2331,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2422,9 +2422,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-opacity": [
           "interpolate",
@@ -2515,9 +2515,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2582,9 +2582,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2596,13 +2596,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -2658,9 +2658,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -2672,13 +2672,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -2742,9 +2742,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-dasharray": [
           1,
@@ -2818,9 +2818,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -2834,11 +2834,11 @@
           12.5,
           0,
           13,
-          1.5,
+          0.8250000000000001,
           14,
-          2.5,
+          1.375,
           20,
-          11.5
+          6.325
         ]
       }
     },
@@ -2890,9 +2890,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -2972,9 +2972,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -3055,9 +3055,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -3125,9 +3125,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -3194,9 +3194,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -3210,9 +3210,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -3268,9 +3268,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -3284,9 +3284,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -3591,9 +3591,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -3605,13 +3605,13 @@
             "zoom"
           ],
           12,
-          1,
+          0.45,
           13,
-          3,
+          1.35,
           14,
-          4,
+          1.8,
           20,
-          15
+          6.75
         ]
       }
     },
@@ -3657,9 +3657,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -3716,9 +3716,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -3782,9 +3782,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-opacity": [
           "interpolate",
@@ -3870,9 +3870,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-dasharray": [
           1,
@@ -3936,9 +3936,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -3998,9 +3998,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -4012,13 +4012,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -4067,9 +4067,9 @@
             "zoom"
           ],
           3,
-          "#294555",
+          "#31505c",
           13,
-          "#d5d8d3"
+          "#d7dbd6"
         ],
         "line-width": [
           "interpolate",
@@ -4081,13 +4081,13 @@
             "zoom"
           ],
           5,
-          0.4,
+          0.18000000000000002,
           6,
-          0.7,
+          0.315,
           7,
-          1.75,
+          0.7875,
           20,
-          22
+          9.9
         ]
       }
     },
@@ -4142,9 +4142,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-dasharray": [
           1,
@@ -4211,9 +4211,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4227,11 +4227,11 @@
           12.5,
           0,
           13,
-          1.5,
+          0.8250000000000001,
           14,
-          2.5,
+          1.375,
           20,
-          11.5
+          6.325
         ]
       }
     },
@@ -4277,9 +4277,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4336,9 +4336,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4401,9 +4401,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4465,9 +4465,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4529,9 +4529,9 @@
             "zoom"
           ],
           3,
-          "#73949e",
+          "#72929c",
           13,
-          "#fffffd"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4545,9 +4545,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -4596,9 +4596,9 @@
             "zoom"
           ],
           3,
-          "#b6aa88",
+          "#72929c",
           13,
-          "#eee9d9"
+          "#f8faf7"
         ],
         "line-width": [
           "interpolate",
@@ -4612,9 +4612,9 @@
           5,
           0,
           7,
-          1,
+          0.55,
           20,
-          18
+          9.9
         ]
       }
     },
@@ -5226,33 +5226,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#779dcb",
-          13,
-          "#7d949e"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
+        "text-halo-width": 1.35,
+        "text-halo-blur": 0,
+        "text-opacity": 1
       }
     },
     {
@@ -5317,40 +5310,33 @@
             "zoom"
           ],
           0,
-          10,
+          11.5,
           8,
           14
         ]
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#779dcb",
-          13,
-          "#7d949e"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
+        "text-halo-width": 1.35,
+        "text-halo-blur": 0,
+        "text-opacity": 1
       }
     },
     {
@@ -5412,33 +5398,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#779dcb",
-          13,
-          "#7d949e"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
+        "text-halo-width": 1.35,
+        "text-halo-blur": 0,
+        "text-opacity": 1
       }
     },
     {
@@ -5507,33 +5486,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
+        "text-halo-width": 1.35,
+        "text-halo-blur": 0,
+        "text-opacity": 1
       }
     },
     {
@@ -5623,33 +5595,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
-        "text-halo-width": 1,
+        "text-halo-blur": 0,
+        "text-halo-width": 1.35,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
-        ]
+          "#102338",
+          6,
+          "#f7faf8"
+        ],
+        "text-opacity": 1
       }
     },
     {
@@ -5725,364 +5690,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
-        ],
-        "text-halo-blur": 0.5,
-        "text-halo-width": 1,
-        "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
-        ]
-      }
-    },
-    {
-      "id": "highway-shield-non-us",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation_name",
-      "minzoom": 8,
-      "filter": [
-        "all",
-        [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "LineString",
-            "MultiLineString"
-          ],
-          true,
-          false
-        ],
-        [
-          "match",
-          [
-            "get",
-            "network"
-          ],
-          [
-            "us-highway",
-            "us-interstate",
-            "us-state"
-          ],
-          false,
-          true
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "concat",
-          "road_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
-        "symbol-placement": [
           "step",
           [
             "zoom"
           ],
-          "point",
-          11,
-          "line"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "symbol-spacing": 200,
-        "text-field": [
-          "to-string",
-          [
-            "get",
-            "ref"
-          ]
-        ],
-        "text-font": [
-          "Allo Medium"
-        ],
-        "text-rotation-alignment": "viewport",
-        "text-size": 10
-      },
-      "paint": {
-        "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
-        ],
+        "text-halo-blur": 0,
+        "text-halo-width": 1.35,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
-        ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
-      }
-    },
-    {
-      "id": "highway-shield-us-interstate",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation_name",
-      "minzoom": 7,
-      "filter": [
-        "all",
-        [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "LineString",
-            "MultiLineString"
-          ],
-          true,
-          false
-        ],
-        [
-          "match",
-          [
-            "get",
-            "network"
-          ],
-          [
-            "us-interstate"
-          ],
-          true,
-          false
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "concat",
-          [
-            "get",
-            "network"
-          ],
-          "_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
-        "symbol-placement": [
           "step",
           [
             "zoom"
           ],
-          "point",
-          7,
-          "line",
-          8,
-          "line"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "symbol-spacing": 200,
-        "text-field": [
-          "to-string",
-          [
-            "get",
-            "ref"
-          ]
-        ],
-        "text-font": [
-          "Allo Medium"
-        ],
-        "text-rotation-alignment": "viewport",
-        "text-size": 10
-      },
-      "paint": {
-        "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
-        ],
-        "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
-        ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
-      }
-    },
-    {
-      "id": "road_shield_us",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation_name",
-      "minzoom": 9,
-      "filter": [
-        "all",
-        [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "LineString",
-            "MultiLineString"
-          ],
-          true,
-          false
-        ],
-        [
-          "match",
-          [
-            "get",
-            "network"
-          ],
-          [
-            "us-highway",
-            "us-state"
-          ],
-          true,
-          false
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "concat",
-          [
-            "get",
-            "network"
-          ],
-          "_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
-        "symbol-placement": [
-          "step",
-          [
-            "zoom"
-          ],
-          "point",
-          11,
-          "line"
-        ],
-        "symbol-spacing": 200,
-        "text-field": [
-          "to-string",
-          [
-            "get",
-            "ref"
-          ]
-        ],
-        "text-font": [
-          "Allo Medium"
-        ],
-        "text-rotation-alignment": "viewport",
-        "text-size": 10
-      },
-      "paint": {
-        "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
-        ],
-        "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
-        ],
-        "text-halo-width": 1,
-        "text-halo-blur": 0.5
+        "text-opacity": 1
       }
     },
     {
@@ -6146,33 +5773,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6243,41 +5863,34 @@
             "zoom"
           ],
           8,
-          9,
+          11.5,
           12,
-          10
+          11.5
         ],
         "text-transform": "uppercase"
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6352,40 +5965,33 @@
             "zoom"
           ],
           7,
-          10,
+          11.5,
           11,
           12
         ]
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6467,33 +6073,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6556,7 +6155,7 @@
             "zoom"
           ],
           5,
-          10,
+          11.5,
           8,
           14
         ],
@@ -6564,33 +6163,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6680,7 +6272,7 @@
             "zoom"
           ],
           4,
-          11,
+          11.5,
           7,
           13,
           11,
@@ -6689,33 +6281,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6814,33 +6399,26 @@
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -6913,40 +6491,33 @@
             "zoom"
           ],
           3,
-          9,
+          11.5,
           7,
           17
         ]
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -7018,40 +6589,33 @@
             "zoom"
           ],
           2,
-          9,
+          11.5,
           5,
           17
         ]
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     },
     {
@@ -7123,40 +6687,33 @@
             "zoom"
           ],
           1,
-          9,
+          11.5,
           4,
           17
         ]
       },
       "paint": {
         "text-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#d4e3ec",
-          13,
-          "#5e696b"
+          "#f4f8fc",
+          6,
+          "#20313b"
         ],
-        "text-halo-blur": 0.5,
+        "text-halo-blur": 0,
         "text-halo-color": [
-          "interpolate",
-          [
-            "linear"
-          ],
+          "step",
           [
             "zoom"
           ],
-          3,
-          "#17314d",
-          13,
-          "#f8f9f5"
+          "#102338",
+          6,
+          "#f7faf8"
         ],
-        "text-halo-width": 1
+        "text-halo-width": 1.35,
+        "text-opacity": 1
       }
     }
   ],

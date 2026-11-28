@@ -40,6 +40,10 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 **Data limitation:** simple building volumes cannot guarantee surveyed heights or complete worldwide coverage. There is no landmark photogrammetry. Font, map and terrain attribution are retained.
 
+## 2026-11-28 — Contrast and road restraint
+
+**Confirmed user direction:** geographic text must remain high-contrast and crisp. Highways should not dominate this memory map. Remove highway shields/route numbers and yellow emphasis; use narrower neutral road strokes. Labels use opaque text, opposing sharp halos and readable minimum sizes. Map canvas uses antialiasing and 2×–3× resolution. Keep the shared map/3D/Allo revision pushed to GitHub; user explicitly requested the updates be pushed as major work completes.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

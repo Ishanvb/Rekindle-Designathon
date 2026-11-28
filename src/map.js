@@ -15,6 +15,7 @@ export function createMemoryMap(container) {
     attributionControl: false,
     maplibreLogo: false,
     canvasContextAttributes: { antialias: true },
+    pixelRatio: Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.5)),
     trackResize: true,
     fadeDuration: 220,
     transformRequest(url, type) {
@@ -70,7 +71,7 @@ export function createMemoryMap(container) {
     container.dataset.longitude = center.lng.toFixed(5);
     container.dataset.latitude = center.lat.toFixed(5);
     container.dataset.projection = map.getProjection()?.type || 'globe';
-    container.closest('.screen').classList.toggle('globe-view', map.getZoom() < 8);
+    container.closest('.screen').classList.toggle('globe-view', map.getZoom() < 6);
     container.dataset.pitch = map.getPitch().toFixed(2);
   };
   map.on('move', recordCamera);
