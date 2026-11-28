@@ -447,6 +447,13 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Confirmed (user):** avatars are profile pictures (uploaded photo, person icon until then); the stick-figure experiment was removed and your own position is the blue dot again.
 - **Confirmed (user):** zoomed out, friends who group together show as one friend's profile photo in a thin ring of their colour, with "N+ friends · X miles away" curved around the top (or "· with you" when the group includes you or is within 0.1 mile). Distance is from your current (demo) position to the group's centre, in miles with one decimal under 10. `src/cluster-label.js` holds the text logic (tested); `renderCluster` in `src/location.js` draws it. Clustering itself is unchanged.
 
+## 2026-11-28 — The uploaded trip media drive My Map and the blue dot
+
+- **Confirmed (user):** the 75 photos/videos uploaded in `Memories/` (gitignored originals) are map memories: resized copies in `assets/memories/trip/` with metadata stripped, records in `src/trip-media.js` (real capture time and GPS; items without GPS take the city implied by their time zone and the nearest GPS item in time, marked `locationPrecision: 'city'`).
+- **Confirmed (user):** a scripted demo timeline (`src/trip-schedule.js`): today = Waterloo/STC only, the day before = Kinton Ramen, the 7 days before that = different parts of Toronto, Nov 11–18 = different places in India, Nov 5–10 = different places in Barcelona (relative to today). October Toronto media keep their real dates. Scheduled items have `dateSource: 'demo'` (shown as Demo date) and keep their real capture date in `sourceExperienceDate`/`capturedAt`.
+- **Confirmed (user):** the blue dot follows the same media (`src/trip-history.js`): it stands where each memory is at its time, flies Toronto → Barcelona → India → Toronto, drives to Waterloo, and visits the registered places during the matching stay so place fixtures keep their positions. This replaces Raghav's fictional itinerary in `app.js` (`src/demo-location-history.js` is kept, unused). Movement between memories is interpolated, not a GPS trace.
+- Consent: several photos show friends' faces; get their OK before the public QR demo.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

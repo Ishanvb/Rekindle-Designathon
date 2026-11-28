@@ -10,7 +10,10 @@ import { resolveMediaDate } from './media-metadata.js';
 import { createDemoAnnotations } from './demo-annotations.js';
 import { initTimeline } from './timeline.js';
 import { initMemoryViewer } from './memory-viewer.js';
-import { createDemoLocationHistory } from './demo-location-history.js';
+import { createTripHistory } from './trip-history.js';
+import { TRIP_MEDIA } from './trip-media.js';
+import { scheduleTripMedia } from './trip-schedule.js';
+import { localToday } from './model.js';
 import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
 import { createTravelCamera } from './travel-camera.js';
@@ -30,7 +33,10 @@ let travelCamera;
 let sky;
 let performanceMonitor;
 let timelineSunTime = null;
-const locationHistory = createDemoLocationHistory();
+// The uploaded trip media on the scripted demo timeline (src/trip-schedule.js); the blue
+// dot follows them (src/trip-history.js).
+const tripMedia = scheduleTripMedia(TRIP_MEDIA, localToday());
+const locationHistory = createTripHistory({ media: tripMedia });
 const mapSegments = [...document.querySelectorAll('.map-segment')];
 
 function selectMapScope(scope, { focus = false } = {}) {
@@ -561,7 +567,10 @@ try {
   memoryMap.ready.then(async () => {
     const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
       .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
-    await memoryLayer.seed(arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory));
+    // Trip media keep their real capture dates and positions; the place fixtures and demo
+    // annotations are dated by their visit in the same history.
+    const tripMemories = tripMedia.map(memory => ({ ...memory, location: { ...memory.location }, scope: 'personal' }));
+    await memoryLayer.seed([...arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory), ...tripMemories]);
     timeline.setMemories(memoryLayer.getMemories());
   }).catch(error => console.warn('Memory collection unavailable:', error));
   memoryMap.map.on('movestart', event => {
