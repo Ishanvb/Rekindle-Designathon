@@ -1,6 +1,6 @@
 # Travel playback handoff
 
-Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zoom retention and independently updated trail layers.
+Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zoom retention, held widest overviews and independently updated trail layers.
 
 ## Timeline input and presentation
 
@@ -26,8 +26,9 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
 - Follow cached road/path geometry for ground travel and great-circle geometry for flights.
   Compress stationary dwell during seeks; finish at the exact requested time and place.
 - A presented-to-target gap **over 48 hours** publishes the exact destination dot/trail immediately,
-  with one-shot `cameraFrom` metadata holding the previous presented point. Only the camera eases
-  between endpoint framing; no intermediate countries replay. Gaps of at most 48 hours retain routed travel.
+  with one-shot `cameraFrom` metadata holding the previous presented point. The camera focuses the
+  destination directly for long jumps, or within 320ms for nearby jumps; no intermediate countries replay.
+  Gaps of at most 48 hours retain routed travel.
 - Active input immediately pursues the latest target with a critically damped response;
   there is no intent window, queue or overshoot. This supersedes the former 120ms coalescing.
 - Release finishes within a 300ms local / 500ms world settle, even when its target is unchanged.
@@ -52,6 +53,9 @@ WebGL context. This is one coordinated renderer across scales, without a duplica
 
 - Build ribbon and point geometry from the same snapshot so the head meets the dot.
 - Use tile-local coordinates and the SDK's matching projection data at high zoom to retain precision.
+- Draw the blue dot as a screen-facing overlay quad at the trail head's exact position/altitude.
+  Buildings cannot cut into it, and its edges clip individually at the viewport. Globe projection
+  still hides the far side; distant tile coordinates are guarded against false polar positions.
 - Trails have thicker/brighter heads and thinner transparent tails; older segments fade by age.
   Keep the existing 72-hour horizon. All clears the trail and restores the current demo dot.
 - Flight altitude remains visually exaggerated at globe scale, not recorded telemetry.
@@ -60,14 +64,17 @@ WebGL context. This is one coordinated renderer across scales, without a duplica
 
 ## Camera and Friends
 
-Starting a scrub/seek pulls a close city view back to at most zoom 11.8; already-wide views stay wide.
-`src/travel-camera.js` frames A (presented dot) and B (target position) around their short great-circle
-midpoint. Geographic A/B distance sets the overview, not accumulated route-clock distance.
-Hold the widest normalized scale through the gesture to avoid breathing. Damped zoom and 90ms
-centre following settle within 320ms after stopping, normally centred on the final dot; keep that overview.
-For >48-hour jumps, ease only the old/new endpoint frame within 320ms and retain its geographic midpoint.
-Presented-position callbacks own camera updates; the redundant app-level onSettle follow is removed.
-There is no arrival hold or zoom-back. Manual input cancels capture/frames; reduced motion is immediate.
+`src/travel-camera.js` uses the user's starting scale as its reference across repeated seeks.
+Local scrubs pull close views back only slightly, capped at zoom 12.9 (the default 13.4 becomes 12.9).
+Already-wide views stay wide. During routed travel, the camera recomputes A (presented dot) and
+B (target position), framing their short great-circle midpoint within the phone's available space.
+Framing uses the remaining A/B distance and direction; it tightens as A approaches B.
+There is no retained widest view. Damped zoom and 90ms centre following settle within 320ms after release.
+Long journeys finish at B with regional context: the preferred scale minus 0.75, capped at zoom 12.65.
+Discontinuous long seeks focus B immediately, skipping any globe excursion; nearby discontinuous seeks
+focus B within 320ms. Presented-position callbacks own updates; there is no separate onSettle camera move.
+While the presented point or destination is airborne, zoom is capped at 4.2 so the camera stays above the raised dot. Ground arrival restores close framing.
+Manual map input cancels frames and clears the scale reference; the next seek captures it anew. Reduced motion is immediate.
 
 A Friends avatar stack is one 42px circle, matching the teammate’s latest markers, with pair/triangle/2×2 mini-avatar layouts and an overflow count. Tapping fits **all members**, then fans overlaps into individual avatars.
 Fan offsets do not change geographic coordinates. Personal history remains My Map-only.
@@ -79,13 +86,9 @@ Initial dates match demo visits and say Demo date; original capture/import prove
 
 Focused tests cover pointer/wheel/keyboard/reduced-motion input; finite seek/retargeting;
 frame-by-frame forward/reverse endpoint equality; tile precision and dateline geometry;
-A/B camera framing, stable overview, bounded settling and interruption; and friend bounds/fans.
-Latest browser checks: fast native reversals reach the correct date with an attached trail head;
-city zoom 13.4 pulls back to 11.616 and stays; October 4 airborne playback settles at globe scale and stays.
-All → August 14 publishes the target immediately and holds the Atlantic A/B midpoint, without an Arctic/India detour.
-No errors were observed. Prior Friends QA still frames all five people as one group without opening an individual sheet.
-Street/globe crossings apply the stored timeline light correctly. No device GPS or frame-rate benchmark is claimed; localhost remains running.
-
+A/B camera framing, tightening, bounded settling and interruption; and friend bounds/fans.
+The revised camera passes 14 focused tests. Combined browser QA verified local scrubs at zoom 12.9 with a complete, attached blue dot; October 4 flight holds at 4.2 and October 5 landing returns to 12.65. No console or shader errors occurred. Fast reversals reached the correct date, and direct jumps skipped intermediate countries.
 Latest globe QA verified September 25 → 24 makes a full 360° rotation (−2.09° to 358.00°),
-rapid reversals produce no console/shader errors, and warm city lights appear on the night side.
-The newly merged circular Friends stack still frames all five people with no detail sheet opening.
+rapid reversals produced no console/shader errors, and warm city lights appeared on the night side.
+Street/globe crossings applied the stored timeline light correctly. The circular Friends stack framed
+all five people with no detail sheet opening. No device GPS or frame-rate benchmark is claimed; localhost remains running.

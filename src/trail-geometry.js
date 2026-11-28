@@ -31,7 +31,9 @@ export function buildTrailGeometry(route, position, tile = { x: 0, y: 0, z: 0 })
       vertex(i, -1); vertex(i - 1, 1); vertex(i, 1);
     }
   }
-  const point = position?.historical ? local([position.longitude, position.latitude, position.mode === 'flight' ? position.altitude || 0 : 2]) : null;
+  const candidate = position?.historical ? local([position.longitude, position.latitude, position.mode === 'flight' ? position.altitude || 0 : 2]) : null;
+  // Out-of-tile values can be interpreted as special pole vertices by the SDK.
+  const point = candidate && Math.abs(candidate[0]) <= 30000 && Math.abs(candidate[1]) <= 30000 ? candidate : null;
   return { ground: new Float32Array(ground), flight: new Float32Array(flight), point,
     airborne: Boolean(point && position.mode === 'flight') };
 }

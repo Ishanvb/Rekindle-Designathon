@@ -13,7 +13,7 @@ function harness({ zoom = 13.4, latitude = start.latitude, reduced = false } = {
   const map = {
     getCenter: () => ({ ...camera.center }), getZoom: () => camera.zoom,
     getPitch: () => camera.pitch, getBearing: () => camera.bearing,
-    getMinZoom: () => 0, getMaxZoom: () => 20, getContainer: () => container,
+    getMinZoom: () => -.85, getMaxZoom: () => 20, getContainer: () => container,
     jumpTo(options, tag) {
       calls.push({ options: { ...options }, tag });
       if (options.zoom !== undefined) camera.zoom = options.zoom;
@@ -38,7 +38,7 @@ test('starting a city scrub pulls back for context without waiting for long trav
   const h = harness();
   h.controller.follow(start, { interacting: true, settled: false, targetPosition: { longitude: -79.405, latitude: 43.655 } });
   h.step(60);
-  assert.ok(h.map.getZoom() < 11.85);
+  assert.ok(Math.abs(h.map.getZoom() - 12.9) < .01);
   assert.ok(h.map.getZoom() > 10, 'a short city move does not unnecessarily show the world');
   assert.deepEqual(h.calls[0].tag, { autoTilt: true, timelineFollow: true });
   h.controller.destroy();
@@ -55,11 +55,11 @@ test('distant intent frames both A and B around their great-circle midpoint', ()
   const wide = normalize(h.map.getZoom(), h.map.getCenter().lat);
   h.controller.follow({ longitude: -5, latitude: 43 }, { interacting: true, settled: false, targetPosition: finish });
   h.step(90);
-  assert.ok(normalize(h.map.getZoom(), h.map.getCenter().lat) <= wide + .01, 'approach does not zoom back in');
+  assert.ok(normalize(h.map.getZoom(), h.map.getCenter().lat) > wide + 2, 'approach tightens instead of retaining globe scale');
   h.controller.destroy();
 });
 
-test('release finishes within 400ms and keeps the resulting overview instead of zooming home', () => {
+test('release finishes within 400ms at useful regional context without idle motion', () => {
   const h = harness();
   h.controller.follow(start, { interacting: true, settled: false, targetPosition: finish }); h.step(60);
   const wide = normalize(h.map.getZoom(), h.map.getCenter().lat);
@@ -67,7 +67,7 @@ test('release finishes within 400ms and keeps the resulting overview instead of 
   h.step(24);
   assert.equal(h.frames.size, 0);
   assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
-  assert.ok(normalize(h.map.getZoom(), finish.latitude) <= wide + .01);
+  assert.ok(h.map.getZoom() > 12 && h.map.getZoom() < 13);
   const count = h.calls.length; h.step(180); assert.equal(h.calls.length, count);
   h.controller.destroy();
 });
@@ -93,12 +93,12 @@ test('manual interruption cancels all pending camera motion and recaptures the n
   h.controller.destroy(); h.controller.follow(finish, { interacting: true }); assert.equal(h.frames.size, 0);
 });
 
-test('reduced motion frames immediately and retains the overview when released', () => {
+test('reduced motion frames immediately and focuses the arrival without a loop', () => {
   const h = harness({ reduced: true });
   h.controller.follow(start, { interacting: true, settled: false, targetPosition: finish });
   assert.ok(h.map.getZoom() < 3); assert.equal(h.frames.size, 0);
   h.controller.follow(finish, { interacting: false, settled: true, targetPosition: finish });
-  assert.ok(h.map.getZoom() < 3); assert.equal(h.frames.size, 0);
+  assert.ok(h.map.getZoom() > 12); assert.equal(h.frames.size, 0);
   assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
   h.controller.destroy();
 });
@@ -121,31 +121,74 @@ test('same-position settled updates preserve the current view without starting w
   h.controller.destroy();
 });
 
-test('a discontinuous seek frames only its two endpoints and holds that midpoint after settling', () => {
+test('a discontinuous same-city seek stays close regardless of irrelevant route distance', () => {
   const h = harness();
   const nearby = { longitude: -79.36, latitude: 43.65 };
-  const expected = travelFrame(start, nearby);
   h.controller.follow(nearby, { cameraFrom: start, targetPosition: nearby, settled: true, interacting: true,
     longTravel: true, journeyDistance: 30_000_000 });
   h.step(24);
-  assert.equal(h.frames.size, 0, 'jump framing finishes even while the gesture remains active');
-  assert.ok(h.map.getZoom() > 10, 'unrelated intermediate countries do not affect endpoint framing');
-  assert.ok(Math.abs(h.map.getCenter().lng - expected.center.longitude) < 1e-9);
-  assert.ok(Math.abs(h.map.getCenter().lat - expected.center.latitude) < 1e-9);
-  h.controller.follow(nearby, { settled: true }); h.step(24);
-  assert.ok(Math.abs(h.map.getCenter().lng - expected.center.longitude) < 1e-9, 'a redundant settled callback retains the jump midpoint');
-  h.controller.follow(nearby, { interacting: true, settled: false, targetPosition: nearby });
-  h.step(120);
-  assert.ok(Math.abs(h.map.getCenter().lng - nearby.longitude) < 1e-6, 'a new scrub takes over framing');
+  assert.equal(h.frames.size, 0);
+  assert.ok(Math.abs(h.map.getZoom() - 12.9) < .001);
+  assert.deepEqual(h.map.getCenter(), { lng: nearby.longitude, lat: nearby.latitude });
   h.controller.destroy();
 });
 
-test('reduced motion applies discontinuous endpoint framing immediately', () => {
-  const h = harness({ reduced: true });
-  const expected = travelFrame(start, finish);
+test('a long discontinuous seek focuses its destination immediately instead of visiting the globe', () => {
+  const h = harness();
   h.controller.follow(finish, { cameraFrom: start, targetPosition: finish, settled: true });
   assert.equal(h.frames.size, 0);
-  assert.ok(Math.abs(h.map.getCenter().lng - expected.center.longitude) < 1e-9);
+  assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
+  assert.ok(h.map.getZoom() > 12 && h.map.getZoom() < 13);
+  assert.ok(h.calls.every(call => call.options.zoom > 12));
+  h.controller.destroy();
+});
+
+test('the next local seek restores the original local context instead of inheriting globe scale', () => {
+  const h = harness();
+  h.controller.follow(start, { interacting: true, settled: false, targetPosition: finish }); h.step(90);
   assert.ok(h.map.getZoom() < 3);
+  h.controller.follow(finish, { interacting: false, settled: true, targetPosition: finish }); h.step(24);
+  h.controller.follow(finish, { interacting: true, settled: false, targetPosition: finish }); h.step(90);
+  assert.ok(Math.abs(normalize(h.map.getZoom(), finish.latitude) - normalize(12.9, start.latitude)) < .001);
+  h.controller.destroy();
+});
+
+test('direction-aware arc framing fits both endpoints inside the phone safe area', () => {
+  for (const destination of [finish, { longitude: -79.4, latitude: 15 }, { longitude: 77.1, latitude: 28.6 }]) {
+    const fit = travelFrame(start, destination), r = 512 * 2 ** fit.scale / (2 * Math.PI);
+    const camera = 844 / (2 * Math.tan(36.87 * Math.PI / 360));
+    const rad = Math.PI / 180, lat = fit.center.latitude * rad;
+    for (const end of [start, destination]) {
+      const endLat = end.latitude * rad, delta = (end.longitude - fit.center.longitude) * rad;
+      const east = Math.cos(endLat) * Math.sin(delta);
+      const north = Math.cos(lat) * Math.sin(endLat) - Math.sin(lat) * Math.cos(endLat) * Math.cos(delta);
+      const normal = Math.sin(lat) * Math.sin(endLat) + Math.cos(lat) * Math.cos(endLat) * Math.cos(delta);
+      const perspective = camera / (camera + r * (1 - normal));
+      assert.ok(Math.abs(r * east * perspective) <= (390 - 56) / 2 + .01);
+      assert.ok(Math.abs(r * north * perspective) <= (844 - 440) / 2 + .01);
+    }
+  }
+});
+
+
+test('a paused airborne point keeps safe globe context, then ground arrival regains a close view', () => {
+  const h = harness();
+  const flight = { longitude: -35, latitude: 50, mode: 'flight', altitude: 11_000 };
+  h.controller.follow(flight, { settled: true, targetPosition: flight }); h.step(24);
+  assert.equal(h.frames.size, 0);
+  assert.ok(h.map.getZoom() <= 4.2 + 1e-9, 'camera remains well above the raised flight point');
+  h.controller.follow(finish, { settled: false, interacting: true, targetPosition: finish }); h.step(90);
+  h.controller.follow(finish, { settled: true, interacting: false, targetPosition: finish }); h.step(24);
+  assert.equal(h.frames.size, 0);
+  assert.ok(h.map.getZoom() > 12, 'landing promptly restores useful street context');
+  h.controller.destroy();
+});
+
+test('an airborne destination also caps framing with reduced motion', () => {
+  const h = harness({ reduced: true });
+  const flight = { ...start, mode: 'flight', altitude: 9_000 };
+  h.controller.follow(start, { settled: false, interacting: true, targetPosition: flight });
+  assert.ok(h.map.getZoom() <= 4.2 + 1e-9);
+  assert.equal(h.frames.size, 0);
   h.controller.destroy();
 });

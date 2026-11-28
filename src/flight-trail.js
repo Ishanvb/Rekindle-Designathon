@@ -16,13 +16,24 @@ export function createFlightTrail(map) {
       in vec3 a_pos; in vec3 a_prev; in vec3 a_next;
       in float a_side; in float a_progress;
       uniform vec2 u_viewport;
-      uniform float u_width; uniform float u_lift; uniform float u_ratio;
-      out float v_progress; out float v_side;
+      uniform float u_width; uniform float u_lift; uniform float u_ratio; uniform bool u_point;
+      out float v_progress; out float v_side; out vec2 v_corner;
       vec4 raised(vec3 p) {
         float altitude = p.z * u_lift;
         return projectTileFor3D(p.xy, altitude);
       }
       void main() {
+        if (u_point) {
+          // A billboard clips at its edges, unlike GL_POINTS which discards the
+          // whole circle as soon as its centre leaves the frustum. Symbol-style
+          // projection still hides the far side of the globe without depth
+          // fighting against terrain or letting buildings cut into the dot.
+          vec4 point = projectTileWithElevation(a_pos.xy, a_pos.z * u_lift);
+          v_corner = vec2(a_side, a_progress);
+          point.xy += v_corner * 22.0 * u_ratio / u_viewport * point.w;
+          gl_Position = point; v_progress = 1.0; v_side = 0.0; return;
+        }
+        v_corner = vec2(0.0);
         vec4 position = raised(a_pos), previous = raised(a_prev), next = raised(a_next);
         vec2 incoming = (position.xy / position.w - previous.xy / previous.w) * u_viewport;
         vec2 outgoing = (next.xy / next.w - position.xy / position.w) * u_viewport;
@@ -37,16 +48,15 @@ export function createFlightTrail(map) {
         float taper = mix(0.06, 1.0, pow(clamp(a_progress, 0.0, 1.0), 0.7));
         position.xy += normal * miter * a_side * u_width * taper / u_viewport * position.w;
         gl_Position = position;
-        gl_PointSize = 22.0 * u_ratio;
         v_progress = a_progress; v_side = a_side;
       }`;
     const fragment = `#version 300 es
       precision highp float;
       uniform float u_alpha; uniform bool u_point; uniform vec3 u_color;
-      in float v_progress; in float v_side; out vec4 fragColor;
+      in float v_progress; in float v_side; in vec2 v_corner; out vec4 fragColor;
       void main() {
         if (u_point) {
-          float radius = length(gl_PointCoord - 0.5) * 2.0;
+          float radius = length(v_corner);
           float core = 1.0 - smoothstep(0.77, 0.87, radius);
           float halo = (1.0 - smoothstep(0.8, 1.0, radius)) * 0.14;
           float alpha = max(core, halo) * u_alpha;
@@ -107,7 +117,7 @@ export function createFlightTrail(map) {
         });
         if (dirty && !uploaded.has(name)) {
           const p = geometry.point;
-          const values = name === 'point' ? new Float32Array(p ? [...p, ...p, ...p, 0, 1] : []) : geometry[name];
+          const values = name === 'point' ? new Float32Array(p ? [[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]].flatMap(corner => [...p, ...p, ...p, ...corner]) : []) : geometry[name];
           gl.bufferData(gl.ARRAY_BUFFER, values, gl.DYNAMIC_DRAW); uploaded.add(name);
         }
       };
@@ -128,7 +138,8 @@ export function createFlightTrail(map) {
       draw('flight', 4.8, .96, lift, [.18,.64,1]);
       if (geometry.point) {
         bind('point'); gl.uniform1i(u.u_point, 1); gl.uniform1f(u.u_alpha, 1); gl.uniform1f(u.u_lift, geometry.airborne ? lift : 1);
-        gl.drawArrays(gl.POINTS, 0, 1);
+        gl.disable(gl.DEPTH_TEST);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
         container.dataset.trailDotRender = 'true'; container.dataset.airborneRender = String(geometry.airborne);
       }
       dirty = false;

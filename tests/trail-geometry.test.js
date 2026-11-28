@@ -81,5 +81,6 @@ test('empty/current snapshots omit the historical dot and distant local segments
   const model = createHistoryModel(road), position = model.atTime(HOUR);
   const distant = buildTrailGeometry(model.trail(HOUR), position, { x: 0, y: 0, z: 12 });
   assert.equal(distant.ground.length, 0);
+  assert.equal(distant.point, null, 'offscreen historical points cannot become bogus pole vertices');
   for (const latitude of [-90, 90]) assert.ok(trailMercator([0, latitude]).every(Number.isFinite));
 });
