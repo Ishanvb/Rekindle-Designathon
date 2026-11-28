@@ -8,34 +8,43 @@
 .loc-marker{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .loc-marker:focus-visible{outline:none}
 .loc-marker:focus-visible .loc-avatar{outline:2px solid #d7eaff;outline-offset:4px}
-.loc-pin{position:relative;width:48px;height:53px;display:flex;justify-content:center;opacity:0;transform:translateY(9px) scale(.65);transform-origin:50% 100%;transition:transform .3s var(--ease),opacity .2s;filter:drop-shadow(0 4px 7px #0007)}
-.loc-marker.scope-visible .loc-pin{opacity:1;transform:translateY(0) scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
-.loc-pin-outline{position:absolute;inset:0;width:48px;height:53px;overflow:visible}
-.loc-pin-outline path{fill:color-mix(in srgb,var(--tint) 19%,#151b24);stroke:var(--tint);stroke-width:2.5;stroke-linejoin:round}
-.loc-avatar{position:absolute;top:5px;left:6px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:color-mix(in srgb,var(--tint) 19%,#151b24);color:color-mix(in srgb,var(--tint) 70%,#fff)}
+/* A simple circle: tinted ring, dark fill, avatar inside. Centred on the coordinate. */
+.loc-pin{position:relative;width:42px;height:42px;display:block;opacity:0;transform:scale(.6);transform-origin:50% 50%;transition:transform .3s var(--ease),opacity .2s;filter:drop-shadow(0 3px 6px #0007)}
+.loc-marker.scope-visible .loc-pin{opacity:1;transform:scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.loc-avatar{position:absolute;inset:0;border:2.5px solid var(--tint);border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:color-mix(in srgb,var(--tint) 19%,#151b24);color:color-mix(in srgb,var(--tint) 70%,#fff)}
 .loc-avatar img{width:100%;height:100%;object-fit:cover}
-.loc-avatar .icon{width:23px;height:23px}
-.loc-marker.scope-visible.selected .loc-pin{transform:translateY(-2px) scale(1.09)}
+.loc-avatar .icon{width:21px;height:21px}
+.loc-marker.scope-visible.selected .loc-pin{transform:scale(1.12)}
 .loc-marker[data-status="paused"] .loc-pin{filter:saturate(.5) brightness(.8) drop-shadow(0 4px 7px #0007)}
 .loc-marker.clustered{pointer-events:none}
 .loc-marker.scope-visible.clustered .loc-pin{transform:translate(var(--cx,0),var(--cy,0)) scale(.4);opacity:0}
 .loc-marker.clustered .loc-callout{display:none}
 
-/* Cluster capsules preserve individual identity; tapping any face opens it. */
-.loc-cluster{display:flex;align-items:center;padding:0;background:none;border:0;-webkit-tap-highlight-color:transparent}
-.loc-cluster-pin{position:relative;display:flex;align-items:center;gap:3px;padding:5px;border-radius:30px;background:#171c24f5;box-shadow:inset 0 1px 0 #ffffff20,inset 0 0 0 1px #ffffff17,0 6px 14px #0006;opacity:0;transform:translateY(9px) scale(.65);transform-origin:50% 100%;transition:transform .26s var(--ease),opacity .2s}
-.loc-cluster.scope-visible .loc-cluster-pin{opacity:1;transform:translateY(0) scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
-.loc-cluster-person,.loc-cluster-more{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:50%;overflow:hidden;border:2.5px solid var(--tint,#b7c0ca);background:color-mix(in srgb,var(--tint,#b7c0ca) 19%,#151b24);color:color-mix(in srgb,var(--tint,#b7c0ca) 70%,#fff);transition:scale .16s var(--ease)}
-.loc-cluster-person .icon{width:23px;height:23px}
+/* A cluster is exactly the size of one person's circle (42px). Its faces shrink
+   to fit: two side by side, three in a triangle, four in a 2×2 square (+N in the
+   fourth slot past four). The whole circle is one tap target. */
+.loc-cluster{display:block;width:42px;height:42px;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.loc-cluster:focus-visible{outline:none}
+.loc-cluster:focus-visible .loc-cluster-pin{outline:2px solid #d7eaff;outline-offset:3px}
+.loc-cluster-pin{position:relative;display:grid;place-content:center;width:42px;height:42px;border-radius:50%;gap:1px;background:#171c24f5;box-shadow:inset 0 0 0 2px #ffffff2e,0 3px 6px #0007;opacity:0;transform:scale(.6);transform-origin:50% 50%;transition:transform .26s var(--ease),opacity .2s}
+.loc-cluster.scope-visible .loc-cluster-pin{opacity:1;transform:scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.loc-cluster:active .loc-cluster-pin{scale:.92}
+.loc-cluster-pin[data-layout="pair"]{grid-template-columns:repeat(2,17px)}
+.loc-cluster-pin[data-layout="triangle"],.loc-cluster-pin[data-layout="square"]{grid-template-columns:repeat(2,15px)}
+.loc-cluster-pin[data-layout="triangle"]>:first-child{grid-column:1 / span 2;justify-self:center}
+.loc-cluster-person,.loc-cluster-more{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:50%;overflow:hidden}
+.loc-cluster-person{border:1.5px solid var(--tint,#b7c0ca);background:color-mix(in srgb,var(--tint,#b7c0ca) 19%,#151b24);color:color-mix(in srgb,var(--tint,#b7c0ca) 70%,#fff)}
+.loc-cluster-pin[data-layout="pair"] .loc-cluster-person{width:17px}
+.loc-cluster-pin:not([data-layout="pair"]) .loc-cluster-person,.loc-cluster-more{width:15px}
+.loc-cluster-person .icon{width:9px;height:9px}
+.loc-cluster-pin[data-layout="pair"] .loc-cluster-person .icon{width:10px;height:10px}
 .loc-cluster-person img{width:100%;height:100%;object-fit:cover}
-.loc-cluster-more{border-color:#ffffff14;background:#ffffff0a;color:#e8edf3;font-size:14px;font-variant-numeric:tabular-nums}
-.loc-cluster-person:active,.loc-cluster-more:active{scale:.9}
-.loc-cluster-person:focus-visible,.loc-cluster-more:focus-visible{outline:2px solid #d7eaff;outline-offset:2px}
+.loc-cluster-more{background:#ffffff1f;color:#f2f5f8;font-size:7.5px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 
 /* Familiar location dot, using the fixed public demo location, never GPS. */
 .loc-self-dot{z-index:2;width:22px;height:22px;pointer-events:none;visibility:hidden;transition:visibility 0s .2s}
 .loc-self-dot.scope-visible{visibility:visible;transition:visibility 0s}
-[data-airborne-render="true"] .loc-self-dot{visibility:hidden;transition:none}
+[data-airborne-render="true"] .loc-self-dot,[data-trail-dot-render="true"] .loc-self-dot{visibility:hidden;transition:none}
 .loc-self-core{position:absolute;inset:2px;border:3px solid #fff;border-radius:50%;background:#1687ff;box-shadow:0 1px 6px #0005,0 0 0 1px #137ee322;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s cubic-bezier(.2,1.5,.4,1)}
 .loc-self-dot.scope-visible .loc-self-core{opacity:1;transform:scale(1)}
 .loc-self-ripple{position:absolute;inset:0;border-radius:50%;background:#268fff55;opacity:0;animation:loc-self-ripple 2.8s ease-out infinite;animation-play-state:paused}
@@ -91,12 +100,6 @@
 .loc-switch[aria-checked="true"]{background:#34c467}
 .loc-switch[aria-checked="true"]>span{transform:translateX(20px)}
 
-.loc-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 12px}
-.loc-group-head h2{margin:0;font-size:17px;font-weight:500}
-.loc-group-list{display:grid;gap:4px;max-height:280px;overflow-y:auto;overscroll-behavior:contain}
-.loc-group-person{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:7px 12px 7px 8px;background:#ffffff08;border-radius:22px}
-.loc-group-person .loc-head-avatar{width:40px;height:40px}
-.loc-group-person .loc-demo-tag{margin-left:auto}
 @media(prefers-reduced-motion:reduce){
   .loc-pin,.loc-cluster-pin,.loc-self-core{transform:none!important;transition:none!important}
   .loc-marker,.loc-cluster,.loc-self-dot{transition:none!important}

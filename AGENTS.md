@@ -63,3 +63,7 @@ Leave the localhost preview running for the user to test unless they ask to stop
 ## SVSD device updates
 
 When a chat changes the SVSD iPhone/iPad app, build the updated app and install it on both the connected iPhone and iPad. Launch it on each device and verify the installed build when possible. If either device is unavailable or installation fails, report exactly which device was not updated and why. Do not describe code or a simulator build as a device update. This repository currently contains a browser prototype, not the SVSD native app.
+
+## Latest travel playback refinement
+
+Use [TRAVEL_PLAYBACK](docs/TRAVEL_PLAYBACK.md) for the latest timeline, trail and Friends-stack contract. Scrubbing immediately frames the presented point and destination around their midpoint, retains the widest overview, and keeps it after release. Latest-target pursuit and a short bounded settle replace queued travel and long zoom-return animations. One synchronous GPU snapshot owns the tapered trail and historical dot; the flight's ground shadow is neutral black. Friend stacks zoom to frame the entire group before individual selection.

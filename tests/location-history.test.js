@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { historyAtTime, locationAt, historyTrail, interpolateGreatCircle, splitAntimeridian, prepareHistorySamples, flightAltitude } from '../src/location-history-model.js';
 import { createLocationHistoryLayer } from '../src/location-history.js';
 import { distanceMeters } from '../src/location-model.js';
+import { createDemoLocationHistory } from '../src/demo-location-history.js';
 
 const HOUR = 3_600_000;
 const toronto = { longitude: -79.6248, latitude: 43.681, placeName: 'Toronto airport' };
@@ -125,7 +126,7 @@ function routeHarness() {
   container.dataset = { mapScope: 'personal' };
   container.closest = () => null;
   const sources = new Map(), layers = new Map(), handlers = new Map();
-  let writes = 0;
+  let writes = 0, repaints = 0;
   const map = {
     getContainer: () => container,
     getSource: id => sources.get(id),
@@ -135,28 +136,33 @@ function routeHarness() {
     setLayoutProperty: (id, key, value) => { layers.get(id).layout[key] = value; },
     getStyle: () => ({ layers: [{ type: 'symbol', id: 'labels' }] }),
     isStyleLoaded: () => true,
+    triggerRepaint: () => { repaints++; },
     on: (type, handler) => handlers.set(type, handler),
     off: (type, handler) => { if (handlers.get(type) === handler) handlers.delete(type); },
   };
-  return { map, container, sources, layers, handlers, writes: () => writes };
+  return { map, container, sources, layers, handlers, writes: () => writes, repaints: () => repaints };
 }
 
-function animatedRouteHarness(options = {}) {
-  const mapHarness = routeHarness(), frames = new Map(), positions = [];
+function animatedRouteHarness({ initialTime = 14 * HOUR, ...options } = {}) {
+  const mapHarness = routeHarness(), frames = new Map(), positions = [], snapshots = [];
   let nextFrame = 0, timestamp = 0;
   const layer = createLocationHistoryLayer({
     controller: { map: mapHarness.map }, history: { samples },
     requestFrame: callback => { frames.set(++nextFrame, callback); return nextFrame; },
     cancelFrame: id => frames.delete(id), reducedMotion: () => false,
-    onPosition: position => positions.push(position), ...options,
+    onPosition: (position, state) => {
+      positions.push(position);
+      snapshots.push({ ...mapHarness.container.dataset, state });
+    }, ...options,
   });
+  layer.setTime(initialTime, { immediate: true });
   function step() {
     timestamp += 16;
     const callbacks = [...frames.values()];
     frames.clear();
     for (const callback of callbacks) callback(timestamp);
   }
-  return { ...mapHarness, frames, positions, layer, step,
+  return { ...mapHarness, frames, positions, snapshots, layer, step,
     settle() {
       for (let count = 0; count < 600 && frames.size; count++) {
         assert.equal(frames.size, 1, 'one animation follows the latest target');
@@ -167,7 +173,7 @@ function animatedRouteHarness(options = {}) {
   };
 }
 
-test('animated seeking moves from the presented position without immediately jumping to its target', () => {
+test('an adjacent flight seek moves from the presented position without immediately jumping to its target', () => {
   const h = animatedRouteHarness();
   try {
     const initial = h.layer.getPosition(), publications = h.positions.length;
@@ -183,10 +189,52 @@ test('animated seeking moves from the presented position without immediately jum
     assert.ok(distanceMeters(shown, target) < distanceMeters(initial, target));
     assert.notDeepEqual(shown, target);
     assert.deepEqual(h.positions.at(-1), shown, 'camera/light consumers receive the actual presented position');
+    assert.equal(h.snapshots.at(-1).trailFrameTime, String(shown.timestamp), 'GPU geometry is published before camera/light consumers see this time');
+    near(Number(h.snapshots.at(-1).trailEndLongitude), shown.longitude);
+    near(Number(h.snapshots.at(-1).trailEndLatitude), shown.latitude);
+    assert.equal(h.sources.size, 0, 'trail rendering never waits on an asynchronous GeoJSON source');
     h.settle();
     assert.deepEqual(h.layer.getPosition(), target);
     assert.equal(h.container.dataset.locationHistorySettling, 'false');
   } finally { h.layer.destroy(); }
+});
+
+test('a month jump publishes only the exact destination and gives the camera the original endpoint once', () => {
+  const history = createDemoLocationHistory({ today: '2026-11-28' });
+  const h = animatedRouteHarness({ history, initialTime: null });
+  try {
+    const from = h.layer.getPosition(), before = h.positions.length;
+    const targetTime = Date.parse('2026-08-14T12:00:00Z');
+    h.layer.setTime(targetTime);
+    const destination = historyAtTime(history.samples, targetTime), snapshot = h.snapshots.at(-1);
+    assert.equal(h.frames.size, 0, 'a discontinuous jump does not replay months of intermediate flights');
+    assert.equal(h.positions.length, before + 1, 'only the requested point is published, never the intervening India trip');
+    assert.deepEqual(h.layer.getPosition(), destination);
+    assert.ok(Math.abs(destination.longitude - 2.17) < .1, 'the endpoint is the selected Barcelona visit');
+    assert.deepEqual(snapshot.state.cameraFrom, from);
+    assert.equal(snapshot.state.settled, true);
+    assert.equal(snapshot.trailFrameTime, String(targetTime));
+    near(Number(snapshot.trailEndLongitude), destination.longitude);
+    near(Number(snapshot.trailEndLatitude), destination.latitude);
+    h.layer.setTime(targetTime + HOUR / 2);
+    assert.equal('cameraFrom' in h.snapshots.at(-1).state, false, 'the discontinuity hint never leaks into the next frame');
+  } finally { h.layer.destroy(); }
+});
+
+test('explicit immediate, reduced-motion and hidden updates do not invent a camera excursion', () => {
+  for (const mode of ['immediate', 'reduced', 'hidden']) {
+    const h = animatedRouteHarness({ initialTime: null, reducedMotion: () => mode === 'reduced' });
+    try {
+      if (mode === 'hidden') {
+        h.container.dataset.mapScope = 'friends';
+        h.container.dispatchEvent(new Event('map-scope-change'));
+      }
+      h.layer.setTime(10 * HOUR, { immediate: mode === 'immediate' });
+      assert.equal(h.frames.size, 0);
+      assert.equal(h.layer.getPosition().timestamp, 10 * HOUR);
+      assert.equal('cameraFrom' in h.snapshots.at(-1).state, false);
+    } finally { h.layer.destroy(); }
+  }
 });
 
 test('rapid retargeting reverses one pending seek and settles at the exact requested dwell time', () => {
@@ -195,7 +243,7 @@ test('rapid retargeting reverses one pending seek and settles at the exact reque
     h.layer.setTime(7 * HOUR);
     h.step(); h.step(); h.step();
     const beforeReverse = h.layer.getPosition();
-    h.layer.setTime(13.9 * HOUR);
+    h.layer.setTime(beforeReverse.timestamp + (14 * HOUR - beforeReverse.timestamp) * .8);
     assert.deepEqual(h.layer.getPosition(), beforeReverse);
     assert.equal(h.frames.size, 1);
     h.step();
@@ -258,17 +306,23 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
     assert.equal(positions.at(-1).historical, false);
     layer.setTime(10 * HOUR);
     assert.equal(positions.at(-1).mode, 'flight');
+    assert.equal(h.container.dataset.trailFrameTime, String(10 * HOUR));
+    near(Number(h.container.dataset.trailEndLongitude), positions.at(-1).longitude);
+    near(Number(h.container.dataset.trailEndLatitude), positions.at(-1).latitude);
     h.container.dataset.mapScope = 'friends';
     h.container.dispatchEvent(new Event('map-scope-change'));
-    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'none'));
-    const writes = h.writes();
+    assert.equal(h.container.dataset.locationHistoryVisible, 'false');
+    const renderedTime = h.container.dataset.trailFrameTime;
     layer.setTime(12 * HOUR);
-    assert.equal(h.writes(), writes);
+    assert.equal(h.container.dataset.trailFrameTime, renderedTime, 'hidden history does not rebuild GPU snapshots');
     layer.setTime(null);
     assert.equal(layer.getPosition().historical, false);
     h.container.dataset.mapScope = 'personal';
     h.container.dispatchEvent(new Event('map-scope-change'));
-    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'visible'));
+    assert.equal(h.container.dataset.locationHistoryVisible, 'true');
+    assert.equal(h.container.dataset.trailFrameTime, 'current');
+    assert.equal(h.container.dataset.trailEndLongitude, '');
+    assert.equal(h.container.dataset.routePointCount, '0');
     // Republish All for consumers (location-sharing) that mounted after this layer.
     const count = positions.length; layer.setTime(null);
     assert.equal(positions.length, count + 1);
@@ -276,7 +330,7 @@ test('route layer publishes positions immediately, hides in Friends, restores cu
   assert.equal(h.sources.size, 0); assert.equal(h.layers.size, 0); assert.equal(h.handlers.size, 0);
 });
 
-test('creation hides routes and restores the latest scrubbed path with a final capped update', async t => {
+test('creation hides routes and restores the latest path in one synchronous snapshot', t => {
   let observerCallback, disconnected = false, creating = false;
   const originalObserver = globalThis.MutationObserver;
   globalThis.MutationObserver = class {
@@ -289,25 +343,48 @@ test('creation hides routes and restores the latest scrubbed path with a final c
   h.container.closest = () => ({ classList: { contains: name => name === 'creation-open' && creating } });
   const layer = createLocationHistoryLayer({ animate: false, controller: { map: h.map }, history: { samples } });
   try {
-    layer.setTime(8 * HOUR); layer.setTime(9 * HOUR); layer.setTime(10 * HOUR);
-    await new Promise(resolve => setTimeout(resolve, 45));
-    assert.equal(h.writes(), 2, 'three gesture frames coalesce into one final source write after initialization');
+    for (const time of [8 * HOUR, 9 * HOUR, 10 * HOUR]) {
+      layer.setTime(time);
+      assert.equal(h.container.dataset.trailFrameTime, String(time));
+      near(Number(h.container.dataset.trailEndLongitude), layer.getPosition().longitude);
+      near(Number(h.container.dataset.trailEndLatitude), layer.getPosition().latitude);
+    }
+    assert.equal(h.writes(), 0, 'no worker writes can lag or overtake the rendered dot');
     assert.ok(Number(h.container.dataset.routePointCount) > 2);
     assert.equal(h.container.dataset.locationHistoryMode, 'flight');
-    const route = [...h.sources.values()][0].data;
-    const end = route.features.at(-1).geometry.coordinates.at(-1);
-    near(end[0], layer.getPosition().longitude);
     creating = true; observerCallback();
-    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'none'));
-    const writes = h.writes(); layer.setTime(11 * HOUR);
-    await new Promise(resolve => setTimeout(resolve, 40));
-    assert.equal(h.writes(), writes);
+    assert.equal(h.container.dataset.locationHistoryVisible, 'false');
+    const renderedTime = h.container.dataset.trailFrameTime;
+    layer.setTime(11 * HOUR);
+    assert.equal(h.container.dataset.trailFrameTime, renderedTime);
     creating = false; observerCallback();
-    assert.ok([...h.layers.values()].filter(entry => entry.type !== 'custom').every(entry => entry.layout.visibility === 'visible'));
-    assert.ok(h.writes() > writes);
+    assert.equal(h.container.dataset.locationHistoryVisible, 'true');
+    assert.equal(h.container.dataset.trailFrameTime, String(11 * HOUR));
+    near(Number(h.container.dataset.trailEndLongitude), layer.getPosition().longitude);
+    near(Number(h.container.dataset.trailEndLatitude), layer.getPosition().latitude);
     layer.setTime(null);
     assert.equal(h.container.dataset.routePointCount, '0');
     assert.equal(h.container.dataset.locationHistoryTime, 'current');
   } finally { layer.destroy(); }
   assert.equal(disconnected, true);
+});
+
+test('every forward and reverse playback frame shares one exact path endpoint with its presented dot', () => {
+  const h = animatedRouteHarness();
+  try {
+    for (const target of [8 * HOUR, 13 * HOUR, 9 * HOUR]) {
+      h.layer.setTime(target);
+      for (let index = 0; index < 600 && h.frames.size; index++) {
+        h.step();
+        const point = h.layer.getPosition(), frame = h.snapshots.at(-1);
+        assert.equal(frame.trailFrameTime, String(point.timestamp));
+        near(Number(frame.trailEndLongitude), point.longitude);
+        near(Number(frame.trailEndLatitude), point.latitude);
+        assert.equal(frame.state.targetPosition.timestamp, target);
+        assert.equal(frame.state.settled, h.frames.size === 0);
+      }
+      assert.equal(h.frames.size, 0);
+      assert.equal(h.layer.getPosition().timestamp, target);
+    }
+  } finally { h.layer.destroy(); }
 });

@@ -13,6 +13,7 @@ import { initMemoryViewer } from './memory-viewer.js';
 import { createDemoLocationHistory } from './demo-location-history.js';
 import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
+import { createTravelCamera } from './travel-camera.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -23,14 +24,16 @@ let memoryViewer;
 let placeView;
 let timelineCameraPending = false;
 let locationHistoryLayer;
+let travelCamera;
+let timelineSunTime = null;
 const locationHistory = createDemoLocationHistory();
 const mapSegments = [...document.querySelectorAll('.map-segment')];
 
 function selectMapScope(scope, { focus = false } = {}) {
   const changed = mapScope !== scope;
-  if (changed) { timelineCameraPending = false; clearTimeout(restoreCameraTimer); memoryMap?.map.stop(); }
+  if (changed) { timelineCameraPending = false; travelCamera?.interrupt(); clearTimeout(restoreCameraTimer); memoryMap?.map.stop(); }
   mapScope = scope;
-  if (scope === 'friends') memoryMap?.setTimelineTime?.(null);
+  memoryMap?.setTimelineTime?.(scope === 'personal' ? timelineSunTime : null);
   memoryViewer?.close();
   timeline?.setVisible(scope === 'personal');
   $('#screen').dataset.mapScope = scope;
@@ -249,31 +252,23 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
   onClose() { timeline?.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open')); },
 });
 
-function followHistoryPosition(position) {
+function followHistoryPosition(position, playback = locationHistoryLayer?.getPlayback()) {
   if (!timelineCameraPending || !position || !memoryMap || mapScope !== 'personal'
     || $('#screen').classList.contains('creation-open') || $('#screen').dataset.view === 'place') return;
-  const map = memoryMap.map;
-  const center = map.getCenter();
-  if (Math.abs(center.lng - position.longitude) < .0000001 && Math.abs(center.lat - position.latitude) < .0000001) return;
-  // Follow the very same presented point as the blue dot on every input frame.
-  // Native center-only jumpTo compensates for globe latitude, preserving its
-  // apparent radius without starting competing ease animations on each frame.
-  map.jumpTo({ center: [position.longitude, position.latitude] }, { autoTilt: true, timelineFollow: true });
-}
-
-function timelineCamera() {
-  followHistoryPosition(locationHistoryLayer?.getPosition());
+  travelCamera?.follow(position, playback);
 }
 
 timeline = initTimeline($('#memory-timeline'), {
-  onScrub({ date, phase }) {
+  onScrub({ date, phase, scrubVelocity, interacting }) {
     if (mapScope === 'personal') {
       // The final interval travels from today's noon to the latest recorded
       // sample, so returning to All never teleports the location dot.
       const latestTime = locationHistory.samples.at(-1).timestamp;
       const time = date !== null && phase > -1
         ? Math.min(date, latestTime) + (latestTime - Math.min(date, latestTime)) * (phase + 1) : date;
-      locationHistoryLayer?.setTime(time);
+      timelineSunTime = time;
+      memoryMap?.setTimelineTime(time, { continuous: true });
+      locationHistoryLayer?.setTime(time, { scrubVelocity, interacting });
     }
   },
   onChange(date) {
@@ -282,7 +277,6 @@ timeline = initTimeline($('#memory-timeline'), {
     memoryViewer.close();
     memoryLayer.setDate(date);
   },
-  onSettle: timelineCamera,
 });
 timeline.setRange(locationHistory.startDate, locationHistory.endDate);
 for (const eventName of ['pointerdown', 'wheel', 'keydown', 'change']) {
@@ -456,6 +450,7 @@ const creationTray = initCreationTray({
   onOpen() {
     creationSession++;
     timelineCameraPending = false;
+    travelCamera?.interrupt();
     memoryLayer.setInteractive(false);
     clearTimeout(restoreCameraTimer);
     setPanel(null, { restoreFocus: false });
@@ -523,10 +518,12 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
+  travelCamera = createTravelCamera(memoryMap.map);
   placeView = createPlaceView($('#screen'), memoryMap.map);
   for (const eventName of ['pointerdown', 'wheel', 'keydown']) {
     memoryMap.map.getCanvasContainer().addEventListener(eventName, () => {
       timelineCameraPending = false;
+      travelCamera?.interrupt();
       clearTimeout(restoreCameraTimer);
     }, { capture: true, passive: true });
   }
@@ -548,10 +545,9 @@ try {
     try {
       locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
       locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
-        onPosition: position => {
+        onPosition: (position, playback) => {
           locationSharing.setSelfPosition(position);
-          if (mapScope === 'personal') memoryMap.setTimelineTime(position.historical ? position.timestamp : null);
-          followHistoryPosition(position);
+          followHistoryPosition(position, playback);
         } });
       locationHistoryLayer.setTime(null);
       timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
@@ -570,4 +566,4 @@ try {
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
 
-window.addEventListener('pagehide', () => { composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
+window.addEventListener('pagehide', () => { travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
