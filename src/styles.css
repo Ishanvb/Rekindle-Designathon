@@ -158,8 +158,8 @@ svg{display:block;pointer-events:none}
 .creation-pill--note{background:#e6e279}
 .creation-pill--audio{background:#990808}
 .creation-pill--video{background:#f4f2ef}
-/* The tapped row growing into its editor (creation.js expandFrom). */
-.creation-expand{position:absolute;inset:0;z-index:4;border-radius:28px;background:color-mix(in srgb,var(--expand-color,#94b6ef) 16%,#141416);pointer-events:none}
+/* A black shape growing out of the tapped pill into its editor (creation.js expandFrom). */
+.creation-expand{position:absolute;inset:0;z-index:4;background:#000;pointer-events:none}
 .selection-dot{height:5px;width:5px;margin-left:auto;margin-right:5px;border-radius:50%;background:currentColor;opacity:0;transition:opacity .2s}
 .creation-option[aria-pressed="true"] .selection-dot{opacity:1}
 .creation-dragging .map-surface,.creation-dragging .map-surface:before,.creation-dragging .map-surface:after,.creation-dragging #map,.creation-dragging .add-tray,.creation-dragging .creation-options,.creation-dragging .creation-option{transition:none}

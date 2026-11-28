@@ -139,23 +139,21 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
     }
   });
 
-  // Choosing a type: the tapped row grows quickly to fill the tray (tinted with its
-  // colour), then the editor fades in over it, so the row seems to open into it.
-  const EXPAND_MS = 240;
+  // Choosing a type: a black shape grows out of the tapped pill to fill the tray, on the
+  // tray's own curve, and the editor fades in as it lands.
+  const EXPAND_MS = 420;
   let expanding = false;
-  async function expandFrom(option) {
+  function expandFrom(option) {
     const trayBox = tray.getBoundingClientRect();
-    const row = option.getBoundingClientRect();
-    const pill = option.querySelector('.creation-pill');
+    const pill = (option.querySelector('.creation-pill') || option).getBoundingClientRect();
     const layer = document.createElement('div');
     layer.className = 'creation-expand';
     layer.setAttribute('aria-hidden', 'true');
-    if (pill) layer.style.setProperty('--expand-color', getComputedStyle(pill).backgroundColor);
     tray.append(layer);
-    const from = `inset(${row.top - trayBox.top}px ${trayBox.right - row.right}px ${trayBox.bottom - row.bottom}px ${row.left - trayBox.left}px round 18px)`;
-    await layer.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 28px)' }],
-      { duration: EXPAND_MS, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished.catch(() => {});
-    return layer;
+    const from = `inset(${pill.top - trayBox.top}px ${trayBox.right - pill.right}px ${trayBox.bottom - pill.bottom}px ${pill.left - trayBox.left}px round ${pill.height / 2}px)`;
+    const animation = layer.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 28px)' }],
+      { duration: EXPAND_MS, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
+    return { layer, landed: new Promise(resolve => setTimeout(resolve, EXPAND_MS * .62)), finished: animation.finished.catch(() => {}) };
   }
 
   for (const option of options) {
@@ -165,17 +163,18 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
       tray.dataset.memoryType = type;
       for (const item of options) item.setAttribute('aria-pressed', String(item === option));
       status.textContent = `${option.innerText.trim()} selected`;
-      let layer = null;
+      let grow = null;
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         expanding = true;
-        layer = await expandFrom(option);
+        grow = expandFrom(option);
+        await grow.landed;            // the shape has covered most of the tray: start the editor
         expanding = false;
-        if (!isOpen) { layer.remove(); return; }
+        if (!isOpen) { grow.layer.remove(); return; }
       }
       setEditor(true);
       onSelect?.(type);
-      layer?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' })
-        .finished.catch(() => {}).then(() => layer.remove());
+      if (grow) grow.finished.then(() => grow.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' })
+        .finished.catch(() => {}).then(() => grow.layer.remove()));
       tray.dispatchEvent(new CustomEvent('memory-type-select', {
         bubbles: true,
         detail: { type, scope: screen.dataset.mapScope },
