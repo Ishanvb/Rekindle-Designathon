@@ -255,7 +255,7 @@ Follow `docs/INTERACTIONS.md` for the latest behavior. Every calendar day/time i
 
 `src/memory-viewer.js` and `.css` provide a compact bottom card separate from the creation tray. `initMemoryViewer(container, { onOpen, onClose })` returns `show(memory, trigger)`, `close({ restoreFocus })` and `destroy()`.
 
-Overlapping memories form tactile stacks. Tapping a stack pans and zooms to create space; coincident locations fan out at street zoom. Only an individual tile reveals its photo, readable note, audio player or video, followed by place/date and Demo provenance when applicable. Native media controls require explicit playback; never autoplay. Closing, changing scope/date, or starting creation stops playback and dismisses detail. Preserve Escape, accessible naming and focus return. Build text with DOM text content or escape it; do not restore building icons as entry points. Full editing, deletion, sharing and durable media management remain future work.
+Overlapping memories form tactile stacks. Tapping a stack centres the group and zooms straight to the level where it splits into at least two groups (`splitZoom` in `src/memory-stacks.js`, verified against the final tilted camera); coincident locations fan out at street zoom. Only an individual tile reveals its photo, readable note, audio player or video, followed by place/date and Demo provenance when applicable. Native media controls require explicit playback; never autoplay. Closing, changing scope/date, or starting creation stops playback and dismisses detail. Preserve Escape, accessible naming and focus return. Build text with DOM text content or escape it; do not restore building icons as entry points. Full editing, deletion, sharing and durable media management remain future work.
 
 ---
 

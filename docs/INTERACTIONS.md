@@ -122,7 +122,7 @@ Show the seeded authentic photo/video tiles, supplemental demo note/audio tiles 
 
 ### Memory detail
 
-Overlapping memory tiles gather into tactile stacks. Tapping a stack pans and zooms to open space between its members; memories at the same coordinates fan out at street zoom. Only tapping an individual tile opens a compact bottom card with its content, place and experience date. Notes are readable; photos show their image; audio and video have explicit playback controls and never autoplay. Supplemental fixtures show Demo provenance. Close the card and stop playback when map scope changes, the timeline selects another date, or creation starts. Preserve focus return and Escape dismissal. The viewer uses the existing map and does not expose the removed building icons.
+Overlapping memory tiles gather into tactile stacks. Tapping a stack centres the group and zooms straight to the level where it breaks into at least two groups, so one tap always separates it (never a small zoom that needs a second tap); memories at the same coordinates fan out at street zoom. Only tapping an individual tile opens a compact bottom card with its content, place and experience date. Notes are readable; photos show their image; audio and video have explicit playback controls and never autoplay. Supplemental fixtures show Demo provenance. Close the card and stop playback when map scope changes, the timeline selects another date, or creation starts. Preserve focus return and Escape dismissal. The viewer uses the existing map and does not expose the removed building icons.
 
 ### Continuous daily timeline and demo location history
 

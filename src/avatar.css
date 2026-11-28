@@ -11,14 +11,6 @@
 .stick-avatar .ink .eye { fill: #000; stroke: none; }
 .stick-avatar .halo .eye { stroke: none; fill: none; }
 
-/* "You" on My Map: the figure stands on your position (feet on the point) with a soft
-   pulse on the ground, in place of the blue dot. */
-.loc-self-dot.has-avatar { width: 38px; height: 58px; }
-.loc-self-dot.has-avatar .loc-self-core { display: none; }
-.loc-self-dot.has-avatar .stick-avatar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: translateY(4px) scale(.85); transform-origin: 50% 100%; transition: opacity .2s, transform .35s var(--ease); filter: drop-shadow(0 2px 3px #0006); }
-.loc-self-dot.has-avatar.scope-visible .stick-avatar { opacity: 1; transform: none; }
-.loc-self-dot.has-avatar .loc-self-ripple { inset: auto 2px -5px; height: 10px; border-radius: 50%; background: #ffffff40; }
-
 /* Friends: the stick figure replaces the round avatar pin. */
 .loc-pin.has-avatar { width: 38px; height: 58px; filter: drop-shadow(0 2px 3px #0006); }
 .loc-pin.has-avatar .loc-avatar { inset: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
@@ -26,4 +18,3 @@
 /* Inside round cluster bubbles and the person sheet, the head alone reads best. */
 .loc-cluster-person .stick-avatar,
 .loc-head-avatar .stick-avatar { width: 88%; height: 88%; margin: auto; }
-@media (prefers-reduced-motion: reduce) { .loc-self-dot.has-avatar .stick-avatar { transition: none; } }

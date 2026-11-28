@@ -74,7 +74,12 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   // ----- Markers -----
   // Everyone is a stick figure whose head is their profile picture (src/avatar.js).
   // `variant: 'head'` fits round spaces: cluster bubbles and the person sheet.
+  // You keep your original look (round pin with your photo/icon); friends are stick figures.
   function avatarHtml(person, variant = 'full') {
+    if (person.self) {
+      if (person.photo) return `<img src="${escapeHtml(person.photo)}" alt="" />`;
+      return '<span class="icon icon-user" aria-hidden="true"></span>';
+    }
     return avatarSvg({ hair: hairFor(person), variant });
   }
 
@@ -96,11 +101,11 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   }
 
   for (const person of people) {
-    const element = createLocationMarkerElement(person, { avatar: true });
+    const element = createLocationMarkerElement(person, { avatar: !person.self });
     element.addEventListener('click', event => { event.stopPropagation(); select(person); });
     element.inert = !inFriendsScope();
     element.classList.toggle('scope-visible', inFriendsScope());
-    const marker = new MarkerClass({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]);
+    const marker = new MarkerClass({ element, anchor: person.self ? 'center' : 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]);
     if (friendsMounted) marker.addTo(map);
     markers.set(person.id, marker);
     renderMarker(person);

@@ -1,4 +1,4 @@
-import { groupMemoryPoints, memoryFanOffsets, facesCamera } from './memory-stacks.js';
+import { groupMemoryPoints, memoryFanOffsets, facesCamera, splitZoom } from './memory-stacks.js';
 import { distanceMeters } from './location-model.js';
 import { viewForZoom } from './tilt.js';
 
@@ -186,18 +186,37 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
     return [...members].sort((a, b) => rank(a) - rank(b));
   }
 
+  // One tap always separates a stack: zoom straight to the level where it
+  // breaks into at least two groups (never a small step that needs a second
+  // tap). Memories at the same spot can't be split by zooming, so they fan out.
   function openStack(members) {
     if (!interactive || !mapContext) return;
     const map = mapContext.controller.map;
-    const first = members[0].memory.location;
-    // Anchor on a real member, not a projected average that may lie in space.
+    const coords = members.map(record => [record.memory.location.longitude, record.memory.location.latitude]);
+    const fromZoom = map.getZoom(), bearing = map.getBearing();
+    const samePlace = members.every(record => distanceMeters(members[0].memory.location, record.memory.location) < 25);
+    // Centre on the middle of the group so every piece lands in view; a
+    // same-place stack anchors on a real member rather than a projected average.
+    const origin = coords[0][0];
+    const lngs = coords.map(coord => origin + ((coord[0] - origin + 540) % 360 - 180)), lats = coords.map(coord => coord[1]);
+    const center = samePlace ? coords[0]
+      : [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2];
+    let target = Math.min(17.5, fromZoom + 2.8);
+    map.stop();
+    if (!samePlace) {
+      target = splitZoom(coords.map(coord => map.project(coord)), fromZoom);
+      // Compensate analytically for the final pitch instead of moving the real
+      // camera through up to eight preview positions (which emits tile/events).
+      const fromPitch = map.getPitch() * Math.PI / 180;
+      const toPitch = viewForZoom({ zoom: target, fromZoom, bearing }).pitch * Math.PI / 180;
+      target += Math.max(0, Math.log2(Math.max(.25, Math.cos(fromPitch)) / Math.max(.25, Math.cos(toPitch))));
+    }
     expandedIds = new Set(members.map(record => record.key));
     clusterDirty = true;
-    expansionZoom = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), Math.min(17.5, map.getZoom() + 2.8)));
+    expansionZoom = Math.min(map.getMaxZoom(), Math.max(fromZoom, target));
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.stop();
-    map.easeTo({ center: [first.longitude, first.latitude], zoom: expansionZoom,
-      ...viewForZoom({ zoom: expansionZoom, fromZoom: map.getZoom(), bearing: map.getBearing() }),
+    map.easeTo({ center, zoom: expansionZoom,
+      ...viewForZoom({ zoom: expansionZoom, fromZoom, bearing }),
       duration: reduced ? 0 : 680, essential: false }, { memoryStack: true, autoTilt: true });
     updateClusters();
   }
