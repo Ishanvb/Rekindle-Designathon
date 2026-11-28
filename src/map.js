@@ -31,7 +31,7 @@ export function createMemoryMap(container) {
       return { url };
     },
   });
-  map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  map.addControl(new AttributionControl({ compact: true, customAttribution: '<a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon search</a>' }), 'bottom-right');
   // Keep credits behind the info button from the first frame. Marking compact
   // now also prevents the SDK expanding them when source metadata first arrives.
   const attribution = container.querySelector('.maplibregl-ctrl-attrib');

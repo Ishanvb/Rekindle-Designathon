@@ -196,6 +196,34 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Team review needed:** the privacy model for real sharing (consent, who sees what, retention, background updates) is not designed yet and should be agreed before any real location data is used.
 
+## 2026-11-28 — Location selection, editable dates and continuous placement
+
+**Confirmed latest direction:** provide substantially more photos to scroll, then make the sequence media → Location → Choose location → final review → Add memory. Final review shows content, place and an editable experience date. The clear upper map accepts pan gestures during Location and locks them during final review; Back/Edit location reopens placement. A white dot with a white pill/black place name replaces the image draft marker. Confirmed map memories still use content tiles.
+
+**Provisional implementation:** 32 distinct licensed stock photos plus the existing three clips, with illustrative `experienceDate`/`dateSource: 'demo'` metadata. User edits mark the date as user supplied; `addedAt` separately records session addition time. No EXIF detection is implied. Eshan’s authentic-media replacement remains deferred under the previous user instruction.
+
+**Provisional implementation:** Photon public OpenStreetMap-based search/reverse geocoding, with 700ms query debounce, throttled reverse lookup after map movement, cancellation/cache/timeout handling and a map-label fallback. Queries and chosen coordinates go to Photon; media and note content remain local. Credit stays with existing map attribution. This is not device geolocation or a backend memory upload.
+
+**Superseded motion:** replace the 2.7-second central hold/turn/drop with one continuous approximately 1.5-second arc and spring settling, without a spin or held pose. Reduced motion removes travel. Audio now uses thick rounded red capsules of real amplitude history with a time ruler and tactile controls. Gallery viewport clipping and solid-backed fades prevent image leakage into fixed chrome. Preserve no-hover behavior and minimal copy.
+
+This entry records the implementation direction; new end-to-end verification is tracked separately. Earlier decisions remain historical context.
+
+## 2026-11-28 — Team map merge and authentic-first creation library
+
+**Merged direction:** retain the team’s natural globe/cartoon city, real-time sunlight, sky, automatic zoom tilt, place miniatures and city grouping alongside the latest Location/date creation sequence and no-hover UI. `src/places.js` remains the City/Place registry; Photon moves to `src/geocoder.js` to avoid a name collision. Existing building-detail/timeline/plane-flight plans are not claims of completed screens.
+
+**Content now available:** authentic team files in `assets/memories/`, mapped in `CLAUDE.md`, supersede the earlier missing-source/deferred-import status. The gallery presents 12 authentic photos/two videos before the 32 supplemental stock photos/three clips. Authentic dates were not supplied: show Add date and disable Add memory until a date is entered. Do not invent dates or copy stock metadata onto authentic memories. Notes/audio created now may default to today; `addedAt` stays separate.
+
+**Boundary:** static place markers and session-created memory tiles coexist. Only the latter disappear on reload. There is no backend sharing or durable saving. Combined map/creation/media verification is required after the merge; prior branch results do not establish it.
+
+## 2026-11-28 — Automatic dates and the populated personal map
+
+**Confirmed latest user direction:** use a photo’s available capture-date metadata automatically; when it is missing, default to the current local upload/add day. Keep the date editable and remove the Add date prerequisite. Mark the fallback `dateSource: 'upload-day'`; it is not evidence of the original historical date. Preserve `experienceDate` separately from `addedAt`. This supersedes the earlier unknown-date gate, whose decision remains historical above.
+
+**Confirmed default content:** show all 14 authentic team media assets on the private personal map at their team-assigned coordinates, then let the user add new memories. Do not seed supplemental stock or invent a collection. These authentic fixtures restore on reload; new session additions and recordings clear. The static miniature/place layer remains separate.
+
+Metadata extraction and the populated-map behavior require combined verification; do not imply device-library access, automatic GPS extraction, persistent saving or sharing.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -203,8 +231,8 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
-| Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
-| Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
+| Media source and save behavior | 32 demo photos, three clips, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
 | Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |

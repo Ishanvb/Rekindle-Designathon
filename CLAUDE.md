@@ -8,17 +8,21 @@
 - **This file** owns the *build*: tech stack, module boundaries, map + flight implementation, the miniature rendering pipeline, media rules, **which photo belongs to which place**, team workflow and the demo checklist. It wins on those topics.
 - If you change a decision here, also log it in `docs/DECISIONS.md` and tell the team.
 
-Status: **v3 (2026-11-28, ~12:15)**: aligned with the code on `main` at `d7f2670`. Deadline ≈ 16:00–16:30 today. `TODO` = needs a team answer.
+Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md`/interaction contracts supersede older planned implementation notes below. Place/media mapping in §5 remains the content reference. `TODO` means unresolved. Capture-date metadata is used when available; missing dates fall back to the current local upload/add day and remain editable.
 
 ---
 
 ## 1. Starting point and what we're adding
 
-**What's on `main` now:** a phone-frame shell (`index.html`, `src/app.js`, `src/styles.css`) with one persistent **MapLibre GL JS 6.20 globe** (`src/map.js`). It uses a custom style (`assets/map-style.json`) with OpenFreeMap vectors, Mapzen relief and hillshade, an atmosphere shader, Allo labels and real 3D building extrusions at zoom 14+, and it goes continuously from globe to street. Other files: `src/camera.js` (coordinate validation, reduced motion), `src/model.js` (calendar helpers only), the glass "Your map" selector and the profile panel. **There are no memories, trays, timeline or media yet.** The earlier schematic map, `sheet()` tray, timeline ruler and stock fixtures were removed in `8f45b76`. Don't resurrect them from history. Build the new modules below against the current map.
+**Current merged foundation:** one persistent MapLibre globe with natural day/cartoon-city styling, a retained dark night style, real-time sunlight/night shading, sky effects, automatic zoom tilt, footprint-aware place miniatures and city grouping. The phone also has My Map / Friends, the teammate’s profile/account prototype, and working photo/note/audio/video creation modules. Those flows proceed through Location search, Choose location, final place/date review and session-only Add. The actual merged behavior must be verified after integration.
+
+**Keep the module names distinct:** `src/places.js` is the static City/Place/render registry; `src/geocoder.js` is the Photon forward/reverse service client. `src/memory-composer.js` owns creation stages, `src/creation.js` owns the lift, `src/memory-layer.js` owns session tiles, and `src/audio-recorder.js` owns explicit local capture. There is already an add tray; §9 describes a separate planned building-detail tray.
+
+**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Capture-date metadata supplies authentic dates where available; otherwise use the current local day with `dateSource: 'upload-day'`, without blocking Add. Never copy illustrative stock dates onto authentic media. The current 12 JPEGs have no retained EXIF capture date and the two MP4s have no explicit capture-date tag, so all 14 currently use the upload-day fallback. Existing stock dates remain labelled demo. My Map initially seeds all 14 authentic media items at their assigned coordinates; supplemental stock remains gallery-only. The 14 fixtures restore on reload, while new session additions clear. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
 
 **Extend this. Don't rewrite it.** Keep the globe style, the glass controls and the wheel/zoom handling.
 
-The demo is a real person's last few weeks: **Toronto → Waterloo → Barcelona → New Delhi**. What we're adding:
+The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact historical dates are verified only where capture metadata or the team supplies them; upload-day fallbacks are not historical evidence. Place markers/city grouping exist. Building detail, a dated timeline and plane flights below are still planned:
 
 1. **Places shown as miniature renderings.** Each visited place appears on the map as a small AI-made architectural miniature of its building (style reference: https://www.pengzhe.ng/c/2026-06-09-soma-apartment-tour). The place's memories (photo, video, audio, note) peek out behind it as a small stack. At globe/region zoom, each city's places gather into one stack.
 2. **Plane flight between cities.** On the daily timeline, when the newly selected day's places are in a different city from the one in view, the camera pulls out to the globe, a small plane flies along a great-circle arc, then the camera settles on the new city.
@@ -26,7 +30,7 @@ The demo is a real person's last few weeks: **Toronto → Waterloo → Barcelona
 4. **Daily timeline.** Opt-in, individual days, as in `docs/INTERACTIONS.md`.
 5. **(Stretch) Live miniature generation** from a new photo, presenter only.
 
-All four are logged in `docs/DECISIONS.md` (2026-11-28 "Demo build" entry).
+These team targets are logged in `docs/DECISIONS.md` (2026-11-28 "Demo build" entry).
 
 ---
 
@@ -38,11 +42,11 @@ All four are logged in `docs/DECISIONS.md` (2026-11-28 "Demo build" entry).
 | Map | **MapLibre GL JS 6.20.0**, globe projection | Pinned in `package.json`/`package-lock.json`. `scripts/vendor.mjs` copies the ESM build, worker and CSS into **gitignored** `assets/vendor/` on `predev`/`prebuild`. **Run `npm ci` after cloning.** Don't commit `assets/vendor/`. |
 | Styles | **Day: `assets/map-style.json`** (natural green/blue). **Night: `assets/map-style-night.json`** (Raghav's dark style). Both derive from OpenFreeMap Liberty | Area names only, no street names. Plain 3D building boxes at street zoom. Allo Medium labels. Time-of-day switching is pending in `src/map.js`. Coordinate style edits with the map owner. The day style must pass `tests/camera.test.js`. |
 | Space backdrop | `src/sky.js` + the "Globe backdrop" section of `src/styles.css` | Twinkling stars and an atmospheric glow sized to the globe's real on-screen radius. Fades out by zoom ~5.5. Still under reduced motion. |
-| Live services | `tiles.openfreemap.org` (vectors, glyphs, sprites), `s3.amazonaws.com/elevation-tiles-prod` (relief) | No API keys. Internet required. |
+| Live services | OpenFreeMap vectors, Mapzen relief and Photon public geocoding | No API keys. Photon receives queries/selected coordinates, not media. Internet required. |
 | Miniatures | **Pre-rendered transparent WebP sprites in MapLibre HTML `Marker`s** | See §7. No three.js or glTF. |
 | Plane arc | `greatCircle()` + `bearing()` helpers in `src/model.js`, a GeoJSON line source plus a plane `Marker` | No Turf dependency. Unit-tested in `tests/`. |
 | Animation | MapLibre `flyTo`/`fitBounds` + `requestAnimationFrame` for the plane | Interruptible. Respects `prefers-reduced-motion`. |
-| Data | Static fixtures in `src/places.js` (new) | No backend. |
+| Data | Static City/Place registry in `src/places.js`; creation library in `src/demo-library.js`; Photon in `src/geocoder.js` | No backend; creation additions are session-only. |
 | Media | Static files under `assets/memories/` and `assets/renders/` | See §6. |
 | Hosting | **Vercel**, framework preset "Other", install `npm ci`, build `npm run build`, output `dist` | `prebuild` vendors MapLibre automatically. Auto-deploys from `main`. The QR code points at the production URL. |
 | Commands | `npm ci` · `npm run dev` · `npm run check` · `npm test` · `npm run build` | **Node 22+** (Vercel no longer builds on Node 20). Add every new `src/*.js` to the `check` script. |
@@ -69,7 +73,7 @@ Each person owns their files. Coordinate before editing someone else's. Shared: 
 
 ## 4. Data model (build against this)
 
-This follows the conceptual schema in `docs/ENGINEERING.md` (memories keep `experiencedOn` separate from `createdAt`) and adds a **Place** entity for the buildings.
+This is the proposed persistent/team memory schema, not proof of a populated timeline. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; use available capture metadata for experienceDate, else the current local day labelled upload-day; addedAt remains an independent addition timestamp. Dates in the example below illustrate shape only.
 
 ```js
 // Place = a building on the map, shown as a miniature
@@ -110,7 +114,7 @@ This follows the conceptual schema in `docs/ENGINEERING.md` (memories keep `expe
 
 ## 5. Places ↔ photos (content source of truth)
 
-Original filenames are as uploaded. Coordinates are approximate: **verify in Google Maps** (right-click → copy coordinates). **All dates are TODO.**
+Original filenames are as uploaded. Coordinates are approximate: **verify in Google Maps** (right-click → copy coordinates). **Date rule:** use available capture-date metadata, otherwise today’s local upload/add day with `dateSource: 'upload-day'`. Dates stay editable and are not a prerequisite question. Do not treat the fallback as a verified historical capture date.
 
 ### Toronto
 | Place id | Name | Media (original → repo path) | Approx lat, lng |
@@ -176,7 +180,7 @@ The miniatures are **pre-rendered images**, placed as **MapLibre HTML `Marker`s*
 | MapLibre `fill-extrusion` of the real footprint | Used for the plain boxes of *all* buildings, but it can't show the signage and facade character the miniature reference relies on. |
 | Symbol layer with `addImage` sprites | GPU-cheap, but harder to make tappable, focusable, stacked and animated. Accessibility suffers. |
 
-**HTML markers win because:** there are only about 14 places, so DOM cost is trivial. Each marker is a real `<button>` (keyboard focus, accessible name, tap → tray). CSS handles the stack rotation, hover/press states and reduced motion. The AI image carries the "tiny architectural model" look, and they stand out from the plain, detail-free 3D building boxes around them (DECISIONS, "Day/night globes").
+**HTML markers win because:** there are only about 14 places, so DOM cost is trivial. Each marker is a real `<button>` (keyboard focus, accessible name, tap → tray). CSS handles stack rotation, press/focus states and reduced motion. No hover effects. The AI image carries the "tiny architectural model" look, and they stand out from the plain, detail-free 3D building boxes around them (DECISIONS, "Day/night globes").
 
 **Marker settings:**
 - `anchor: 'bottom'`, `pitchAlignment: 'viewport'`, `rotationAlignment: 'viewport'`: the sprite always faces the camera like a billboard and its base sits on the coordinate. A 3/4 render already shows depth, so it must not be flattened onto the tilted ground.
@@ -251,13 +255,13 @@ Follow `docs/INTERACTIONS.md` for timeline behaviour (opt-in, **individual days 
 - **Empty days:** keep the camera where it is and show a small "quiet day" message.
 - **Reduced motion:** no flight and no arc animation. Jump straight to the new bounds (`duration: 0`).
 - **Timeline + markers:** while the timeline is active, places without a memory on the selected day are dimmed (`opacity .25`, not removed), and markers for that day's places are emphasised. Exiting restores everything.
-- **Map selector:** keep "Your map" as the only real map. Don't add fake friend or group maps (DECISIONS).
+- **Map selector:** keep "My Map" as the personal scope and Friends empty. Don't add fake friend or group maps (DECISIONS).
 
 ---
 
 ## 9. Building detail tray
 
-No tray exists in the current code. Build **one reusable tray** in `src/tray.js`: a bottom sheet inside `#screen` using the existing glass tokens. It needs a title, a close button, Escape and backdrop dismiss, focus moved in on open, focus contained, focus returned to the opener, and `inert` on the background controls. Reuse the patterns in `setPanel()` in `src/app.js`. The map stays visible above it, and stays pannable when the sheet is at half height.
+The creation tray already exists. A building-detail tray is still planned; build **one reusable detail tray** in `src/tray.js`: a bottom sheet inside `#screen` using the existing glass tokens. It needs a title, a close button, Escape and backdrop dismiss, focus moved in on open, focus contained, focus returned to the opener, and `inert` on the background controls. Reuse the patterns in `setPanel()` in `src/app.js`. The map stays visible above it, and stays pannable when the sheet is at half height.
 
 `src/detail.js` fills it with: the miniature large at the top (720 px variant from the manifest) → name, city, date(s) → memories in date order (photo tap-to-enlarge, inline video with poster, audio player with duration, journal text). Escape all fixture text with `escapeHTML` when building HTML strings.
 
@@ -275,7 +279,7 @@ No tray exists in the current code. Build **one reusable tray** in `src/tray.js`
 
 ## 11. Open questions (answer → update §5 and DECISIONS)
 
-1. **Dates** for every place, and the city order (assumed Toronto/Waterloo → Barcelona → Delhi).
+1. Confirm any historical dates not recoverable from capture metadata and the actual city order. The working prototype already uses editable upload-day fallbacks; this does not block creation.
 2. `Dehli_Mall.JPG` shows dinner at Daryaganj: was that inside DLF Emporio?
 3. ~~Glen Baillie, sizzler photo, missing locations~~ Resolved 11:40: both photos stay at their named places. Addresses found; coordinates still need a Google Maps check.
 4. Team names (§3), Vercel account owner.

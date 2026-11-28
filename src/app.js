@@ -3,6 +3,9 @@ import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
 import { initLocationSharing } from './location.js';
 let locationSharing;
+import { reversePlace } from './geocoder.js';
+import { demoPhotos, demoVideos } from './demo-library.js';
+import { resolveMediaDate } from './media-metadata.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -205,13 +208,88 @@ let paddingFrame = 0;
 let splitSettlesAt = 0;
 let creationSession = 0;
 let restoreCameraTimer = 0;
+let draftLocation = null;
+let previewFlying = false;
+let reviewLocked = false;
+let lookupTimer = 0;
+let lookupController = null;
+let lookupVersion = 0;
+let lastLookupAt = 0;
 const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen') });
 
-function selectedLocation(original) {
+function samePlace(a, b) {
+  return a && b && Math.abs(a.longitude - b.longitude) < .00002 && Math.abs(a.latitude - b.latitude) < .00002;
+}
+
+function mapPoint() {
   const center = memoryMap?.map.getCenter();
-  if (!center) return { longitude: -79.389, latitude: 43.649, placeName: 'Toronto' };
-  const unchanged = original && Math.abs(center.lng - original.longitude) < .0002 && Math.abs(center.lat - original.latitude) < .0002;
-  return { longitude: center.lng, latitude: center.lat, placeName: unchanged ? original.placeName : 'Selected location' };
+  return center ? { longitude: center.lng, latitude: center.lat } : { longitude: -79.389, latitude: 43.649 };
+}
+
+function mapPlaceName() {
+  const map = memoryMap?.map;
+  if (!map?.isStyleLoaded()) return 'Map location';
+  const center = map.project(map.getCenter());
+  const features = map.queryRenderedFeatures([[center.x - 22, center.y - 22], [center.x + 22, center.y + 22]])
+    .filter(feature => feature.layer.type === 'symbol');
+  for (const feature of features) {
+    const name = feature.properties['name:en'] || feature.properties.name_en || feature.properties.name;
+    if (name) return name;
+  }
+  return 'Map location';
+}
+
+function selectedLocation(original) {
+  const point = mapPoint();
+  const known = samePlace(point, draftLocation) ? draftLocation : samePlace(point, original) ? original : null;
+  return { ...(known || { placeName: mapPlaceName(), nameSource: 'map' }), ...point };
+}
+
+function clearLocationLookup() {
+  clearTimeout(lookupTimer);
+  lookupController?.abort();
+  lookupController = null;
+  lookupVersion++;
+}
+
+function displayDraftLocation(location, options) {
+  draftLocation = location;
+  memoryLayer.updateDraftLocation(location);
+  composer.updateLocation(location, options);
+}
+
+async function resolveDraftLocation(location) {
+  clearLocationLookup();
+  const request = lookupVersion;
+  const preview = previewGeneration;
+  lookupController = new AbortController();
+  const signal = lookupController.signal;
+  try {
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, 1100 - (performance.now() - lastLookupAt))));
+    if (signal.aborted || request !== lookupVersion) return null;
+    lastLookupAt = performance.now();
+    const resolved = await reversePlace(location, { zoom: memoryMap.map.getZoom(), signal });
+    if (request !== lookupVersion || preview !== previewGeneration || reviewLocked) return null;
+    const result = resolved || location;
+    displayDraftLocation(result);
+    return result;
+  } catch {
+    if (signal.aborted || request !== lookupVersion || preview !== previewGeneration || reviewLocked) return null;
+    displayDraftLocation(location);
+    return location;
+  }
+}
+
+function queueLocationLookup() {
+  if (!previewMemory || previewFlying || reviewLocked || performance.now() < splitSettlesAt) return;
+  const point = selectedLocation();
+  if (samePlace(point, draftLocation) && ['photon', 'team'].includes(draftLocation?.nameSource)) {
+    displayDraftLocation(point);
+    return;
+  }
+  clearLocationLookup();
+  displayDraftLocation(point, { pending: true });
+  lookupTimer = setTimeout(() => { void resolveDraftLocation(point); }, 650);
 }
 
 // Keep the geographic center in the visible upper slice while the full-size
@@ -228,7 +306,10 @@ function syncSplitCamera() {
     $('#screen').style.setProperty('--creation-visible-bottom', `${844 * scale - lift}px`);
     if (memoryMap && Math.abs(memoryMap.map.getPadding().top - top) > .1) memoryMap.map.setPadding({ top, bottom: 0, left: 0, right: 0 });
     if (performance.now() - started < 650) paddingFrame = requestAnimationFrame(tick);
-    else paddingFrame = 0;
+    else {
+      paddingFrame = 0;
+      queueLocationLookup();
+    }
   }
   paddingFrame = requestAnimationFrame(tick);
 }
@@ -236,29 +317,52 @@ function syncSplitCamera() {
 const composer = initMemoryComposer($('#memory-composer'), {
   onBack: () => creationTray.showChoices(),
   onClose: options => creationTray.close(options),
-  onClearPreview() { previewGeneration++; previewMemory = null; memoryLayer.clearDraft(); memoryMap?.map.stop(); },
+  onClearPreview() {
+    previewGeneration++; previewMemory = null; previewFlying = false; reviewLocked = false;
+    clearLocationLookup(); draftLocation = null; memoryLayer.clearDraft(); memoryMap?.map.stop();
+    $('#map-surface').inert = false;
+  },
+  onReview(memory) {
+    reviewLocked = true;
+    clearLocationLookup();
+    memoryMap?.map.stop();
+    displayDraftLocation(memory.location);
+    $('#map-surface').inert = true;
+  },
   getLocation: selectedLocation,
   async onPreview(memory) {
     const current = ++previewGeneration;
     previewMemory = memory;
+    previewFlying = true;
+    reviewLocked = false;
+    clearLocationLookup();
+    $('#map-surface').inert = false;
     if (!memoryMap) throw new Error('Map unavailable');
     await memoryMap.ready;
     if (current !== previewGeneration) return;
     memoryLayer.showDraft(memory);
+    draftLocation = memory.location;
     // Let the split settle before flying, so camera padding and flight never
     // compete. A Back/Cancel invalidates this pending transition immediately.
     await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
     if (current !== previewGeneration) return;
     const map = memoryMap.map;
-    if (memory.locationSource === 'demo') {
+    if (!samePlace(mapPoint(), memory.location)) {
       map.stop();
       await new Promise(resolve => {
         map.once('moveend', resolve);
-        map.flyTo({ center: [memory.location.longitude, memory.location.latitude], zoom: 14.2,
-          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false });
+        map.flyTo({ center: [memory.location.longitude, memory.location.latitude], zoom: memory.location.zoom || 14.2,
+          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false }, { autoTilt: true });
       });
     }
-    if (current === previewGeneration) composer.updateLocation(selectedLocation(memory.location));
+    if (current !== previewGeneration) return;
+    previewFlying = false;
+    const point = selectedLocation(memory.location);
+    if (samePlace(point, memory.location) && ['photon', 'team'].includes(memory.location.nameSource)) {
+      displayDraftLocation(point);
+      return point;
+    }
+    return resolveDraftLocation(point);
   },
   async onAdd(memory, origin) {
     creationTray.setBusy(true);
@@ -333,9 +437,17 @@ try {
   memoryMap = createMemoryMap($('#map'));
   import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
   memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
-  memoryMap.map.on('moveend', () => {
-    if (previewMemory) composer.updateLocation(selectedLocation(previewMemory.location));
+  memoryMap.ready.then(async () => {
+    const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
+      .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
+    await memoryLayer.seed(collection);
+  }).catch(error => console.warn('Memory collection unavailable:', error));
+  memoryMap.map.on('movestart', event => {
+    if (!previewMemory || previewFlying || reviewLocked || (performance.now() < splitSettlesAt && !event.originalEvent)) return;
+    clearLocationLookup();
+    composer.updateLocation(selectedLocation(), { pending: true });
   });
+  memoryMap.map.on('moveend', queueLocationLookup);
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
     try {
