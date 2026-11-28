@@ -1,4 +1,6 @@
 import { initCreationTray, SHEET_MS, sheetEase } from './creation.js';
+import { PROFILE } from './profile.js';
+import { DEMO_FRIENDS } from './demo-friends.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
 import { createPlaceView } from './place/place.js';
@@ -91,9 +93,11 @@ $('#profile-button').addEventListener('click', () => setPanel(openPanel === 'pro
 // Profile photo: the avatar opens a photo screen (take, choose, remove). The image
 // is kept locally for this session only; nothing is uploaded or saved.
 let profilePhotoUrl;
+let profilePhotoIsObjectUrl = false;
 function setProfilePhoto(file) {
-  if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
-  profilePhotoUrl = file ? URL.createObjectURL(file) : null;
+  if (profilePhotoUrl && profilePhotoIsObjectUrl) URL.revokeObjectURL(profilePhotoUrl);
+  profilePhotoIsObjectUrl = file instanceof Blob;
+  profilePhotoUrl = !file ? null : typeof file === 'string' ? file : URL.createObjectURL(file);
   for (const image of [$('#profile-photo-image'), $('#photo-preview-image')]) {
     image.hidden = !profilePhotoUrl;
     if (profilePhotoUrl) image.src = profilePhotoUrl; else image.removeAttribute('src');
@@ -117,6 +121,35 @@ for (const input of [$('#photo-camera-input'), $('#photo-library-input')]) {
   });
 }
 $('#photo-remove').addEventListener('click', () => { setProfilePhoto(null); profileBack(); });
+// The app's user and friends (src/profile.js, src/demo-friends.js): name, username and
+// photo prefilled; the Friends screen lists the friends instead of an empty state.
+$('#profile-name').textContent = PROFILE.name;
+$('#profile-username').textContent = `@${PROFILE.username}`;
+setProfilePhoto(PROFILE.photo);
+$('[data-profile-action="manage-friends"] .row-value').textContent = String(DEMO_FRIENDS.length);
+{
+  const view = document.querySelector('.profile-view[data-view="manage-friends"]');
+  const empty = view.querySelector('.view-empty');
+  const list = document.createElement('div');
+  list.className = 'profile-group friend-list';
+  for (const friend of DEMO_FRIENDS) {
+    const row = document.createElement('div');
+    row.className = 'profile-row friend-row';
+    row.style.setProperty('--tint', friend.color);
+    const photo = document.createElement('img');
+    photo.className = 'friend-photo';
+    photo.src = friend.photo;
+    photo.alt = '';
+    const text = document.createElement('span');
+    text.className = 'row-label';
+    text.innerHTML = '<span class="friend-name"></span><span class="friend-username"></span>';
+    text.querySelector('.friend-name').textContent = friend.name;
+    text.querySelector('.friend-username').textContent = `@${friend.username}`;
+    row.append(photo, text);
+    list.append(row);
+  }
+  if (DEMO_FRIENDS.length) empty.replaceWith(list);
+}
 // Profile sub-screens. Views slide within the card and the card's height eases to
 // the new view. A small stack lets Back return to wherever a view was opened from.
 const profileViews = new Map([...document.querySelectorAll('.profile-view')].map(view => [view.dataset.view, view]));

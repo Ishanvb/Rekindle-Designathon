@@ -454,6 +454,13 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Confirmed (user):** the blue dot follows the same media (`src/trip-history.js`): it stands where each memory is at its time, flies Toronto → Barcelona → India → Toronto, drives to Waterloo, and visits the registered places during the matching stay so place fixtures keep their positions. This replaces Raghav's fictional itinerary in `app.js` (`src/demo-location-history.js` is kept, unused). Movement between memories is interpolated, not a GPS trace.
 - Consent: several photos show friends' faces; get their OK before the public QR demo.
 
+## 2026-11-28 — The app's user is Ishan; friends are Raghav, Owen and Stephen
+
+- **Confirmed (user):** the profile card is prefilled for Ishan Bhavsar (@ishanvb) with his photo (`src/profile.js`, `assets/profiles/`); the photo can still be changed or removed for the session.
+- **Confirmed (user):** the demo friends Maya/Jordan/Priya/Sam are replaced by the team: Raghav, Owen and Stephen, with their own profile photos and a distinct ring colour each (you blue, Raghav orange, Owen green, Stephen purple). Manage friends lists them. This supersedes "do not invent people" for these three; they are real teammates who supplied their photos.
+- All four are placed in Kitchener-Waterloo (you at STC, Raghav at Waterloo Park, Owen uptown Waterloo, Stephen Victoria Park, Kitchener). Their locations remain demo data (still tagged Demo); no real location sharing exists.
+- Original photos stay in the gitignored `ProfilePick/`; committed copies are 400 px square crops with metadata stripped.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
