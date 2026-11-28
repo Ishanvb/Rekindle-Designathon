@@ -5,6 +5,9 @@ import { DEMO_FRIENDS } from './demo-friends.js';
 import { searchPlaces } from './geocoder.js';
 import { resolveMediaDate } from './media-metadata.js';
 import { localToday, isCalendarDate } from './model.js';
+import { PLACES } from './places.js';
+
+const NOTE_PLACE = PLACES.find(place => place.id === 'stc-waterloo');
 
 const titles = { photo: 'Photo', note: 'Note', audio: 'Audio', video: 'Video' };
 const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -151,7 +154,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     const body = shell('Note', backToChoices);
     body.classList.add('composer-note-body');
     let mentions = [];
-    const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), ...(mentions.length ? { mentions } : {}), location: getLocation(), experienceDate: localToday(), dateSource: 'user' }));
+    const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), ...(mentions.length ? { mentions } : {}), location: { longitude: NOTE_PLACE.longitude, latitude: NOTE_PLACE.latitude, placeName: NOTE_PLACE.name, context: 'University of Waterloo', nameSource: 'team' }, experienceDate: localToday(), dateSource: 'user' }));
     next.disabled = !noteText.trim();
     const editor = mountNoteEditor(body, {
       value: noteText,

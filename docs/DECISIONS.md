@@ -555,3 +555,7 @@ Friends retains the timeline with separate dated histories for Raghav, Owen and 
 Avatar grouping uses real geographic proximity (all members within 15m), never screen overlap or zoom. Different campus locations stay separate at every zoom. Small screen offsets and short static position anchors keep separate avatars readable; they do not merge them into a shared group or imply travel paths. Actual colocated groups keep the pair/triangle/square treatment and group zoom.
 
 Month shortcuts flank the selected date, using matching 17px typography, grey labels and the existing filled MingCute chevrons. Last month/Next month preserve the day where available, clamp shorter months and history bounds, and the latest month leads to All. Ruler-tap All/return behavior stays intact.
+
+## 2026-11-28 — Default new notes to STC
+
+**Confirmed requirement:** only new notes start Location at Science Teaching Complex, University of Waterloo (`stc-waterloo` coordinates from the shared registry), regardless of the map's current centre. Search/pan can still change the location. Photo, video and audio defaults retain their existing behavior.
