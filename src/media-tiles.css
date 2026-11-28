@@ -1,0 +1,37 @@
+/* A reusable media frame: supply an image inside .media-tile__face.
+   The chooser uses illustrative previews; future map tiles can use real media. */
+.media-tile-slot{display:grid;place-items:center;flex-shrink:0;width:52px;height:48px;pointer-events:none}
+.media-tile{
+  --tile-size:44px;
+  --tile-tilt:0deg;
+  position:relative;
+  display:block;
+  flex-shrink:0;
+  width:var(--tile-size);
+  height:var(--tile-size);
+  padding:2px;
+  border-radius:calc(var(--tile-size)*.27);
+  background:linear-gradient(145deg,#fff 5%,#f4f3ee 60%,#d8dbdc);
+  box-shadow:0 1px 1px #0008,0 3px 5px #0006,0 7px 11px #0004,inset 0 0 0 .5px #ffffffd9;
+  transform:rotate(var(--tile-tilt));
+  pointer-events:none;
+}
+.media-tile:after{
+  content:"";
+  position:absolute;
+  inset:2px;
+  border:.65px solid #0006;
+  border-radius:calc(var(--tile-size)*.27 - 2px);
+  box-shadow:inset 0 1px 1px #ffffff26;
+  pointer-events:none;
+}
+.media-tile__face{position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--tile-size)*.27 - 2px);background:#e9e8e3}
+.media-tile__face img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.media-tile--photo{--tile-tilt:-7deg}
+.media-tile--note{--tile-tilt:6deg}
+.media-tile--audio{--tile-tilt:-5deg}
+.media-tile--video{--tile-tilt:7deg}
+.media-tile--video .media-tile__face>img{filter:brightness(.63) saturate(.75) hue-rotate(-18deg)}
+.media-tile__play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(transparent,#05101b24)}
+.media-tile__play:before{content:"";width:24px;height:24px;border-radius:50%;background:#06101b40;box-shadow:inset 0 0 0 .7px #ffffff30}
+.media-tile__play svg{position:absolute;width:15px;height:15px;margin-left:2px;fill:#fff;filter:drop-shadow(0 1px 1px #0004)}

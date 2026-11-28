@@ -151,7 +151,39 @@ From zoom 10 inward the light is aimed from the real sun's compass direction ove
 
 The user requested hiding the visible OpenFreeMap watermark during internal design experiments. Start the compact attribution control closed, including before source metadata loads. The small info button still reveals all provider credits on demand; no source attribution is deleted.
 
-**Profile card and glass (2026-11-28):** the user asked for subtle liquid glass (gloss without bright highlights), the label My Map, and a fuller profile card: photo with edit badge, name/username, a friends section and an account section (email, phone, password). The card no longer navigates to the map. It fits as a popover, so no dedicated page was needed. Each row opens an in-card screen (later the same day); the "Private by default" tag was removed at the user's request. All flows are front-end only until an account backend exists.
+## 2026-11-28 — Custom media tiles in the add chooser
+
+**Confirmed latest user direction:** replace the colored MingCute option pills with distinct rounded-square media tiles. All four share a white frame, very thin dark inner border, soft shadow and slight static tilt. Photo contains preview artwork; Note is cropped into the top-left of paper with padded top/left edges and faint unreadable writing; Audio shows a waveform; Video uses a play symbol over a preview.
+
+**Current boundary:** the user authorizes a sample cartoon image for the chooser. It is decorative UI artwork, not a memory. Apply these tiles only to Photos, Note, Audio and Video in the add menu. Keep existing full-width rows, 5%-white resting fills, 4px gaps, labels, selected state, gestures and no-hover rule. MingCute still supplies general actions such as plus and profile.
+
+**Deferred:** reuse with actual user media on the map, overlapping piles/stacks, media editors and upload/save behavior. The tile visual system can be reused later without implementing those features now.
+
+## 2026-11-28 — Split-view media creation and session placement
+
+**Confirmed latest user direction:** implement creation states for Photos, Note, Audio and Video. The black lower pane becomes the editor while the upper map stays visible and **undimmed in every state**. Photos/video use a selectable demo library, preview and location confirmation. Notes get a writing field. Audio uses a large waveform with elapsed time and pause/stop controls. Use simple layouts, large rounded actions and minimal copy. A confirmed addition should float, spin in perspective and drop its framed tile onto the map.
+
+**Superseded:** the chooser-only stopping point; blanket deferral of all editors and map artefacts; restriction of all sample content to chooser artwork; and coupling tray height to whole-map dimming/blur. The user now explicitly permits demo photo/video grids. Earlier entries remain historical decisions. Preserve the current shared tile design, pure-black exposed corners, subtle lower border, continuous tray drag, no-hover rule, map continuity and reduced motion. Stacking/piles remain deferred.
+
+**Provisional implementation:** a local library of eight licensed stock photographs and three playable video clips, with source attribution in `assets/demo/README.md`. Their manifest locations are approximate demo metadata rather than extracted EXIF. The requested automatic-location concept is represented by a truthful proposed demo location; no device-library or EXIF integration is claimed. A real map centre target supports panning to correct placement before confirmation. The teammate can replace these examples with authentic content later.
+
+**Provisional implementation:** note text stays local; audio uses an explicit Record action, browser microphone permission, `MediaRecorder`, live waveform, pause/resume, stop and recorded preview. Permission/API failures are shown honestly, without fabricated recording. Video trim changes the preview range and stored metadata only; it does not crop pixels, re-encode or export a new file.
+
+**Provisional implementation:** confirmed additions become private session-only geographic tiles on Your Map. The shared tile frames content, with a short 3D spin/drop and a reduced-motion alternative. The map starts empty, Friends stays empty, and reload clears additions and audio. No backend uploads, durable saving, accounts, sharing, background geolocation or original-date editing are added. A session addition timestamp must not be presented as an original experience date.
+
+**Engineering boundary:** keep native modules and the persistent MapLibre instance. Creation stage work, the audio recorder, demo manifest and memory placement layer have separate responsibilities. Shared product/data contracts for mixed media, dates, privacy and multiple maps remain future requirements. This decision records the current implementation direction; it does not claim completed browser, microphone or end-to-end verification.
+
+## 2026-11-28 — Teammate profile and glass integration
+
+**Merged teammate direction:** retain subtle liquid-glass gloss without bright highlights, use **My Map / Friends**, and preserve the fuller profile card with an editable photo preview, neutral name/username placeholders, Friends and Account sections. The card no longer navigates to the map. In-card views provide Add friends, requests, friend management, email, phone and password forms; Back/Escape returns through that view stack. The former Private by default tag is removed. The latest no-hover requirement still applies.
+
+**Prototype limits:** friend screens have no account service and show honest empty results. An explicit local file picker supplies a session-only profile-photo preview; email/phone values stay in memory only. Password validation does not update or store a password. These screens coexist with the creation flows above and do not implement authentication, sharing or persistent accounts.
+
+## 2026-11-28 — Creation refinement and authentic demo content
+
+**Confirmed:** smaller creation titles, icon-only Back and no Cancel; softly blurred/faded gallery scroll boundaries without rounded clipping; plain video duration text over a local blur; a smoother red Voice Memos-style recording history with a fixed centre cursor and grey future area. Actual amplitude drives the timeline; no pitch detector is implied. Submission should be slower and more dimensional, rising large toward the viewer before dropping to the map with temporary dimming and subtle landing particles. The implemented normal-motion celebration takes about 2.7 seconds; reduced motion is a short fade.
+
+**Requested content change, explicitly deferred by the user:** replace stock with Eshan’s authentic photos and collected media once he fixes the missing source. A repo/branch/Markdown search and nearby CLAUDE.md search found no source or link; the user said to skip this for now. Keep the stock library identified as stock. Do not invent personal content or locations.
 
 ## Open alignment register
 
@@ -160,8 +192,10 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
-| Creation tray layout | Black chooser with colored icon pills; Photos/Note/Audio/Video | Opening layout and type set confirmed; individual editors remain open |
-| Friend discovery/invitations | No working flow | Open — scope and privacy review |
+| Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
+| Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
+| Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
 | Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
 | Surrounding memories during timeline | Dim (not hide) places without a memory on the selected day | Provisional — demo build |
 | Camera on distant same-day locations | Fit-bounds over the day's places (pitch from zoom curve); plane flight on city change | Provisional — demo build |
@@ -171,8 +205,11 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Clustering and zoom thresholds | City stacks below ~zoom 9, place miniatures above | Provisional — tune on phone |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |
+| Preloaded places vs empty starting map | Demo build preloads the trip's place miniatures; the creation flow assumes the map starts empty with session-only tiles | Open — team to decide how the two coexist for the demo |
 | Shared backend/auth | No active persistence adapter | Open — evaluate cross-device needs |
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
 Next order (demo build): place/memory fixtures and media → miniature markers and city stacks → detail tray → timeline → plane flight → deploy and phone QA. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
+
+Suggested next order: verify and review the four creation flows, integrate authentic team media, agree the original-date/media/access model, evaluate tile overlap and timeline behavior, then select shared persistence if needed. Record decisions here as the team makes them.

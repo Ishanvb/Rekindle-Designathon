@@ -11,6 +11,10 @@
 
 Stock demo photos and the illustrated Waterloo map have been removed. No user media is transmitted by this prototype.
 
+The add chooser uses original preview artwork in `media/`: a cartoon coastal scene, cropped paper text and a static waveform. These decorate the four media-type choices; the sample scene also backs the chooser’s video play tile. Shared white frames, slight tilts and shadows in `src/media-tiles.css` also wrap selected or created content on the map.
+
+The user-authorized creation library in `demo/` contains eight Unsplash photographs and three Mixkit video clips with matching posters, totaling approximately 5.5 MB. [Demo provenance and licenses](demo/README.md) record each creator, source and local rendition. These assets are local examples, not the user’s personal library. `src/demo-library.js` assigns approximate demo coordinates; no EXIF is extracted. The map starts empty and receives a tile only when the user confirms an addition. Notes and recordings are created locally; no user media is transmitted. The original illustrated Waterloo map and old initial-screen fixtures remain removed.
+
 ## Demo-build content (planned)
 
 - `memories/<place-id>/`: authentic team photos, videos, voice memos and journal text, converted per CLAUDE.md §6. Record the owner and consent status for each file here. Originals stay in gitignored `work/`.

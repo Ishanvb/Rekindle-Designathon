@@ -26,13 +26,19 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | Phone hardware/status chrome, map container, My Map / Friends switcher, profile, blur layers, plus entry and add chooser; mount points for tray and timeline |
-| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive blur, lifted map/add-tray transition, globe backdrop (stars, glow) and accessibility |
-| `src/app.js` | Composition root: session map scope, profile state, creation hook, fitting, cursor, map loading/error boundary; creates the one map controller and passes it to the modules below |
-| `src/creation.js` | Continuous tray lift, snap points, type selection, modal focus and pointer/keyboard controls |
+| `index.html` | Phone hardware/status chrome, persistent map surface, switcher, profile, blur layers, plus entry and add chooser |
+| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive blur, lifted map/add-tray transition and accessibility |
+| `src/app.js` | Session map scope, split-camera padding, draft/placement integration, profile state, fitting, cursor and map loading/error boundary |
+| `src/creation.js` | Continuous tray lift, snap points, chooser/editor visibility, focus and pointer/keyboard controls |
+| `src/memory-composer.js`, `src/memory-composer.css` | Photo/video grids, note editor, audio integration, review/trim controls, draft lifecycle and confirmation |
+| `src/audio-recorder.js`, `src/audio-recorder.css` | Explicit local microphone recording, waveform/timer, pause/resume/stop, cleanup and error states |
+| `src/demo-library.js`, `assets/demo/` | Local photo/video examples, approximate demo coordinates, video posters and source/license documentation |
+| `src/media-tiles.css` | Shared framed, tilted media-tile treatment for chooser and content |
+| `src/memory-layer.js`, `src/memory-layer.css` | Draft target, session-only geographic media markers and spin/drop placement animation |
 | `src/status.css` | Fixed progressive top blur and simulated system status typography/icon proportions |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
-| `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options (adding optional pitch/bearing) |
+| `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
+| `src/model.js` | Calendar helpers retained for the future timeline; no sample data |
 | `src/places.js` | Static City/Place fixtures for the real trip; render lookup from `assets/renders/manifest.json` |
 | `src/markers.js` | Miniature place markers (camera-facing, base-anchored, sized by zoom) and city stacks below zoom 9; memory thumbnails pending |
 | `src/sky.js` | Space backdrop: twinkling stars and globe-sized atmospheric glow |
@@ -43,14 +49,15 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 | `src/flight.js` *(planned)* | Cancellable city-to-city plane flight: globe pull-out, great-circle arc, settle |
 | `src/timeline.js` *(planned)* | Opt-in daily timeline ruler, date jump, day → camera/marker state |
 | `src/tray.js`, `src/detail.js` *(planned)* | Reusable accessible sheet; building detail contents and media players |
-| `src/model.js` | Calendar helpers, HTML escaping; adding `greatCircle()`/`bearing()` geo helpers |
-| `assets/map-style.json` | **Day** globe style: natural green/blue vector style, relief sources, globe projection, atmosphere |
 | `assets/map-style-night.json` | **Night** globe style (Raghav's dark style); time-of-day switching is pending in `src/map.js` |
 | `assets/renders/`, `assets/memories/` *(planned)* | Pre-rendered miniature WebP sprites; converted authentic team media |
-| `assets/icons/mingcute/` | Locally hosted official filled SVG subset and license; no icon runtime dependency |
+| `assets/map-style.json` | **Day** globe style: natural green/blue vector style, relief sources, globe projection, atmosphere |
+| `assets/icons/mingcute/` | Locally hosted official filled SVG subset for general actions and license; no icon runtime dependency |
+| `assets/media/` | Original sample illustration for decorative chooser previews; not map memory data |
 | `scripts/vendor.mjs` | Pinned SDK/worker distribution preparation |
 | `scripts/serve.mjs`, `scripts/build.mjs` | Local serving and static packaging |
-| `tests/` | Calendar semantics, geographic camera boundaries, SDK style validation; adding geo-helper and fixture-integrity tests |
+| `scripts/http-range.mjs` | Byte-range parsing for seekable local video, covered by parser and HTTP delivery tests |
+| `tests/` | Calendar semantics, geographic camera boundaries and SDK style validation |
 
 ## Map rendering, typography and gestures
 
@@ -70,19 +77,39 @@ Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and spr
 
 ## UI scope and overlays
 
-The permanent My Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile remains a nonmodal popover: photo, name/username, Friends and Account rows, each opening an in-card screen (see INTERACTIONS). It no longer links to the map. The add chooser is a separate modal surface.
+The permanent My Map / Friends segmented control changes local session scope without recreating the map or moving the camera. My Map starts empty and displays only additions confirmed during the current session. Friends has no seeded accounts, shared media or backend access and remains empty; creating a private memory is not a shared contribution. Future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile remains a nonmodal popover with an internal view stack for photo, friends and account screens; it no longer links to the map. Creation uses a split surface with the map above; map input must remain available when it is part of location review.
 
 `#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Media layers (markers) read the initial attribute and subscribe to that event while retaining the existing controller.
 
 Progressive bottom blur uses six stacked backdrop-filter layers with graduated masks. `src/status.css` mirrors that stack in a fixed 76px top region, ending at the product controls. Both ignore pointer input; attribution stays above the bottom blur. Status text uses the system/SF stack at 17px/600 rather than Allo, within a simulated 59px status bar and 124×36px island. The selected segment, profile and add transitions respect reduced motion.
 
-The add entry uses the same glass material as the switcher. Opening its chooser stops the active camera animation, makes the existing map surface inert and transforms that surface into a lifted, dimmed card above the black tray. It does not resize or remount the map. Closing restores the surface, input and focus to the entry. The lifted surface is explicitly clipped over pure black with a subtle 10%-white lower border. Tab focus stays within the open chooser.
+The add entry uses the switcher’s glass material. Opening stops the active camera animation and lifts/scales the same map surface over a black lower pane. It does not create another map. The upper surface stays clear and undimmed throughout the chooser, editors and review; this supersedes the original dim/blur coupling. Pure-black corners and the subtle 10%-white lower border remain. Closing restores the full map surface and focus to the entry.
 
-`src/creation.js` drives live CSS variables from one lift value: 0px closed, 294px standard and 450px expanded. Translation/scale, dimming, subtle map blur, handle position, option opacity/saturation and row heights all follow that value. The expanded state grows rows within the available area. Layout maintains an 8px gap, 4px handle mark and 8px gap between the card and first option, with 4px row gaps. Drag input uses the visible transform when interrupting an animation, pointer capture, frame-coalesced updates and mild resistance above maximum expansion. Release uses position plus recent velocity to select a snap point.
+`src/creation.js` owns the lift and chooser/editor visibility; `src/memory-composer.js` owns the editor progression. Pointer capture and frame-coalesced updates keep the handle/card coupled during dragging; release snaps using position and recent velocity. Keep the 8px/4px/8px handle rhythm and 4px chooser row gaps. Option fade/desaturation can follow dismissal, but neither whole-map dimming nor blur should return. Preserve keyboard equivalents, Escape, focus entry/return and reduced-motion behavior. Location review includes an interactive upper map rather than an inert backdrop. Hover styling is deliberately absent.
 
-The handle closes on tap/Enter, expands on ArrowUp, and steps from expanded to standard to closed on ArrowDown. Escape and clicking the raised map also close. Direct manipulation remains available with reduced motion; snap transitions are removed. Hover styling is deliberately absent.
+The app synchronizes map camera padding to the visible transformed surface, keeping the geographic centre beneath the draft tile. Demo camera flights and cancellation restoration wait for split resizing to settle because MapLibre padding changes interrupt active camera animations. Back/Cancel invalidates pending previews; confirmed placements retain their final location when the map returns to full height.
 
-The user confirmed the four type choices: Photos, Note, Audio and Video. `src/creation.js` exposes `initCreationTray({ onOpen })`; the app uses its opening hook to close the profile and stop the map. Choice activation updates `#add-tray.dataset.memoryType` and dispatches a bubbling `memory-type-select` event from `#add-tray`. Its detail is `{ type: 'photo' | 'note' | 'audio' | 'video', scope: 'personal' | 'friends' }`, providing the boundary for later editor integration. No media source, file input, capture API, permission request, upload or persistence is connected. Keep the real creation flow behind this boundary until its individual states are designed.
+The profile card retains the teammate’s photo, friends and account screens. Photo selection is an explicit local file picker; its preview and email/phone values last only for the session. Friend search/requests/management show honest empty states without an account service. Password submission validates and clears fields but does not change or store a password. The card no longer links to the map, and its former Private by default tag is removed. No hover effects are used. Profile view state, local Blob photo URL and in-memory contact values live in `src/app.js`; Back/Escape returns through the view stack and closing resets the main view.
+
+## Creation stages and data boundaries
+
+The user confirmed Photos, Note, Audio and Video. Type selection now enters an editor instead of ending at a chooser highlight. The existing app supplies its persistent map controller to creation/marker work; do not mount a second renderer or introduce another state framework.
+
+`src/demo-library.js` exports `demoPhotos` and `demoVideos`. Entries use `{ id, type, src, thumbnail, alt, location: { longitude, latitude, placeName }, locationSource: 'demo', duration? }`. URLs reference local `assets/demo/` files. Eight photos and three playable H.264 videos with posters total approximately 5.5 MB; attribution and license details live in that directory’s README. `duration` is measured in seconds. Locations are manually assigned approximations within the source’s named region, not EXIF, exact camera positions or device location. This is a curated demo library, not an operating-system media picker.
+
+Photo/video selection leads to a content preview and proposed location. The video start/end controls preview a range over the same source; keep trim metadata separate from source duration and do not claim file cropping, re-encoding or export. Notes use a local textarea, rejecting empty/whitespace-only content before review. No content is sent to a server.
+
+`mountAudioRecorder(container, { onComplete })` in `src/audio-recorder.js` requests `getUserMedia` only after Record. `MediaRecorder` captures a local Blob using a supported MIME type. Web Audio measures signal energy at 20Hz, applies attack/release smoothing and collects 160ms history bins. The red history moves left beneath a fixed cursor; this is amplitude, not pitch detection. Active recording time excludes paused intervals. Stop finalizes the recording and releases media tracks; cancellation/unmount also stops tracks, timers and audio resources. Denied permission or unavailable APIs/devices show honest error states. Browser microphone capture requires a secure context (localhost qualifies) and user permission; do not represent a synthetic test stream as a physical microphone test.
+
+All four types converge on location review. Use the clear upper map and a fixed centre target to adjust the draft geographically by panning. Photos/videos initially use demo coordinates; notes/audio use a proposed map position. Confirm/add creates a private session record; no device geolocation is requested. Original experience-date editing is not present, so do not infer a capture date from the current time or conflate it with an addition timestamp.
+
+## Media tiles and session placement
+
+`createMediaTile` in `src/memory-layer.js` shares the chooser’s white frame, dark inner edge, shadow and tilt. A photo uses its actual local image; a note uses the entered text; audio uses the waveform treatment; video uses its poster and a play symbol. Decorative chooser artwork remains separate from memory data.
+
+`createMemoryLayer({ getMapController, screen })` owns draft display, geographic MapLibre markers and placement motion through `showDraft`, `clearDraft`, `place` and `destroy`. Coordinates remain longitude/latitude. Marker position is map-owned; the child tile handles visual motion. A temporary clone floats, turns in perspective and drops to the marker; camera movement interrupts the flight so the final tile remains geographically correct. Reduced motion skips spin/travel. The layer handles session scope and owns retained Blob URLs, revoking them on teardown.
+
+The map initially contains no memory markers. Additions exist only in browser memory, have no backend or durable local-storage adapter and disappear on reload. Friends stays empty. Marker tiles demonstrate placement; piles, zoom clustering and complete memory-detail/management flows remain deferred.
 
 The bottom blur sits under the future timeline; the timeline must stay above it and remain interactive.
 
@@ -104,6 +131,8 @@ await controller.flyTo({ longitude: 2.1734, latitude: 41.3851, zoom: 13 });
 
 **Media:** static files only. `scripts/serve.mjs` serves `.webp`, `.mp4`, `.m4a`, `.mp3`, `.webm`. Video uses `playsinline muted` with explicit controls and posters. Audio never autoplays. Limits and conversion commands are in CLAUDE.md §6–7.
 
+The session media layer is separate from the map renderer and starts empty. Old initial-prototype local-storage notes are not read or shown; existing storage was not erased. The teammate can replace the authorized demo library with authentic photos, annotations, audio and videos later. Original/upload dates, mixed media, sharing and map association requirements still apply to that integration.
+
 ## Proposed production data model
 
 This is conceptual; it is not a deployed database schema.
@@ -123,11 +152,13 @@ A memory may contain mixed media. Historical date-only memories must not invent 
 
 ## Persistence, accounts and collaboration
 
-This map foundation has no persistence adapter, account system, invitation flow, permissions enforcement or cross-device backend. The profile's private-default label describes intended product behaviour, not deployed server access controls. Evaluate shared storage/authentication with the team when authentic media integration needs it.
+The creation prototype retains confirmed records and recording Blob URLs only for the current browser session. It has no persistence adapter, account system, invitation flow, server permissions enforcement or cross-device backend. The former profile private-default tag has been removed; private defaults remain product intent rather than deployed server access controls. Evaluate shared storage/authentication with the team when authentic media integration needs it.
 
 ## Verification
 
 Run syntax checks, camera/calendar/geo/fixture tests, SDK style validation and static build. Browser-check actual vector tiles, day and night globe styles, relief and atmosphere, star twinkle (and its absence under reduced motion), pan/rotation/tilt, building boxes, Allo glyph loading, both switcher scopes and keyboard selection, profile, Escape/Tab behaviour, top/bottom-blur gesture pass-through and attribution readability, add-tray continuous drag/expanded rows/velocity snapping/selection/dismissal, background inertness, modal focus return, handle keyboard controls, narrow viewport and map readiness/errors. For the demo build also check marker tap/focus, city-stack gathering, tray focus handling, timeline arrows/date jump, interrupted and reduced-motion flights, and media playback on iPhone Safari over mobile data. Check browser console for resource/shader failures. The map must remain one mounted canvas through these interactions.
+
+For creation, check chooser drag/snaps and keyboard dismissal; every photo/video selection and back path; clear upper map in every stage; location adjustment by panning; empty-note gating; video playback and valid trim ranges; audio idle/permission/record/pause/resume/stop/review/error/cancel states; stream cleanup; personal marker placement, scope visibility and reload reset; placement under camera interruption; reduced motion and a narrow viewport. Confirm focus entry/return and upper-map keyboard access. Check console/resource errors and local asset paths. Test microphone permission denial and physical capture separately from any synthetic automation stream. These are acceptance checks, not a claim that verification has already passed.
 
 References: [MapLibre installation](https://maplibre.org/maplibre-gl-js/docs/), [globe atmosphere](https://maplibre.org/maplibre-gl-js/docs/examples/display-a-globe-with-an-atmosphere/), [OpenFreeMap quick start](https://openfreemap.org/quick_start/), [Mapzen elevation data](https://registry.opendata.aws/terrain-tiles/), [Allo](https://allo.joshpuckett.me/).
 

@@ -22,9 +22,29 @@ Implemented (add chooser, teammates): The plus pill opens a black add chooser wi
 
 Absent: authentication, actual sharing/permissions, uploads, creation UI, cross-device sync, GPS and native installation. Internet is required for map tiles. The map is not Apple MapKit, and building heights depend on source data. Fixtures and static media are not a real backend; say so in the demo.
 
+## Parallel task — four media creation flows (Raghav)
+
+Latest refinement: small titles, icon-only Back with no Cancel button, soft gallery scroll-edge blur/fades, unboxed video duration text, a smoothed red recording-history timeline and a slower central lift/turn/drop with temporary background dimming and landing particles. Browser checks verified these gallery/placement changes. A temporary synthetic-audio harness verified live signal rendering, pause/resume and recording-to-playback completion without accessing a physical microphone; the harness was removed afterward. Hardware capture remains unverified.
+
+Eshan’s authentic media should eventually replace the stock library. Its source was not found in the repository or nearby Markdown, and the user explicitly deferred this import until Eshan fixes it. Keep the current stock library in place and identified as stock.
+
+**Latest user instruction:** extend the add chooser into photo, note, audio and video creation states. The black lower area is a split view; the upper map stays visible and undimmed in every state. Photos/video use a selectable demo grid, then preview and location confirmation. Notes get a simple writing field. Audio gets a large waveform, timer and pause/stop controls. Confirmed additions use the framed media tile with a floating 3D spin/drop into the map. Keep the UI restrained, with minimal copy and large rounded actions.
+
+The existing foundation remains: phone-only responsive shell, simulated system chrome, grey touch cursor, dark MapLibre globe/street navigation, stylized vector Earth, relief/hillshade, atmosphere, continuous charcoal-street palette, real building volumes, high-contrast Allo labels, My Map / Friends switcher, profile and decorative progressive top/bottom blur. The plus and custom chooser tiles retain their glass/black split composition, continuous handle dragging, keyboard support, no-hover rule and reduced-motion treatment. The earlier whole-map dimming/blur is superseded.
+
+This pass adds local creation states: eight licensed demo photos and three playable video clips with posters; note writing/review; explicit real microphone capture with pause/resume/stop; content review; geographic location adjustment by panning beneath a centre target; private session-only placement; and the tile spin/drop animation. Video trim controls preview a start/end range without re-encoding the original file. Browser checks verified photo/note/video selection, review and placement, map adjustment, Cancel camera restoration, Back/Escape, tray resizing, private scope visibility, video seeking/playback and trim endpoints. Audio's idle layout was checked in the browser; automated lifecycle tests cover permission, pause timing, stop, cancellation and Blob handoff. Physical microphone capture has not been verified.
+
+**Prototype boundaries:** demo photo/video coordinates are manually assigned approximations, marked as demo data. There is no EXIF extraction or device photo-library access. The map starts empty; no sample memories are preloaded. Confirmed additions and recordings exist only for the session and disappear on reload. No media is uploaded. Friends remains empty, with no accounts, actual sharing/permissions, persistent storage, cross-device sync, geolocation or native installation. Real microphone recording requires explicit browser permission and is not replaced by a fake waveform/recording on failure. Internet remains necessary for map tiles.
+
+**Deferred:** tile stacking/clustering, full memory details/management, original-date editing, mixed-media creation, authentic team-library import, timeline, durable saving/uploads and collaboration. The earlier sample-map/friend fixtures stay removed. The map is not Apple MapKit; building height/coverage depends on source data. Framework, backend, branding and remaining product layouts are open.
+
+The profile card retains the teammate’s photo, friends and account screens. Photo selection is an explicit local file picker; its preview and email/phone values last only for the session. Friend search/requests/management show honest empty states without an account service. Password submission validates and clears fields but does not change or store a password. The card no longer links to the map, and its former Private by default tag is removed. No hover effects are used.
+
+Merged browser checks also passed profile Add friends, Back/Escape and photo selection/review/placement with one map canvas and no browser errors. The merged build and 17 tests passed. Profile account-form changes and physical microphone capture were not tested.
+
 ## Exploration backlog
 
-Explore each media editor and tray progression, multi-person stacks, voice waveforms, accelerated timeline navigation, nearby date context, exact zoom thresholds, multi-location day traversal and optional chronological connections. These ideas must not be presented as accepted requirements or tracked routes.
+Refine the current editor progression with user review, then explore multi-person stacks, accessible memory details, accelerated timeline navigation, nearby-date context, exact zoom thresholds, multi-location day traversal and optional chronological connections. These future ideas must not be presented as implemented features or tracked routes.
 
 ## Out of scope
 
@@ -38,6 +58,8 @@ For this demo build (about 4 min): open on the globe showing four city stacks �
 
 Also show the plus-to-chooser transition (live expansion, dismissal, type selection); do not present it as working media capture or saving.
 
+For this pass, demonstrate the real map and globe, open the chooser, select a demo photo, adjust its proposed location and add its tile. Show note writing, video playback/trim preview, and explicit audio recording only when microphone access is available and verified. Demonstrate back/dismissal and keyboard paths as well as the placement motion. State that library coordinates are demo metadata and that added memories are session-only. Do not present this as EXIF import, backend saving, sharing, a device installation or an implemented timeline.
+
 ## AI-use disclosure log
 
 | Date | Contribution | Disclosure |
@@ -50,11 +72,11 @@ Also show the plus-to-chooser transition (live expansion, dismissal, type select
 | 2026-11-28 | A second Claude Code session restyled the map into the natural day globe (a pastel/fog experiment was tried and rejected) | AI-assisted map styling. |
 | 2026-11-28 | Planned: place miniatures generated with an AI image model from building photos/Street View references (CLAUDE.md §7) | AI-generated imagery; disclose on the slide. Memory photos, videos, audio and journal entries are authentic team content. |
 | 2026-11-28 | Codex applied the user's dark-mode direction, replaced the dropdown with My Map / Friends scope switching, added progressive bottom blur, and updated shared documentation | AI-assisted UI, map styling and documentation. Friends remains an empty scope without accounts or shared data. |
-| 2026-11-28 | Claude re-added subtle liquid-glass styling, renamed My Map to My Map, and rebuilt the profile card with photo, friends and account sections | AI-assisted UI and documentation. Friend and account rows are not yet functional; no people or account details were invented. |
-| 2026-11-28 | Claude built in-card profile screens (add friends, requests, friends, email, phone, password) and removed the Private by default tag | AI-assisted UI and documentation. No account service: searches find no one, email/phone persist for the session only, passwords are never changed or stored. |
-
 | 2026-11-28 | Codex implemented the user’s add-entry and lifted-map chooser reference, integrated official MingCute filled icons, and updated shared documentation | AI-assisted UI and interaction code. Photos/Note/Audio/Video choices were confirmed by the user; creation editors, capture, uploads and saving are not implemented. |
-
 | 2026-11-28 | Codex refined the chooser’s live drag coupling and snap points, removed hover effects, mirrored the progressive blur at the top and refined simulated status chrome | AI-assisted interaction and visual refinement; the browser status bar is not a native iOS implementation. |
+| 2026-11-28 | Codex replaced the chooser’s colored icon pills with custom framed photo, paper, waveform and video tiles, including original sample illustration artwork | AI-assisted icon artwork, styling and documentation, requested for the chooser only. No map markers, stacking, authentic memories or media editors were added. |
+| 2026-11-28 | Codex extended the chooser into photo/video demo libraries, note writing, real local audio recording, location review and session-only geographic placement with a tile spin/drop; updated shared docs | AI-assisted interface/code/documentation. Stock assets retain Unsplash/Mixkit provenance and are not authentic team memories or AI-generated media. Locations are demo metadata; no upload, EXIF extraction, device-library access, backend persistence or sharing is implemented. End-to-end verification must be reported separately. |
+| 2026-11-28 | Claude restored subtle liquid-glass styling, renamed Your Map to My Map, and rebuilt the profile card with photo, friends and account sections | AI-assisted UI and documentation. No people or account details were invented. |
+| 2026-11-28 | Claude built in-card profile screens for friends, requests, email, phone and password, and removed the Private by default tag | AI-assisted UI and documentation. Searches find no one without an account service; photo/contact values are session-only, and passwords are not changed or stored. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.

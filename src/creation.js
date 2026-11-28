@@ -1,5 +1,5 @@
 /** One continuous surface: the handle, choices and map follow the same lift. */
-export function initCreationTray({ onOpen } = {}) {
+export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   const screen = document.querySelector('#screen');
   const surface = document.querySelector('#map-surface');
   const trigger = document.querySelector('#add-button');
@@ -8,7 +8,8 @@ export function initCreationTray({ onOpen } = {}) {
   const handle = document.querySelector('#close-add');
   const status = document.querySelector('#creation-status');
   const options = [...tray.querySelectorAll('.creation-option')];
-  const focusable = [handle, ...options];
+  const choices = tray.querySelector('.creation-options');
+  const composer = tray.querySelector('#memory-composer');
   const REST_LIFT = 294;
   const EXPANDED_LIFT = 450;
   const REST_BOTTOM = 844 * .94 - REST_LIFT;
@@ -19,6 +20,8 @@ export function initCreationTray({ onOpen } = {}) {
   let drag = null;
   let frame = 0;
   let suppressHandleClick = false;
+  let editing = false;
+  let busy = false;
 
   // The card both translates and scales. Invert its lower edge so the grabbed
   // handle follows the finger one-to-one through both open sizes.
@@ -37,13 +40,15 @@ export function initCreationTray({ onOpen } = {}) {
     screen.style.setProperty('--creation-lift', `${lift}px`);
     screen.style.setProperty('--creation-scale', String(scale));
     screen.style.setProperty('--creation-radius', `${52 - 8 * progress}px`);
-    screen.style.setProperty('--creation-dim', String(.52 * progress));
-    screen.style.setProperty('--creation-blur', `${.7 * progress}px`);
+    screen.style.setProperty('--creation-dim', '0');
+    screen.style.setProperty('--creation-blur', '0px');
+    screen.style.setProperty('--creation-map-bottom', `${844 * scale - lift}px`);
     screen.style.setProperty('--creation-progress', String(progress));
     screen.style.setProperty('--creation-tray-top', `${trayTop}px`);
     screen.style.setProperty('--creation-row-height', `${Math.max(62, (CHOICES_BOTTOM - trayTop - 12) / 4)}px`);
     tray.dataset.expansion = lift > REST_LIFT + 30 ? 'expanded' : 'standard';
     tray.dataset.lift = lift.toFixed(1);
+    onLayout?.();
   }
 
   function settle(lift) {
@@ -54,7 +59,8 @@ export function initCreationTray({ onOpen } = {}) {
     renderLift(lift);
   }
 
-  function setOpen(next) {
+  function setOpen(next, { saved = false } = {}) {
+    if (busy) return;
     if (next === isOpen) return;
     isOpen = next;
     if (next) onOpen?.();
@@ -73,8 +79,22 @@ export function initCreationTray({ onOpen } = {}) {
       });
     } else {
       surface.inert = false;
+      onClose?.({ saved });
+      setEditor(false, { resize: false });
       trigger.focus({ preventScroll: true });
     }
+  }
+
+  function setEditor(next, { resize = true } = {}) {
+    editing = next;
+    choices.hidden = next;
+    composer.hidden = !next;
+    screen.classList.toggle('creation-editing', next);
+    tray.setAttribute('aria-modal', String(!next));
+    surface.inert = isOpen && !next;
+    dismiss.hidden = !isOpen || next;
+    if (resize && isOpen) settle(next ? 420 : REST_LIFT);
+    if (!next && isOpen) options[0].focus({ preventScroll: true });
   }
 
   trigger.addEventListener('click', () => setOpen(true));
@@ -87,6 +107,7 @@ export function initCreationTray({ onOpen } = {}) {
     setOpen(false);
   });
   handle.addEventListener('keydown', event => {
+    if (busy) return;
     if (event.key === 'ArrowUp') {
       event.preventDefault();
       settle(EXPANDED_LIFT);
@@ -103,6 +124,8 @@ export function initCreationTray({ onOpen } = {}) {
       tray.dataset.memoryType = type;
       for (const item of options) item.setAttribute('aria-pressed', String(item === option));
       status.textContent = `${option.innerText.trim()} selected`;
+      setEditor(true);
+      onSelect?.(type);
       tray.dispatchEvent(new CustomEvent('memory-type-select', {
         bubbles: true,
         detail: { type, scope: screen.dataset.mapScope },
@@ -111,11 +134,12 @@ export function initCreationTray({ onOpen } = {}) {
   }
 
   document.addEventListener('keydown', event => {
-    if (!isOpen) return;
+    if (!isOpen || busy) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       setOpen(false);
-    } else if (event.key === 'Tab') {
+    } else if (event.key === 'Tab' && !editing) {
+      const focusable = [handle, ...options];
       const index = focusable.indexOf(document.activeElement);
       if (index === -1 || (event.shiftKey && index === 0) || (!event.shiftKey && index === focusable.length - 1)) {
         event.preventDefault();
@@ -125,7 +149,7 @@ export function initCreationTray({ onOpen } = {}) {
   });
 
   handle.addEventListener('pointerdown', event => {
-    if (!isOpen || event.button !== 0) return;
+    if (!isOpen || busy || event.button !== 0) return;
     suppressHandleClick = false;
     // Interrupt an opening/snap animation from its visible position, not its target.
     const matrix = new DOMMatrixReadOnly(getComputedStyle(surface).transform);
@@ -174,5 +198,9 @@ export function initCreationTray({ onOpen } = {}) {
   handle.addEventListener('pointerup', endDrag);
   handle.addEventListener('pointercancel', endDrag);
 
-  return { open: () => setOpen(true), close: () => setOpen(false) };
+  return {
+    open: () => setOpen(true), close: options => setOpen(false, options),
+    showChoices: () => setEditor(false),
+    setBusy(value) { busy = value; handle.disabled = value; },
+  };
 }

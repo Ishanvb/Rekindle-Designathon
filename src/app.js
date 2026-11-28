@@ -1,4 +1,6 @@
 import { initCreationTray } from './creation.js';
+import { initMemoryComposer } from './memory-composer.js';
+import { createMemoryLayer } from './memory-layer.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -176,10 +178,101 @@ $('#screen').addEventListener('focusout', event => {
   if (!allowed.some(selector => $(selector).contains(event.relatedTarget))) setPanel(null, { restoreFocus: false });
 });
 
-initCreationTray({
+let cameraBeforeCreation = null;
+let previewMemory = null;
+let previewGeneration = 0;
+let paddingFrame = 0;
+let splitSettlesAt = 0;
+let creationSession = 0;
+let restoreCameraTimer = 0;
+const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen') });
+
+function selectedLocation(original) {
+  const center = memoryMap?.map.getCenter();
+  if (!center) return { longitude: -79.389, latitude: 43.649, placeName: 'Toronto' };
+  const unchanged = original && Math.abs(center.lng - original.longitude) < .0002 && Math.abs(center.lat - original.latitude) < .0002;
+  return { longitude: center.lng, latitude: center.lat, placeName: unchanged ? original.placeName : 'Selected location' };
+}
+
+// Keep the geographic center in the visible upper slice while the full-size
+// canvas scales and lifts. Matching the actual CSS transform avoids a camera jump.
+function syncSplitCamera() {
+  cancelAnimationFrame(paddingFrame);
+  const started = performance.now();
+  splitSettlesAt = started + 650;
+  function tick() {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle($('#map-surface')).transform);
+    const lift = Math.max(0, -matrix.m42);
+    const scale = matrix.a || 1;
+    const top = Math.min(780, lift / scale);
+    $('#screen').style.setProperty('--creation-visible-bottom', `${844 * scale - lift}px`);
+    if (memoryMap && Math.abs(memoryMap.map.getPadding().top - top) > .1) memoryMap.map.setPadding({ top, bottom: 0, left: 0, right: 0 });
+    if (performance.now() - started < 650) paddingFrame = requestAnimationFrame(tick);
+    else paddingFrame = 0;
+  }
+  paddingFrame = requestAnimationFrame(tick);
+}
+
+const composer = initMemoryComposer($('#memory-composer'), {
+  onBack: () => creationTray.showChoices(),
+  onClose: options => creationTray.close(options),
+  onClearPreview() { previewGeneration++; previewMemory = null; memoryLayer.clearDraft(); memoryMap?.map.stop(); },
+  getLocation: selectedLocation,
+  async onPreview(memory) {
+    const current = ++previewGeneration;
+    previewMemory = memory;
+    if (!memoryMap) throw new Error('Map unavailable');
+    await memoryMap.ready;
+    if (current !== previewGeneration) return;
+    memoryLayer.showDraft(memory);
+    // Let the split settle before flying, so camera padding and flight never
+    // compete. A Back/Cancel invalidates this pending transition immediately.
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
+    if (current !== previewGeneration) return;
+    const map = memoryMap.map;
+    if (memory.locationSource === 'demo') {
+      map.stop();
+      await new Promise(resolve => {
+        map.once('moveend', resolve);
+        map.flyTo({ center: [memory.location.longitude, memory.location.latitude], zoom: 14.2,
+          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false });
+      });
+    }
+    if (current === previewGeneration) composer.updateLocation(selectedLocation(memory.location));
+  },
+  async onAdd(memory, origin) {
+    creationTray.setBusy(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
+      memoryMap?.map.stop();
+      await memoryLayer.place(memory, origin);
+    }
+    finally { creationTray.setBusy(false); }
+  },
+});
+
+const creationTray = initCreationTray({
   onOpen() {
+    creationSession++;
+    clearTimeout(restoreCameraTimer);
     setPanel(null, { restoreFocus: false });
     memoryMap?.map.stop();
+    const map = memoryMap?.map;
+    cameraBeforeCreation = map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : null;
+    selectMapScope('personal');
+  },
+  onSelect: type => composer.open(type),
+  onLayout: syncSplitCamera,
+  onClose({ saved }) {
+    composer.reset();
+    const restore = cameraBeforeCreation;
+    const session = ++creationSession;
+    // setPadding interrupts camera flights. Restore only once the closing split
+    // has settled, and discard the restore if another editor opens meanwhile.
+    if (!saved && restore) restoreCameraTimer = setTimeout(() => {
+      if (session === creationSession) memoryMap?.map.flyTo({ ...restore, duration: 900, essential: false });
+    }, Math.max(0, splitSettlesAt - performance.now() + 30));
+    cameraBeforeCreation = null;
   },
 });
 
@@ -219,6 +312,9 @@ try {
   memoryMap = createMemoryMap($('#map'));
   import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
   memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
+  memoryMap.map.on('moveend', () => {
+    if (previewMemory) composer.updateLocation(selectedLocation(previewMemory.location));
+  });
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
     clearTimeout(timeout);
@@ -232,3 +328,5 @@ try {
   console.error('Map initialization failed:', error);
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
+
+window.addEventListener('pagehide', () => { composer.reset(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs><linearGradient id="paper" x1="4" y1="0" x2="45" y2="48" gradientUnits="userSpaceOnUse"><stop stop-color="#fffefa"/><stop offset="1" stop-color="#eae7df"/></linearGradient></defs>
+  <path fill="url(#paper)" d="M0 0h48v48H0z"/>
+  <g fill="#96958e" font-family="Georgia,serif" font-size="7.2" letter-spacing="-.15" opacity=".72">
+    <text x="7" y="14">Lora melit, una vestra</text>
+    <text x="7" y="23">somi nera vel amora</text>
+    <text x="7" y="32">et luma vire sanori</text>
+    <text x="7" y="41">norem avela misti</text>
+    <text x="7" y="50">dela mori venata</text>
+  </g>
+</svg>

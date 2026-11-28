@@ -1,0 +1,240 @@
+const artwork = name => new URL(`../assets/media/${name}.svg`, import.meta.url).href;
+const TYPES = new Set(['photo', 'note', 'audio', 'video']);
+
+/** Shared decorative frame for the chooser, draft, and geographically placed memory. */
+export function createMediaTile(memory, { size = 56 } = {}) {
+  const type = TYPES.has(memory.type) ? memory.type : 'photo';
+  const tile = document.createElement('span');
+  tile.className = `media-tile media-tile--${type}`;
+  tile.style.setProperty('--tile-size', `${size}px`);
+  tile.setAttribute('aria-hidden', 'true');
+  const face = document.createElement('span');
+  face.className = 'media-tile__face';
+  tile.append(face);
+
+  if (type === 'note' && memory.text?.trim()) {
+    const writing = document.createElement('span');
+    writing.className = 'media-tile__writing';
+    writing.textContent = memory.text;
+    face.append(writing);
+  } else {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.draggable = false;
+    image.src = type === 'audio' ? artwork('chooser-waveform')
+      : type === 'note' ? artwork('chooser-note')
+      : type === 'video' ? memory.thumbnail || artwork('chooser-landscape')
+      : memory.src || memory.thumbnail || artwork('chooser-landscape');
+    face.append(image);
+  }
+
+  if (type === 'video') {
+    const play = document.createElement('span');
+    play.className = 'media-tile__play';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M6 3.8a1 1 0 0 1 1.5-.86l9 5.2a1 1 0 0 1 0 1.72l-9 5.2A1 1 0 0 1 6 14.2Z');
+    svg.append(path);
+    play.append(svg);
+    face.append(play);
+  }
+  return tile;
+}
+
+/** Session-only memories. The map owns position; a child tile owns visual motion. */
+export function createMemoryLayer({ getMapController, screen }) {
+  const records = [];
+  const ownedBlobURLs = new Set();
+  const activeFlights = new Set();
+  let draft = null;
+  let destroyed = false;
+  const mapContainer = screen.querySelector('#map');
+
+  function syncScope() {
+    const scope = screen.dataset.mapScope || 'personal';
+    for (const record of records) record.element.hidden = record.scope !== scope;
+  }
+  mapContainer?.addEventListener('map-scope-change', syncScope);
+
+  function clearDraft() {
+    draft?.remove();
+    draft = null;
+  }
+
+  function showDraft(memory) {
+    if (destroyed) return;
+    clearDraft();
+    draft = document.createElement('div');
+    draft.className = 'draft-memory-pin';
+    draft.setAttribute('aria-hidden', 'true');
+    draft.append(createMediaTile(memory));
+    screen.append(draft);
+  }
+
+  function localCenter(element, screenRect, scale) {
+    const rect = element.getBoundingClientRect();
+    return { x: (rect.left + rect.width / 2 - screenRect.left) / scale,
+      y: (rect.top + rect.height / 2 - screenRect.top) / scale,
+      width: rect.width / scale, height: rect.height / scale };
+  }
+
+  async function place(memory, originElement) {
+    if (destroyed) return;
+    const { longitude, latitude } = memory.location || {};
+    if (![longitude, latitude].every(Number.isFinite) || Math.abs(latitude) > 90) {
+      throw new TypeError('A memory needs a valid geographic location.');
+    }
+    const controller = getMapController();
+    if (!controller) throw new Error('The map is not ready yet.');
+    await controller.ready;
+    if (destroyed) return;
+    // Keep map bootstrapping behind app.js's existing loading/error boundary.
+    const { Marker } = await import('../assets/vendor/maplibre-gl.mjs');
+    if (destroyed) return;
+
+    const element = document.createElement('div');
+    element.className = 'placed-memory-pin';
+    element.setAttribute('role', 'img');
+    const label = `${memory.type === 'photo' ? 'Photo' : memory.type[0].toUpperCase() + memory.type.slice(1)} memory`;
+    element.setAttribute('aria-label', `${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
+    element.style.visibility = 'hidden';
+    element.append(createMediaTile(memory));
+    const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' })
+      .setLngLat([longitude, latitude]).addTo(controller.map);
+    const record = { memory, element, marker, scope: memory.scope || 'personal' };
+    records.push(record);
+    for (const value of [memory.src, memory.thumbnail]) {
+      if (typeof value === 'string' && value.startsWith('blob:')) ownedBlobURLs.add(value);
+    }
+    syncScope();
+
+    const rect = screen.getBoundingClientRect();
+    const scale = rect.width / screen.clientWidth || 1;
+    const target = localCenter(element, rect, scale);
+    const start = originElement?.isConnected ? localCenter(originElement, rect, scale)
+      : draft ? localCenter(draft, rect, scale) : target;
+    const flight = document.createElement('div');
+    flight.className = 'memory-placement-flight';
+    flight.setAttribute('aria-hidden', 'true');
+    flight.style.left = `${start.x - 28}px`;
+    flight.style.top = `${start.y - 28}px`;
+    flight.append(createMediaTile(memory));
+    screen.append(flight);
+    const currentDraft = draft;
+    if (currentDraft) currentDraft.style.visibility = 'hidden';
+    const originalVisibility = originElement?.style.visibility;
+    if (originElement) originElement.style.visibility = 'hidden';
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reducedMotion ? 160 : 2400;
+    const deltaX = target.x - start.x;
+    const deltaY = target.y - start.y;
+    // The pause is centered on the phone display, independent of the split-map
+    // viewport. The landing target still comes from the real geographic marker.
+    const centerX = screen.clientWidth / 2 - start.x;
+    const centerY = screen.clientHeight / 2 - start.y;
+    const finalScale = target.width / 56 || 1;
+    const startScale = Math.max(1, Math.min(2.1, Math.min(start.width, start.height) / 56));
+    const nearScale = Math.min(3.3, screen.clientWidth * .48 / 56);
+    const flightTransform = (x, y, size, turn = 0, tilt = 0, pitch = 0) =>
+      `perspective(850px) translate3d(${x}px,${y}px,0) rotateY(${turn}deg) rotateX(${pitch}deg) rotateZ(${tilt}deg) scale(${size})`;
+    const softEase = 'cubic-bezier(.22,.7,.24,1)';
+    const floatEase = 'cubic-bezier(.4,0,.6,1)';
+    const frames = reducedMotion ? [
+      { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 0 },
+      { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 1 },
+    ] : [
+      { offset: 0, transform: flightTransform(0, 0, startScale), opacity: 1, filter: 'drop-shadow(0 12px 12px #0005)', easing: softEase },
+      { offset: .25, transform: flightTransform(centerX, centerY, nearScale, -20, -7, 8), filter: 'drop-shadow(0 28px 22px #0008)', easing: floatEase },
+      { offset: .43, transform: flightTransform(centerX, centerY - 8, nearScale * 1.025, 18, 4, -5), filter: 'drop-shadow(0 32px 26px #0008)', easing: floatEase },
+      { offset: .65, transform: flightTransform(centerX, centerY - 3, nearScale, 345, -5, 5), filter: 'drop-shadow(0 28px 22px #0007)', easing: 'cubic-bezier(.36,0,.5,1)' },
+      { offset: .82, transform: flightTransform(deltaX, deltaY - 58, finalScale * 1.3, 360, 4), filter: 'drop-shadow(0 19px 12px #0004)', easing: 'cubic-bezier(.5,0,.8,.6)' },
+      { offset: .9, transform: flightTransform(deltaX, deltaY + 2, finalScale * .96, 360, -2), filter: 'drop-shadow(0 2px 2px #0003)', easing: softEase },
+      { offset: .96, transform: flightTransform(deltaX, deltaY - 3, finalScale * 1.025, 360, 1), filter: 'drop-shadow(0 4px 3px #0002)', easing: softEase },
+      { offset: 1, transform: flightTransform(deltaX, deltaY, finalScale, 360), opacity: 1, filter: 'drop-shadow(0 0 0 transparent)' },
+    ];
+    const animations = [];
+    const overlays = [flight];
+    const operation = {
+      cancel() {
+        for (const animation of animations) animation.cancel();
+        for (const overlay of overlays) overlay.remove();
+      },
+    };
+    activeFlights.add(operation);
+    // A camera gesture can interrupt the celebration. Finish immediately on the
+    // correct geographic marker instead of sending a clone toward a stale point.
+    const interrupt = () => operation.cancel();
+    controller.map.on('movestart', interrupt);
+    window.addEventListener('resize', interrupt);
+    try {
+      animations.push(flight.animate(frames, { duration, easing: 'linear', fill: 'both' }));
+      if (!reducedMotion) {
+        const scrim = document.createElement('div');
+        scrim.className = 'memory-placement-scrim';
+        scrim.setAttribute('aria-hidden', 'true');
+        screen.append(scrim);
+        overlays.push(scrim);
+        animations.push(scrim.animate([
+          { offset: 0, opacity: 0, easing: softEase },
+          { offset: .23, opacity: .57 },
+          { offset: .6, opacity: .57, easing: floatEase },
+          { offset: .94, opacity: 0 },
+          { offset: 1, opacity: 0 },
+        ], { duration, fill: 'both' }));
+
+        const landing = document.createElement('div');
+        landing.className = 'memory-landing-particles';
+        landing.setAttribute('aria-hidden', 'true');
+        landing.style.left = `${target.x}px`;
+        landing.style.top = `${target.y}px`;
+        screen.append(landing);
+        overlays.push(landing);
+        for (let index = 0; index < 10; index++) {
+          const speck = document.createElement('span');
+          speck.className = 'memory-landing-speck';
+          landing.append(speck);
+          const angle = index * Math.PI * 2 / 10 + .18;
+          const reach = 44 + (index % 3) * 7;
+          const startX = Math.cos(angle) * 24 * finalScale;
+          const startY = Math.sin(angle) * 20 * finalScale;
+          const endX = Math.cos(angle) * reach;
+          const endY = Math.sin(angle) * reach * .75 + 8;
+          animations.push(speck.animate([
+            { offset: 0, transform: `translate(${startX}px,${startY}px) scale(.4)`, opacity: 0 },
+            { offset: .16, opacity: .76 },
+            { offset: 1, transform: `translate(${endX}px,${endY}px) scale(.1)`, opacity: 0 },
+          ], { duration: 420 + (index % 3) * 45, delay: duration * .9, easing: 'cubic-bezier(.16,.6,.3,1)', fill: 'both' }));
+        }
+      }
+      await Promise.all(animations.map(animation => animation.finished));
+    } catch {
+      // The geographic memory already exists. A cancelled or unavailable visual
+      // flourish must not report a failed save and encourage duplicate retries.
+    } finally {
+      controller.map.off('movestart', interrupt);
+      window.removeEventListener('resize', interrupt);
+      operation.cancel();
+      activeFlights.delete(operation);
+      if (!destroyed) element.style.visibility = '';
+      if (originElement) originElement.style.visibility = originalVisibility;
+      if (draft === currentDraft) clearDraft();
+    }
+    return memory;
+  }
+
+  function destroy() {
+    destroyed = true;
+    clearDraft();
+    for (const operation of activeFlights) operation.cancel();
+    activeFlights.clear();
+    for (const { marker } of records) marker.remove();
+    records.length = 0;
+    mapContainer?.removeEventListener('map-scope-change', syncScope);
+    for (const url of ownedBlobURLs) URL.revokeObjectURL(url);
+    ownedBlobURLs.clear();
+  }
+
+  return { showDraft, clearDraft, place, destroy };
+}
