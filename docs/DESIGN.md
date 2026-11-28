@@ -26,7 +26,7 @@ The page contains **only a centred phone** on a plain dark neutral background. R
 
 The real map fills the entire screen. Start over downtown Toronto, with actual street geometry, parks, water, neighbourhood labels and building footprints. At world scale show stylized vector geography, elevation-based color relief and hillshade on the same globe, with MapLibre's atmospheric scattering shader, a dark space backdrop and subtle stars. Keep one map style throughout: color at world scale gradually desaturates into muted charcoal greys at street scale across zoom 3–13. The UI and map stay in dark mode at every zoom. No satellite-to-map crossfade. This is custom styling of OpenFreeMap data, not Apple MapKit or Apple's proprietary imagery.
 
-The top-centre **Your Map / Friends** segmented switcher, top-right profile and bottom-centre plus pill are the persistent product controls. Both map choices are always visible; there is no dropdown, chevron or expanding map card. A rounded selection surface slides between the segments. Use dark translucent glass, subtle edge highlights and soft shadows, with clear selected and unselected text. Switching scope preserves the same map and camera.
+The top-centre **My Map / Friends** segmented switcher, top-right profile and bottom-centre plus pill are the persistent product controls. Both map choices are always visible; there is no dropdown, chevron or expanding map card. A rounded selection surface slides between the segments. Use dark translucent glass, subtle edge highlights and soft shadows, with clear selected and unselected text. Switching scope preserves the same map and camera.
 
 The profile uses the same dark glass materials in a compact top-anchored panel. Do not invent names, friends or memory collections. The Friends scope is an empty foundation awaiting authentic shared data, not a working social backend. The user supplied an Apple Maps globe reference: deep blue oceans, teal land, subtle relief and a blue atmospheric rim. Use its cartographic feel rather than photographic realism. The initial map has no seeded memories; confirmed additions become session-only media tiles. No bottom navigation is displayed, and required map attribution remains available.
 
@@ -35,6 +35,8 @@ A progressive backdrop blur softens roughly the bottom 186px of the map, increas
 A mirrored six-layer progressive blur covers the fixed top 76px, fading out at the switcher’s upper edge so controls stay sharp. The simulated system status bar uses a system/SF font stack at 17px/600, a 59px status region, refined signal/Wi-Fi/battery geometry and a 124×36px island. Allo remains the font for product controls and map labels. These proportions belong to the existing 390×844 browser phone study; they are not a claim of exact native chrome for a specified iPhone model.
 
 Scale the phone to fit the available viewport without surrounding UI or page scroll. Keep the status bar and home indicator pale against the dark map. Honour reduced motion for the camera, selected segment, profile panel and add-tray transition.
+
+The teammate’s profile refinement keeps subtle glass gloss without bright highlights. The compact card contains identity, Friends and Account sections; rows transition into in-card screens with a back control and height easing. Use neutral identity placeholders and honest empty friend states. The profile photo is a local session preview. No hover styling is added.
 
 ## Add chooser and split creation surface
 

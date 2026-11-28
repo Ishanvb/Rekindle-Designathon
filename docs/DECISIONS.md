@@ -46,11 +46,11 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 ## 2026-11-28 — Dark mode, map switcher and progressive blur
 
-**Confirmed latest user direction:** use dark mode for both the interface and map. Replace the expanding Your Map dropdown with a permanent **Your Map / Friends** segmented switcher. Add progressive blur along the bottom of the screen. Preserve the phone-only presentation, profile, real geography, Allo typography and restrained road hierarchy.
+**Confirmed latest user direction:** use dark mode for both the interface and map. Replace the expanding My Map dropdown with a permanent **My Map / Friends** segmented switcher. Add progressive blur along the bottom of the screen. Preserve the phone-only presentation, profile, real geography, Allo typography and restrained road hierarchy.
 
 **Superseded:** the expanding map card and chevron, light glass surfaces, light street palette and zoom-dependent text inversion. Earlier palette and dropdown entries above remain historical context.
 
-**Implementation:** colored navy/teal globe transitions to muted charcoal streets; all labels remain pale with crisp dark halos. The switcher changes session scope while keeping one mounted map and preserving the camera. Radio-group keyboard selection supports arrows, Home and End. Friends remains empty until real shared data is integrated; no accounts or people are invented. The profile uses dark glass and its personal-map entry selects Your Map and closes the panel. Graduated masked backdrop blur softens the bottom without intercepting map gestures; attribution remains readable above it.
+**Implementation:** colored navy/teal globe transitions to muted charcoal streets; all labels remain pale with crisp dark halos. The switcher changes session scope while keeping one mounted map and preserving the camera. Radio-group keyboard selection supports arrows, Home and End. Friends remains empty until real shared data is integrated; no accounts or people are invented. The profile uses dark glass and its personal-map entry selects My Map and closes the panel. Graduated masked backdrop blur softens the bottom without intercepting map gestures; attribution remains readable above it.
 
 **Workflow direction:** the user explicitly requested the localhost preview remain running for map testing. Keep completed revisions pushed to the existing GitHub repository under their earlier authorization.
 
@@ -104,6 +104,12 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Engineering boundary:** keep native modules and the persistent MapLibre instance. Creation stage work, the audio recorder, demo manifest and memory placement layer have separate responsibilities. Shared product/data contracts for mixed media, dates, privacy and multiple maps remain future requirements. This decision records the current implementation direction; it does not claim completed browser, microphone or end-to-end verification.
 
+## 2026-11-28 — Teammate profile and glass integration
+
+**Merged teammate direction:** retain subtle liquid-glass gloss without bright highlights, use **My Map / Friends**, and preserve the fuller profile card with an editable photo preview, neutral name/username placeholders, Friends and Account sections. The card no longer navigates to the map. In-card views provide Add friends, requests, friend management, email, phone and password forms; Back/Escape returns through that view stack. The former Private by default tag is removed. The latest no-hover requirement still applies.
+
+**Prototype limits:** friend screens have no account service and show honest empty results. An explicit local file picker supplies a session-only profile-photo preview; email/phone values stay in memory only. Password validation does not update or store a password. These screens coexist with the creation flows above and do not implement authentication, sharing or persistent accounts.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -114,8 +120,8 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 | Creation tray layout | Clear map above black chooser/editor/review; four media types | Split view and creation sequence confirmed; visual/user testing remains open |
 | Media source and save behavior | Local demo libraries, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
-| Friend discovery/invitations | No working flow | Open — scope and privacy review |
-| Organization within Friends | Your Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
+| Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
+| Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
 | Surrounding memories during timeline | Timeline deferred; choose context behaviour later | Open — compare faint context |
 | Camera on distant same-day locations | Real geographic flyTo available; multi-location bounds policy open | Open — map SDK fit-bounds experiment |
 | Empty-day timeline behaviour | Timeline deferred; behaviour remains open | Open — test continuity |

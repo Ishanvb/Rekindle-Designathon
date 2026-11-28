@@ -2,7 +2,7 @@
 
 ## Current implementation: map and creation prototype
 
-The interface includes the real dark map, Your Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The map starts empty; a confirmed photo, note, audio or video becomes a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Timeline, stacking and bottom navigation remain absent.
+The interface includes the real dark map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The map starts empty; a confirmed photo, note, audio or video becomes a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Timeline, stacking and bottom navigation remain absent.
 
 ### Real geography and globe
 
@@ -14,13 +14,27 @@ Do not ask for geolocation implicitly. No user location, background tracking or 
 
 ### Map switcher
 
-The top-centre segmented control always shows **Your Map** and **Friends**. Selecting either moves the active segment and updates the session scope while preserving the mounted map, geographic camera and zoom. There is no dropdown or expanding card. Your Map is selected initially. Friends currently has no shared media or account data; do not populate it with fictional people or memories.
+The top-centre segmented control always shows **My Map** and **Friends**. Selecting either moves the active segment and updates the session scope while preserving the mounted map, geographic camera and zoom. There is no dropdown or expanding card. My Map is selected initially. Friends currently has no shared media or account data; do not populate it with fictional people or memories.
 
-The switcher is a radio group with one selected item and one Tab stop. Arrow keys move between the choices; Home selects Your Map and End selects Friends. Focus follows keyboard selection, and reduced motion removes the sliding animation. Scope switching is a local UI foundation, not proof of implemented sharing permissions.
+The switcher is a radio group with one selected item and one Tab stop. Arrow keys move between the choices; Home selects My Map and End selects Friends. Focus follows keyboard selection, and reduced motion removes the sliding animation. Scope switching is a local UI foundation, not proof of implemented sharing permissions.
 
 ### Profile
 
-The top-right profile button toggles a matching dark glass panel beneath it. It contains a generic profile identity, personal-map entry and private-default product intent. There are no fake accounts, invitations, settings toggles or authentication. The personal-map entry selects Your Map, closes the profile and returns focus to that segment.
+The top-right profile button toggles a dark glass card beneath it. It no longer links to the map. From top to bottom:
+
+- **Identity:** a 64px profile photo with a small white edit badge, beside the person's name and @username. Name and username show neutral placeholders ("Your name", "@username") until accounts exist. Tapping the photo opens the device image picker; the chosen image shows for the session only and is not uploaded or saved.
+- **Friends:** Add friends, Friend requests (None) and Manage friends (0).
+- **Account:** Email (Not linked), Phone number (Not added) and Change password.
+
+Each row opens its own screen inside the same card. The screen slides in from the right, the card eases to the new height, and a round back button (or Escape) returns to where it was opened from, with focus back on the row. Closing the card always resets it to the main view.
+
+- **Add friends:** a username search field. With no account service, every search honestly reports no results and says search will work once accounts are connected.
+- **Friend requests:** an empty state ("No requests").
+- **Friends (Manage friends):** an empty state with an Add friends button that opens the search screen.
+- **Email / Phone number:** a single field with validation; the save button stays disabled until the value is valid. Saving returns to the main view and shows the value in its row. Once set, an Unlink/Remove option appears. Values stay in memory for the session only and are never sent anywhere.
+- **Change password:** current, new and confirm fields. New must be at least 8 characters and must match. Submitting clears the fields and says no account service is connected, so nothing changed. Passwords are never stored.
+
+Do not fill these screens with invented people or account details.
 
 ### Add chooser and split view
 
@@ -46,11 +60,11 @@ Audio starts idle. Only explicit Record requests microphone access and starts `M
 
 All four types converge on review while the clear upper map stays visible. Photo/video start at their sample location; notes and audio use a proposed map location. Pan beneath the fixed centre target to adjust before confirming. Camera changes are real geographic changes, not illustration coordinates; do not request device geolocation.
 
-Adding creates a private session-only artefact on Your Map. The framed tile floats, spins in perspective and drops into its geographic position; reduced motion places it without the spin/travel. The map then returns from split view with the new tile retained for that session. No markers are seeded on initial load, and Friends remains empty. Refresh clears additions and recordings. This is not a backend upload, persistent save or shared contribution. Stacking, full memory-detail flows and original-date editing remain deferred.
+Adding creates a private session-only artefact on My Map. The framed tile floats, spins in perspective and drops into its geographic position; reduced motion places it without the spin/travel. The map then returns from split view with the new tile retained for that session. No markers are seeded on initial load, and Friends remains empty. Refresh clears additions and recordings. This is not a backend upload, persistent save or shared contribution. Stacking, full memory-detail flows and original-date editing remain deferred.
 
 ### Profile dismissal and keyboard
 
-Click the active trigger again, click outside the card or press Escape to close. Escape returns focus to the trigger. The profile is a nonmodal popover: Tab can move through the panel and closes it on exit; hidden contents are inert. Map gestures are blocked behind an open panel and resume after dismissal. Controls have accessible names and expanded states. The mouse touch circle does not interfere with pointer events; touch keeps native gesture handling.
+Click the active trigger again or click outside the card to close. Escape goes back from a profile sub-screen; at the main view it closes the card and returns focus to the trigger. The profile is a nonmodal popover: Tab can move through the panel and closes it on exit; hidden contents are inert. Map gestures are blocked behind an open panel and resume after dismissal. Controls have accessible names and expanded states. The mouse touch circle does not interfere with pointer events; touch keeps native gesture handling.
 
 ### Progressive blur and system chrome
 
@@ -70,6 +84,6 @@ These remain product requirements, not currently displayed or implemented screen
 - Timeline is opt-in and operates on individual calendar days, including empty days, beneath a fixed ruler indicator. Default and exit show all dates. An annual cumulative filter is not a substitute.
 - Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. Multiple distant same-day memories need a fit-bounds policy; empty-day camera behaviour, surrounding-memory visibility and long-range date navigation remain open.
 - Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.
-- Real map switching updates the same canvas with intentional sharing permissions. The Your Map / Friends scope switcher is established; friend/group organization within Friends remains open, and accounts/shared access need a backend.
+- Real map switching updates the same canvas with intentional sharing permissions. The My Map / Friends scope switcher is established; friend/group organization within Friends remains open, and accounts/shared access need a backend.
 
 Typography is Allo Medium in controls and supported Latin geographic labels. Non-Latin glyphs retain Noto fallback.

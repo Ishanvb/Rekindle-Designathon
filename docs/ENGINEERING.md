@@ -65,7 +65,7 @@ Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and spr
 
 ## UI scope and overlays
 
-The permanent Your Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Your Map starts empty and displays only additions confirmed during the current session. Friends has no seeded accounts, shared media or backend access and remains empty; creating a private memory is not a shared contribution. Future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile remains a nonmodal popover; its personal-map entry selects Your Map and closes it. Creation uses a split surface with the map above; map input must remain available when it is part of location review.
+The permanent My Map / Friends segmented control changes local session scope without recreating the map or moving the camera. My Map starts empty and displays only additions confirmed during the current session. Friends has no seeded accounts, shared media or backend access and remains empty; creating a private memory is not a shared contribution. Future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile remains a nonmodal popover with an internal view stack for photo, friends and account screens; it no longer links to the map. Creation uses a split surface with the map above; map input must remain available when it is part of location review.
 
 `#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Future media layers can read the initial attribute and subscribe to that event while retaining the existing controller.
 
@@ -76,6 +76,8 @@ The add entry uses the switcher’s glass material. Opening stops the active cam
 `src/creation.js` owns the lift and chooser/editor visibility; `src/memory-composer.js` owns the editor progression. Pointer capture and frame-coalesced updates keep the handle/card coupled during dragging; release snaps using position and recent velocity. Keep the 8px/4px/8px handle rhythm and 4px chooser row gaps. Option fade/desaturation can follow dismissal, but neither whole-map dimming nor blur should return. Preserve keyboard equivalents, Escape, focus entry/return and reduced-motion behavior. Location review includes an interactive upper map rather than an inert backdrop. Hover styling is deliberately absent.
 
 The app synchronizes map camera padding to the visible transformed surface, keeping the geographic centre beneath the draft tile. Demo camera flights and cancellation restoration wait for split resizing to settle because MapLibre padding changes interrupt active camera animations. Back/Cancel invalidates pending previews; confirmed placements retain their final location when the map returns to full height.
+
+The profile card retains the teammate’s photo, friends and account screens. Photo selection is an explicit local file picker; its preview and email/phone values last only for the session. Friend search/requests/management show honest empty states without an account service. Password submission validates and clears fields but does not change or store a password. The card no longer links to the map, and its former Private by default tag is removed. No hover effects are used. Profile view state, local Blob photo URL and in-memory contact values live in `src/app.js`; Back/Escape returns through the view stack and closing resets the main view.
 
 ## Creation stages and data boundaries
 
@@ -129,7 +131,7 @@ A memory may contain mixed media. Historical date-only memories must not invent 
 
 ## Persistence, accounts and collaboration
 
-The creation prototype retains confirmed records and recording Blob URLs only for the current browser session. It has no persistence adapter, account system, invitation flow, server permissions enforcement or cross-device backend. The profile's private-default label describes intended product behaviour, not deployed server access controls. Evaluate shared storage/authentication with the team when authentic media integration needs it.
+The creation prototype retains confirmed records and recording Blob URLs only for the current browser session. It has no persistence adapter, account system, invitation flow, server permissions enforcement or cross-device backend. The former profile private-default tag has been removed; private defaults remain product intent rather than deployed server access controls. Evaluate shared storage/authentication with the team when authentic media integration needs it.
 
 ## Verification
 
