@@ -1,30 +1,51 @@
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
 let memoryMap;
+let mapScope = 'personal';
+const mapSegments = [...document.querySelectorAll('.map-segment')];
+
+function selectMapScope(scope, { focus = false } = {}) {
+  const changed = mapScope !== scope;
+  mapScope = scope;
+  $('#screen').dataset.mapScope = scope;
+  $('#map').dataset.mapScope = scope;
+  $('#map').setAttribute('aria-label', `${scope === 'personal' ? 'Your map' : 'Friends map'}. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom.`);
+  for (const segment of mapSegments) {
+    const selected = segment.dataset.scope === scope;
+    segment.setAttribute('aria-checked', String(selected));
+    segment.tabIndex = selected ? 0 : -1;
+    if (selected && focus) segment.focus({ preventScroll: true });
+  }
+  setPanel(null, { restoreFocus: false });
+  // Future media layers can react to scope without replacing the map or camera.
+  if (changed) $('#map').dispatchEvent(new CustomEvent('map-scope-change', { bubbles: true, detail: { scope } }));
+}
+
+for (const segment of mapSegments) {
+  segment.addEventListener('click', () => selectMapScope(segment.dataset.scope));
+  segment.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? mapSegments.length - 1 : (mapSegments.indexOf(segment) + 1) % mapSegments.length;
+    selectMapScope(mapSegments[index].dataset.scope, { focus: true });
+  });
+}
 
 function setPanel(panel, { restoreFocus = true } = {}) {
   const previous = openPanel;
   openPanel = panel;
-  const mapsOpen = panel === 'maps';
   const profileOpen = panel === 'profile';
-  $('#map-picker').classList.toggle('open', mapsOpen);
-  $('#screen').classList.toggle('maps-open', mapsOpen);
-  $('#map-selector').setAttribute('aria-expanded', String(mapsOpen));
-  $('#map-options').inert = !mapsOpen;
   $('#profile-panel').classList.toggle('open', profileOpen);
   $('#profile-panel').inert = !profileOpen;
   $('#profile-button').setAttribute('aria-expanded', String(profileOpen));
-  $('#profile-button').inert = mapsOpen;
   $('#popover-dismiss').hidden = !panel;
   if (!panel && restoreFocus && previous) {
-    $(previous === 'maps' ? '#map-selector' : '#profile-button').focus({ preventScroll: true });
+    $('#profile-button').focus({ preventScroll: true });
   }
 }
 
-$('#map-selector').addEventListener('click', () => setPanel(openPanel === 'maps' ? null : 'maps'));
-$('#personal-map').addEventListener('click', () => setPanel(null));
 $('#profile-button').addEventListener('click', () => setPanel(openPanel === 'profile' ? null : 'profile'));
-$('#profile-map').addEventListener('click', () => { setPanel('maps'); $('#map-selector').focus({ preventScroll: true }); });
+$('#profile-map').addEventListener('click', () => selectMapScope('personal', { focus: true }));
 $('#popover-dismiss').addEventListener('click', () => setPanel(null));
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && openPanel) { event.preventDefault(); setPanel(null); }
@@ -32,7 +53,7 @@ document.addEventListener('keydown', event => {
 // These are nonmodal popovers: tabbing away closes them without moving focus.
 $('#screen').addEventListener('focusout', event => {
   if (!openPanel || !event.relatedTarget) return;
-  const allowed = openPanel === 'maps' ? ['#map-picker'] : ['#profile-panel', '#profile-button'];
+  const allowed = ['#profile-panel', '#profile-button'];
   if (!allowed.some(selector => $(selector).contains(event.relatedTarget))) setPanel(null, { restoreFocus: false });
 });
 

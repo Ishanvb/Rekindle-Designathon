@@ -2,7 +2,7 @@
 
 Every agent starts with [AGENTS.md](AGENTS.md). Product context, interaction contracts and open decisions live in [docs/](docs/PRODUCT.md).
 
-The page contains only an interactive phone: a real worldwide map, expanding glass map selector and profile. No sample memories or bottom product controls.
+The page contains only an interactive phone: a real dark worldwide map, Your Map / Friends segmented switcher, dark glass profile and progressive bottom blur. No sample memories or bottom product controls.
 
 ## Run
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed localhost URL. Drag to pan/rotate, scroll or pinch to zoom, double-click to zoom in. With the map focused, use arrows/+/-; **Home** frames Earth and **End** returns to Toronto. Right-drag/Control-drag or two-finger vertical drag tilts into 3D; Shift+arrows also tilt/rotate. Escape dismisses open glass panels. Internet is required for map tiles.
+Open the printed localhost URL. Drag to pan/rotate, scroll or pinch to zoom, double-click to zoom in. With the map focused, use arrows/+/-; **Home** frames Earth and **End** returns to Toronto. Right-drag/Control-drag or two-finger vertical drag tilts into 3D; Shift+arrows also tilt/rotate. Escape dismisses the profile panel. With the switcher focused, arrow keys select a map scope; Home selects Your Map and End selects Friends. The map stays in place when switching. Internet is required for map tiles.
 
 ```sh
 npm run check
@@ -25,6 +25,6 @@ npm run build
 
 ## Map and integration
 
-MapLibre GL JS renders one stylized OpenFreeMap vector globe with atmospheric scattering and Mapzen relief lighting. Colour gradually desaturates into grey streets as you zoom in. Allo Medium is used in the interface and Latin map labels. Building footprints/heights form simple lit 3D volumes. This is Apple-inspired styling, not Apple MapKit. Attribution is available inside the map. See [asset provenance](assets/README.md).
+MapLibre GL JS renders one stylized OpenFreeMap vector globe with atmospheric scattering and Mapzen relief lighting. Colour gradually desaturates into charcoal streets as you zoom in, with pale high-contrast labels throughout. Allo Medium is used in the interface and Latin map labels. Building footprints/heights form simple lit 3D volumes. This is Apple-inspired styling, not Apple MapKit. Attribution is available inside the map. See [asset provenance](assets/README.md).
 
-The teammate can add authentic photos, annotations, audio and video later, using geographical coordinates on the persistent map. The camera controller in `src/map.js` exposes `flyTo` for future day-by-day, intercontinental timeline navigation. No memory or timeline UI is currently mounted; accounts, sharing and persistence remain deferred. See [ENGINEERING](docs/ENGINEERING.md).
+The teammate can add authentic photos, annotations, audio and video later, using geographical coordinates on the persistent map. The camera controller in `src/map.js` exposes `flyTo` for future day-by-day, intercontinental timeline navigation. No memory or timeline UI is currently mounted. Friends is an empty scope awaiting authentic shared content; accounts, sharing and persistence remain deferred. See [ENGINEERING](docs/ENGINEERING.md).

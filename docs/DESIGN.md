@@ -8,7 +8,7 @@ Our application of that philosophy: expose the current task, keep the map in vie
 
 ## Composition and hierarchy
 
-The structural reference supplied in text describes an expansive map, a compact top-centre selector, top-right profile and optional bottom timeline. No wireframe image was attached or available to inspect. Reconcile actual wireframe details when it arrives.
+The structural reference supplied in text describes an expansive map, a compact top-centre switcher, top-right profile and optional bottom timeline. No wireframe image was attached or available to inspect. Reconcile actual wireframe details when it arrives.
 
 Understate geography: muted land, restrained water and parks, quiet labels, little commercial detail. Personal content must be the strongest visual layer. Compact floating controls should sit above the map rather than partition it into sections. Avoid generic red pins as the primary content representation.
 
@@ -22,15 +22,17 @@ Contextual trays preserve the map behind memory details, creation, media choice 
 
 ## Current phone foundation — 2026-11-28 revision
 
-The page contains **only a centred phone** on a plain neutral background. Remove the wordmark, presentation text, section shortcuts, captions and footer. Preserve a frontal titanium-style bevel, black bezel, side buttons, rounded display, status bar, Dynamic Island-style cutout and home indicator. The small grey circle still replaces the mouse inside the screen. This is a browser prototype, not native iOS.
+The page contains **only a centred phone** on a plain dark neutral background. Remove the wordmark, presentation text, section shortcuts, captions and footer. Preserve a frontal titanium-style bevel, black bezel, side buttons, rounded display, status bar, Dynamic Island-style cutout and home indicator. The small grey circle still replaces the mouse inside the screen. This is a browser prototype, not native iOS.
 
-The real map fills the entire screen. Start over downtown Toronto, with actual street geometry, parks, water, neighbourhood labels and building footprints. At world scale show stylized vector geography, elevation-based color relief and hillshade on the same globe, with MapLibre's atmospheric scattering shader, a dark space backdrop and subtle stars. Keep one map style throughout: color at world scale gradually desaturates into light greys at street scale across zoom 3–13. No satellite-to-map crossfade. This is custom styling of OpenFreeMap data, not Apple MapKit or Apple's proprietary imagery.
+The real map fills the entire screen. Start over downtown Toronto, with actual street geometry, parks, water, neighbourhood labels and building footprints. At world scale show stylized vector geography, elevation-based color relief and hillshade on the same globe, with MapLibre's atmospheric scattering shader, a dark space backdrop and subtle stars. Keep one map style throughout: color at world scale gradually desaturates into muted charcoal greys at street scale across zoom 3–13. The UI and map stay in dark mode at every zoom. No satellite-to-map crossfade. This is custom styling of OpenFreeMap data, not Apple MapKit or Apple's proprietary imagery.
 
-Only the top-centre **Your map** selector and top-right profile remain as product controls. The selector itself expands in width and height into an inset, rounded glass card, with 16px outer screen margins, 32px corner radii, interior padding and a rotated chevron. The card grows from the pill rather than appearing as an unrelated bottom sheet. Use blur, saturation, translucent white surfaces, subtle refraction-like highlights and soft shadows. The map stays sharp behind the controls.
+Only the top-centre **Your Map / Friends** segmented switcher and top-right profile remain as product controls. Both map choices are always visible; there is no dropdown, chevron or expanding map card. A rounded selection surface slides between the segments. Use dark translucent glass, subtle edge highlights and soft shadows, with clear selected and unselected text. Switching scope preserves the same map and camera.
 
-The profile uses the same materials in a compact top-anchored panel. Do not invent names, friends or memory collections. Currently only a personal map is available. The user supplied an Apple Maps globe reference: deep blue oceans, teal land, subtle relief and a blue atmospheric rim. Use its cartographic feel rather than photographic realism. No sample memories or bottom product controls are displayed; required map attribution remains available.
+The profile uses the same dark glass materials in a compact top-anchored panel. Do not invent names, friends or memory collections. The Friends scope is an empty foundation awaiting authentic shared data, not a working social backend. The user supplied an Apple Maps globe reference: deep blue oceans, teal land, subtle relief and a blue atmospheric rim. Use its cartographic feel rather than photographic realism. No sample memories or bottom product controls are displayed; required map attribution remains available.
 
-Scale the phone to fit the available viewport without surrounding UI or page scroll. Change status bar/home indicator contrast for the dark globe view. Honour reduced motion for the camera and expanding controls.
+A progressive backdrop blur softens roughly the bottom 186px of the map, increasing toward the home indicator. Use graduated masks and blur strengths rather than a hard-edged blurred panel. This layer is decorative, passes pointer gestures through, and leaves attribution readable above it. It adds no bottom toolbar or other product controls.
+
+Scale the phone to fit the available viewport without surrounding UI or page scroll. Keep the status bar and home indicator pale against the dark map, with a subtle top wash for contrast. Honour reduced motion for the camera, selected segment and profile panel.
 
 ## Accessibility acceptance
 
@@ -45,12 +47,12 @@ Scale the phone to fit the available viewport without surrounding UI or page scr
 
 Use [Allo](https://allo.joshpuckett.me/) by Josh Puckett. **Medium (500)** is the default for interface text and Latin country, city, water and road labels. The official 1.1.1 WOFF2 files are hosted locally with the SIL OFL license. MapLibre font faces render the actual font on the map; changing only CSS would not change geographic glyphs. Non-Latin scripts fall back to Noto. Regular and Semibold are available for restrained hierarchy.
 
-At street zoom, real footprint geometry and known render heights become simple lit building volumes. Use light grey faces, subtle directional light and vertical gradients. Start flat; allow right-drag, Control-drag, two-finger tilt and Shift+arrow keys up to 70 degrees. There are no imported photogrammetric landmarks. Buildings without supplied heights use a simple minimum volume; do not claim measured heights or complete worldwide coverage.
+At street zoom, real footprint geometry and known render heights become simple lit building volumes. Use muted grey faces, subtle directional light and vertical gradients against dark streets. Start flat; allow right-drag, Control-drag, two-finger tilt and Shift+arrow keys up to 70 degrees. There are no imported photogrammetric landmarks. Buildings without supplied heights use a simple minimum volume; do not claim measured heights or complete worldwide coverage.
 
 Zoom must feel easy: deliberate wheel/trackpad swipes can move several zoom levels without per-frame caps. Keep fine movements smooth, centre the zoom on the phone map and retain pinch controls. Limit the widest view to a readable complete Earth rather than a tiny distant dot.
 
 ## Contrast and road hierarchy
 
-Labels use opaque, high-contrast foregrounds and crisp opposing halos, with zero halo blur. Below zoom 6 use pale text/dark halo; from zoom 6 use dark text/pale halo. Do not interpolate both into similar mid-tones. Geographic text has a readable minimum size, and the map backing canvas uses 2×–3× resolution with antialiasing. System chrome uses a subtle safe-area wash for contrast.
+Labels use opaque, high-contrast foregrounds and crisp opposing halos, with zero halo blur. Use pale text and dark halos at every zoom. Do not invert the label palette or interpolate text and halos into similar mid-tones. Geographic text has a readable minimum size, and the map backing canvas uses 2×–3× resolution with antialiasing. System chrome uses a subtle safe-area wash for contrast.
 
 Roads are geographic context, not navigation emphasis. No numbered highway shields, yellow motorway treatment or oversized trunk-road strokes. Keep roads in the same quiet neutral family; city/place labels and future personal memories have priority.

@@ -12,9 +12,9 @@ This is the overall product backlog, not a claim that every P0 is finished in th
 
 ## Current task — map foundation
 
-**Latest user instruction:** remove every element outside the phone and all sample media, annotations and bottom product controls. Focus on an actual beautiful map, worldwide/globe zoom, a liquid-glass-like expanding map selector and profile. Keep the design reserved while awaiting inspiration references.
+**Latest user instruction:** remove every element outside the phone and all sample media, annotations and bottom product controls. Use dark mode for the UI and map, replace the dropdown with a permanent Your Map / Friends segmented switcher, and add progressive bottom blur. Preserve worldwide/globe zoom and the dark glass profile. Keep the map as the main surface.
 
-Implemented: phone-only responsive shell, simulated iOS hardware/status chrome, grey touch cursor, real MapLibre globe and street navigation, stylized vector Earth at world zoom, elevation colour relief and hillshade, atmospheric scattering shader, dark space backdrop, continuous desaturation into detailed grey streets, simple real 3D building footprints/heights, Allo Medium UI/map labels, rounded inset glass map-selector expansion and matching profile panel. Only the personal collection is listed.
+Implemented: phone-only responsive shell, simulated iOS hardware/status chrome, grey touch cursor, real MapLibre globe and street navigation, stylized vector Earth at world zoom, elevation colour relief and hillshade, atmospheric scattering shader, dark space backdrop, continuous desaturation into detailed charcoal streets, simple real 3D building footprints/heights, high-contrast Allo Medium UI/map labels, Your Map / Friends session-scope switching, a matching dark glass profile panel, and progressive bottom blur that passes gestures through. The switcher preserves the map and camera; Friends has no shared data yet.
 
 Deferred from the initial study: timeline, memory creation/details, note persistence, illustrative stacking, sample maps/friends and all media artefacts. The teammate will supply authentic photos, annotations, audio and videos. No old fixtures are rendered. Calendar helpers and a geographic camera integration point remain ready for future work.
 
@@ -32,15 +32,15 @@ Social feeds, recommendation algorithms, likes/follower counts, public location 
 
 The eventual presentation should open a populated personal map, zoom into/out of tactile stacks, inspect a meaningful memory, activate the daily timeline and retrace several days/places, exit to all memories, switch to a group and create a memory. Demonstrate a separate-device contribution only if actually implemented. Prefer authentic team memories and recordings, with consent, when replacing fixtures.
 
-For the current foundation, demonstrate real Toronto street detail, pan/zoom out to the stylized map globe, the atmospheric rim, the continuous return to grey streets and tilted building volumes, and the expanding glass controls. Do not demo memory/timeline features until they are added with authentic content.
+For the current foundation, demonstrate real Toronto street detail, pan/zoom out to the stylized map globe, the atmospheric rim, the continuous return to charcoal streets and tilted building volumes, the Your Map / Friends switcher, dark glass profile, and graduated bottom blur. Do not demo memory/timeline features until they are added with authentic content.
 
 ## AI-use disclosure log
 
 | Date | Contribution | Disclosure |
 | --- | --- | --- |
 | 2026-11-28 | Codex organized the supplied product brief into shared docs and authored the initial HTML/CSS/JS phone prototype, schematic map and validation tooling | AI-assisted documentation, code and interface drafting; human team review pending. Demo photographs are stock images, not AI-generated or authentic team memories. |
-
-Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
-
 | 2026-11-28 | Codex revised the shell to phone-only, integrated MapLibre/OpenFreeMap/NASA GIBS, styled the globe/street transition and glass popovers, and updated shared documentation | AI-assisted code/style/documentation. Earth imagery comes from NASA; geographical data comes from OpenStreetMap/OpenMapTiles/OpenFreeMap. |
 | 2026-11-28 | User refined direction with Apple Maps reference, Allo typeface and 3D building request; Codex removed photographic globe, implemented continuous vector palette, relief lighting, Allo labels and 3D extrusions, and accelerated wheel zoom | AI-assisted implementation; font and geographic/elevation data retain their own source attribution. |
+| 2026-11-28 | Codex applied the user's dark-mode direction, replaced the dropdown with Your Map / Friends scope switching, added progressive bottom blur, and updated shared documentation | AI-assisted UI, map styling and documentation. Friends remains an empty scope without accounts or shared data. |
+
+Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
