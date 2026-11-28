@@ -26,7 +26,7 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | Only phone hardware/status chrome, map container, Your Map / Friends switcher, profile and decorative blur layers |
+| `index.html` | Only phone hardware/status chrome, map container, My Map / Friends switcher, profile and decorative blur layers |
 | `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive bottom blur and accessibility |
 | `src/app.js` | Session map scope, profile state, fitting, cursor, map loading/error boundary |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
@@ -55,7 +55,7 @@ Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and spr
 
 ## UI scope and overlays
 
-The permanent Your Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile is the only expandable popover; its personal-map entry selects Your Map and closes it.
+The permanent My Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile is the only expandable popover; its personal-map entry selects My Map and closes it.
 
 `#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Future media layers can read the initial attribute and subscribe to that event while retaining the existing controller.
 
