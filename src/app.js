@@ -240,8 +240,12 @@ let lastLookupAt = 0;
 const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen'),
   onSelect(memory, element) {
     if ($('#screen').classList.contains('creation-open')) return;
-    if (placeView?.selectMemory(memory)) return;
+    if (placeView?.selectMemory(memory, element)) return;
     memoryViewer.show(memory, element);
+  },
+  onStackSelect(memories, element) {
+    if ($('#screen').classList.contains('creation-open')) return false;
+    return Boolean(placeView?.selectStack(memories, element));
   } });
 
 memoryViewer = initMemoryViewer($('#memory-viewer'), {
@@ -532,7 +536,7 @@ try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
   travelCamera = createTravelCamera(memoryMap.map);
-  placeView = createPlaceView($('#screen'), memoryMap.map);
+  placeView = createPlaceView($('#screen'), memoryMap.map, { getMemories: () => memoryLayer.getMemories() });
   for (const eventName of ['pointerdown', 'wheel', 'keydown']) {
     memoryMap.map.getCanvasContainer().addEventListener(eventName, () => {
       timelineCameraPending = false;

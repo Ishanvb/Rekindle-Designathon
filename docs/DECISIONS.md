@@ -350,7 +350,7 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Sheet:** the location sheet's material (8px inset, 38px radius, `#101317` gradient fill, inset highlight).
 - **Text:** 18px Allo Medium headings, 13px `--muted` secondary text (dates, time, "Recent"), and rows with `#ffffff0b` fill and a hairline ring.
 - **Header and back icons:** the creation composer's header (40px back, 16px centred title). The filled MingCute `left-fill` back icon replaces the mockup's curved arrow and the custom chevron, per the MingCute product-icon rule.
-- **Alignment:** "You have N experiences" and "Recent" are centre-aligned on one line and sit midway (8px) between the rounded row boxes' edges and the row text, on both sides, with more space above and below.
+- **Alignment:** "You have N experiences here" and "Sort" are centre-aligned on one line and sit midway (8px) between the rounded row boxes' edges and the row text, on both sides, with more space above and below.
 - **Content:** the Oct 20 entry is retitled "Watched "In this town" all class" at the user's request.
 
 **User refinements — play control and spacing:**
@@ -358,6 +358,71 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Spacing:** the time/play row sits 8px under the photo, with 30px before the annotation.
 
 **Merge adaptation — tappable tiles and memory viewer upstream:** map tiles are now buttons whose taps go to the team's memory viewer. In `app.js`'s `memoryLayer` `onSelect`, `placeView.selectMemory(memory)` claims taps on team tiles at places with entries (STC), on My Map only. Every other tile still opens the memory viewer. The place view hides the timeline and memory viewer while open, and enlarges the tile through its new inner `.media-tile`.
+
+**User direction — every place, switching, glass rows:**
+- **Every place:** any place with at least one personal map memory now opens a place view. `src/place/entries.js` builds entries from `memoryLayer.getMemories()`. Each entry takes its date from the memory's `experienceDate`, its title from `title`, the note's first line, or `alt`, and its image from the photo or video poster. Demo fixtures carry a "Demo" tag, and "Date unknown" shows when there is no date.
+- **Fixture override:** STC keeps the user's hand-written fixtures. This also hides the team's `demo-note-designathon` from STC's list.
+- **Count:** the heading is singular for one entry ("You have 1 experience here").
+- **Switching:** tapping another place's tile (or building) while a place is open switches to it. The sheet stays up, its contents refresh with a short fade, the camera eases and the new tile enlarges. Restore still returns to the camera from before the first open.
+- **Glass rows (since superseded by plain rows on a glass sheet):** entry rows used a liquid-glass treatment, with a translucent gradient fill, backdrop blur and saturation, a masked light-catching rim, a specular sheen and an inner top highlight. Pressing a row scales it slightly. Highlights stay restrained, per the team's subtle-gloss rule.
+- **Date caveat:** team photos without capture metadata show the upload-day fallback date from `resolveMediaDate`, which is not their original date.
+- **Memory viewer:** unplaced session memories still open the team's memory viewer.
+
+**Design exploration (user idea, under review) — hovering print layout:** the entry page's top half holds the photo as a physical print.
+- **The print:** a white-bordered card in a fixed 3D pose (perspective, rotateX 10°, rotateY −8°, rotateZ −2.5°), with layered shadows and a glossy sheen.
+- **Hover motion:** a slow 6s float, with a ground shadow that tightens and fades as it rises over a faint floor light.
+- **Bottom half:** time, play and the annotation (17px).
+- **Transition:** the map-tile transition ends in the print's exact pose.
+- **Motion and fallback:** reduced motion removes the float. Entries without a photo keep the text layout.
+
+**User direction — handleable print and return transition:** the entry photo is a two-sided print the user can play with (`src/place/print.js`).
+- **Turning:** drag turns it in 3D. A sideways flick spins it with inertia, capped at about one turn. The paper back shows only the place name and date.
+- **Resizing and rotating:** pinch or scroll resizes it (0.7–1.8×). A two-finger twist rotates it.
+- **Panning:** two-finger drag or Shift+drag pans it.
+- **Flat:** it can always be laid flat with a double-tap, the small glass "Flat/Tilt" pill, or F/Enter. Flat keeps its current turns, so it never spins backwards.
+- **Keyboard:** arrows turn, +/− resize, 0 restores the hovering pose. Reduced motion removes the float, flick spin and settle animation.
+- **Return transition:** going back from an entry flies the print, from whatever pose it was left in, back down into its map tile while the page chrome blurs out and the backdrop clears to reveal the list. Entries without a matching tile sink and blur out instead.
+
+**User direction — quieter Flat pill and a pitch voice line:**
+- **Flat pill:** appears only once the photo has been moved, and hides again when it returns to its original hovering pose.
+- **Meta row:** now reads play (left) · voice line (middle) · time taken (right).
+- **Voice line** (`src/place/voice.js`): plays the entry's real recording through a Web Audio analyser and estimates the voice's pitch each frame (normalised autocorrelation, 70–450 Hz, first peak within 90% of the strongest to avoid octave errors). It draws a smooth line that scrolls left, rising with higher pitch and falling with lower, and settles flat in silence.
+- **Supersedes:** the team note that "no pitch detector is implied". This is a real, simple pitch estimate for playback only, not for recording.
+- **Without a recording** (e.g. STC): the line stays flat and dimmed, and the button is labelled "No voice memo yet". Its icon still toggles, but nothing plays.
+- **Data and cleanup:** audio memories now carry `audio.src` into entries, so demo voice memos (Biidaasige Park, Quadriga de l'Aurora) actually play. Leaving an entry stops playback.
+
+**User direction — photo-first stack previews; no Tilt pill when flat:**
+- **Stack previews:** a map stack's preview layers (team code in `src/memory-layer.js`, `stackPreview`) now put photos on top, then video posters, then notes and voice memos. This keeps the order stable within each kind. A stack that contains a photo always shows the photo rather than a note or waveform tile. Stack grouping, counts and expansion are unchanged.
+- **Flat pill:** hidden while the photo is flat. Double-tap or F/Enter still tilt it back.
+
+**User direction — glass sheet, collapsible exit, "Sort":**
+- **Glass sheet:** the entries sheet is liquid glass. It has a translucent dark pane (58% tint) with 30px backdrop blur and saturation, so the map shows through, plus a masked light-catching rim, a top highlight and a soft sheen. It sits over the team's map, which is dark again.
+- **Collapse to exit:** a grabber at the top makes the sheet collapsible as another way out. The grabber and header follow the finger down, resisting upward pulls. Releasing past 110px, or flicking down, collapses the sheet and closes the place: the tile shrinks and the camera returns. Shorter drags spring back. Tapping the grabber or pressing Enter on it also collapses it.
+- **"Sort":** "Recent" is renamed "Sort". It is still a static label; no sort behaviour exists yet.
+
+**User direction — restore tile growth, no fan-out step, plain rows:**
+- **Why growth stopped:** the team's memory stacks always group memories that share a place (e.g. STC's photo with its demo note). The single tile that used to grow was hidden inside a stack.
+- **Same-place stacks:** these now open the place view directly through a new `onStackSelect` hook in `memory-layer.js`, skipping the fan-out. The stack itself grows (now 2.8×) and is centred over the place, with its count badge hidden. Stacks spanning several places keep the team's fan-out/zoom.
+- **Team-file change:** stacks expose `data-memory-ids` and each preview tile's `data-memory-id`, so the place view can find the stack and fly the right photo into the entry.
+- **Rows:** entry rows go back to a plain translucent fill with a hairline ring. Only the sheet behind them is liquid glass.
+- **Header margins:** "You have N experiences here" and "Sort" measure 24px from the sheet's left and right edges respectively (8px inside the rows on both sides).
+
+**User direction — synchronized, larger growth; darker rows:**
+- **Shared clock:** the tile/stack growth now runs on the sheet's clock. It starts in the same frame the sheet begins rising, with the same 0.56s duration and curve. In the browser they measured within 0.01 progress of each other every frame.
+- **How:** `place.js` drives it with the Web Animations API, not CSS transitions. A stack the map regroups mid-way is replaced by an element that continues from the same point, instead of jumping or replaying the team's pop-in. Closing shrinks it on the same clock as the sheet lowering.
+- **Size:** growth increases from 2.4× to 2.8× ("zoom in a bit").
+- **Rows:** entry rows are darker and near-solid (`rgba(9,11,14,.86)` with a hairline ring and a soft shadow) on the glass sheet.
+
+**User direction — centre the enlarged photo; glass rows again:**
+- **Centring target:** the visible front photo, not the pin or the stack's box, now ends centred in the open area above the sheet, at x 195 and y ≈ 238 (midway between the status bar at 59px and the sheet top at 416px). Camera padding top moves 40 → 59.
+- **How:** the growth pose undoes two offsets. The first is the marker's lift above its point: 14px, plus half its height when bottom-anchored, read from the marker's own transform because the team's pins and stacks are bottom-anchored. The second is the stack's up-left card offset of 4px per card behind the front, scaled. The end pose is held inline by `place.js`. Measured at (195, 238) for STC's stack in the browser.
+- **Rows:** entry rows are liquid glass again (rim, sheen, backdrop blur), on the glass sheet.
+
+**Consistency pass after syncing 20 upstream commits:**
+- **Shared glass:** the place sheet and entry rows now use the project's shared `.glass` material from `styles.css` (radial highlight, 22px blur with 1.5 saturation, inset edge highlights, masked rim), changing only the `--glass` tint. This replaces hand-written glass recipes that had drifted from the team's.
+- **Demo tag:** the entry "Demo" tag now matches `.loc-demo-tag` exactly.
+- **Already matching:** back buttons (MingCute `left-fill`, composer header pattern), type scale (16px headers, 13px `--muted` secondary text), and sheet shape and inset (location sheet).
+- **Out of the way:** the place view hides the switcher, now at the bottom, and the timeline while open.
 
 **Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 

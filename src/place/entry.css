@@ -8,21 +8,52 @@
 .entry-header h2{margin:0;font-size:16px;font-weight:500;letter-spacing:-.3px}
 .entry-building{width:40px;height:40px;object-fit:contain;justify-self:end;pointer-events:none}
 
-.entry-body{flex:1;overflow-y:auto;padding:24px 20px 48px;scrollbar-width:none}
+.entry-body{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:0 0 48px;scrollbar-width:none}
 .entry-body::-webkit-scrollbar{display:none}
 
-/* White frame and soft shadow, echoing the team's media tiles. */
-.entry-photo{margin:0;padding:4px;border-radius:16px;background:#fff;box-shadow:0 0 0 .5px #0006,0 8px 24px #0006}
-.entry-photo>img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}
+/* Top half: the photo as a physical print hovering above the page. The card's
+   3D pose is fixed; a slow float rises and falls while its ground shadow
+   tightens and fades, as if the print is lifting off the surface. */
+.entry-hero{position:relative;flex-shrink:0;height:330px;display:grid;place-items:center}
+.entry-photo{position:relative;z-index:1;width:292px;margin:0}
+.entry-photo-card{--rx:10deg;--ry:-8deg;--rz:-2.5deg;--s:1;--tx:0px;--ty:0px;position:relative;display:grid;border-radius:18px;transform-style:preserve-3d;transform:perspective(1000px) translate(var(--tx),var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz)) scale(var(--s));animation:entry-float 6s ease-in-out infinite;cursor:grab;touch-action:none;outline-offset:8px}
+.entry-photo-card.is-handled{cursor:grabbing;animation-play-state:paused}
+.entry-photo-card.is-settling{transition:transform .5s var(--ease)}
+.entry-photo-card:focus-visible{outline:2px solid #b5d9f8}
+/* Two faces share one grid cell; each hides when turned away. */
+.entry-print-face{grid-area:1/1;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.entry-print-front{position:relative;padding:7px;background:linear-gradient(160deg,#fff,#f3f2ee 70%,#e4e4e1);box-shadow:0 1px 1px #0007,0 6px 12px #0005,0 22px 40px -8px #000b,inset 0 0 0 .5px #ffffffd9}
+.entry-print-front>img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;box-shadow:inset 0 0 0 .5px #0005;pointer-events:none}
+/* Glossy print sheen catching light from the top-left. */
+.entry-print-front:after{content:"";position:absolute;inset:7px;border-radius:12px;background:linear-gradient(118deg,#ffffff38,#ffffff0d 28%,transparent 45%,transparent 72%,#ffffff12);pointer-events:none}
+/* Paper back of the print: where and when, as if written on it. */
+.entry-print-back{transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:20px 22px;background:linear-gradient(160deg,#f4f1ea,#e8e4da);box-shadow:0 6px 12px #0005,0 22px 40px -8px #000b;color:#5d5a52;font-size:14px;letter-spacing:-.2px}
+.entry-print-back>span:last-child{color:#8a867c;font-size:12px}
+/* Flat ⇄ Tilt: same small glass pill language as the app's other controls. */
+.entry-print-toggle{position:absolute;z-index:2;right:18px;top:10px;min-width:56px;height:32px;padding:0 13px;border-radius:16px;font-size:13px;letter-spacing:-.1px;color:#e8edf1}
+.entry-print-toggle[aria-pressed="true"]{color:#fff;background:#ffffff26}
+/* A faint pool of light on the 'floor' so the dark ground shadow reads on the dark page. */
+.entry-hero:before{content:"";position:absolute;left:50%;bottom:6px;width:340px;height:90px;margin-left:-170px;border-radius:50%;background:radial-gradient(closest-side,#ffffff12,#ffffff06 55%,transparent);pointer-events:none}
+.entry-ground{position:absolute;left:50%;bottom:26px;width:230px;height:30px;margin-left:-115px;border-radius:50%;background:radial-gradient(closest-side,#000d,#0006 55%,transparent);filter:blur(6px);animation:entry-ground 6s ease-in-out infinite}
+@keyframes entry-float{0%,100%{translate:0 0}50%{translate:0 -9px}}
+@keyframes entry-ground{0%,100%{scale:1;opacity:.9}50%{scale:.86;opacity:.6}}
 
-.entry-meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:0 4px}
-.entry-meta time{font-size:13px;letter-spacing:-.1px;color:var(--muted)}
-.entry-play{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff0d;color:#e2e2e6}
+/* Bottom half: time, play and the annotation, read comfortably below the print. */
+.entry-details{padding:24px 24px 0}
+.entry-body:not(.has-photo) .entry-details{padding-top:28px}
+.entry-meta{display:flex;align-items:center;gap:12px;padding:0 2px}
+/* Pitch line between play and time: rises and falls with the voice. */
+.entry-voice{flex:1;min-width:0;height:36px;display:block}
+.entry-voice.is-empty{opacity:.55}
+.entry-meta time{flex-shrink:0;font-size:13px;letter-spacing:-.1px;color:var(--muted)}
+.entry-play{flex-shrink:0;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff0d;color:#e2e2e6}
 .entry-play>svg{width:18px;height:18px}
 
-.entry-annotation{margin:30px 4px 0;font-size:16px;line-height:1.45;letter-spacing:-.3px;color:#f2f4f6;white-space:pre-line}
+.entry-annotation{margin:22px 2px 0;font-size:17px;line-height:1.45;letter-spacing:-.3px;color:#f2f4f6;white-space:pre-line}
 
 /* Copy of the map photo tile that expands into the entry photo frame. It sits
    above the page (z 7) and below the simulated status bar (z 9). */
-.entry-flight{position:absolute;z-index:8;padding:4px;background:#fff;overflow:hidden;box-shadow:0 0 0 .5px #0006,0 8px 24px #0006;pointer-events:none;will-change:left,top,width,height,transform}
-.entry-flight>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px}
+.entry-flight{position:absolute;z-index:8;padding:7px;background:#fff;overflow:hidden;box-shadow:0 1px 1px #0007,0 6px 12px #0005,0 22px 40px -8px #000b;pointer-events:none;will-change:left,top,width,height,transform}
+.entry-flight>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px;pointer-events:none}
+
+@media(prefers-reduced-motion:reduce){.entry-photo-card,.entry-ground{animation:none}.entry-photo-card.is-settling{transition:none}}
