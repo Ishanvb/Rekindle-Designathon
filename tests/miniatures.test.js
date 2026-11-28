@@ -4,7 +4,7 @@ import { loadPlaces, dayPrompt, variantPrompt, VARIANTS, SIZES } from '../script
 
 test('every miniature entry is complete, kebab-case and unique', async () => {
   const places = await loadPlaces();
-  assert.equal(places.length, 14);
+  assert.equal(places.length, 15);
   assert.equal(new Set(places.map(p => p.id)).size, places.length);
   for (const place of places) {
     assert.match(place.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, place.id);

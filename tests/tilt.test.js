@@ -21,9 +21,10 @@ test('zooming back out always restores bird\'s-eye', () => {
   assert.equal(viewForZoom({ zoom: 6, fromZoom: 18, bearing: 45 }).bearing, 0);
 });
 
-test('isometric turn is a delta that keeps a hand-set rotation', () => {
-  assert.equal(viewForZoom({ zoom: 18, fromZoom: 10, bearing: 30 }).bearing, 30 + ISO_BEARING);
-  assert.equal(viewForZoom({ zoom: 12, fromZoom: 10, bearing: 30 }).bearing, 30);
+test('a hand-set rotation is kept at street zoom but the globe is always north-up', () => {
+  assert.equal(viewForZoom({ zoom: 18, fromZoom: 18, bearing: ISO_BEARING + 30 }).bearing, ISO_BEARING + 30);
+  assert.equal(viewForZoom({ zoom: 6, fromZoom: 18, bearing: ISO_BEARING + 30 }).bearing, 0);
+  assert.equal(viewForZoom({ zoom: 3, fromZoom: 3, bearing: 25 }).bearing, 0);   // stray globe rotation is undone
   assert.equal(bearingForZoom(10), 0);
 });
 
@@ -37,10 +38,16 @@ test('programmatic camera moves land on the same curve', () => {
 import { metresPerPixel, footprintExtent, visitedFootprintFilter } from '../src/footprints.js';
 import { placeMiniatureSize, miniatureSize } from '../src/markers.js';
 
-test('visited buildings keep the base filter and drop their own box', () => {
-  const filter = visitedFootprintFilter(['!=', ['get', 'hide_3d'], true], [{ longitude: -79.4, latitude: 43.65 }]);
-  assert.deepEqual(filter[1], ['!=', ['get', 'hide_3d'], true]);
-  assert.equal(filter[2][1][0], 'distance');
+test('visited buildings keep the base filter and clear a zoom-dependent radius', () => {
+  const base = ['!=', ['get', 'hide_3d'], true];
+  const radii = { 13: 280, 14: 140, 15: 70, 16: 40, 17: 20, 18: 3, 19: 3 };
+  const filter = visitedFootprintFilter(base, [{ longitude: -79.4, latitude: 43.65 }], z => radii[z]);
+  assert.equal(filter[0], 'step');
+  assert.deepEqual(filter[2][1], base);                            // below z14
+  assert.equal(filter[2][2][2], 280);
+  const at = z => filter[filter.indexOf(z) + 1];
+  assert.equal(at(14)[2][2], 140);
+  assert.equal(at(18)[2][2], 3);                                   // true size: only its own box
 });
 
 test('miniature is real-size at street zoom and bigger than life when zoomed out', () => {

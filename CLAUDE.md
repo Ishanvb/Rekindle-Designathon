@@ -118,6 +118,7 @@ Original filenames are as uploaded. Coordinates are approximate: **verify in Goo
 | `pho-tien-thanh` | Pho Tien Thanh | `pho.jpg`: two friends at the neon "I LOVE PHO FOREVER" window → `assets/memories/pho-tien-thanh/pho.jpg` | 43.64550, -79.41917 (verified) |
 | `biidaasige-park` | Biidaasige Park | `IMG_5865.JPG`: park at dusk, white slatted tower → `…/biidaasige-park/park.jpg` | 43.6405, -79.3540 (verify) |
 | `basecamp-bloor-west` | Basecamp Climbing Bloor West (677 Bloor St W) | `Climb.MOV`: 6 s, 1920×1440, 16 MB → `…/basecamp-bloor-west/climb.mp4` | 43.66383, -79.41654 (verified) |
+| `77-mutual-street` | 77 Mutual Street (condo tower; dinner) | `77 Mutual Street.JPG`: dinner → `assets/memories/77-mutual-street/dinner.jpg` | 43.65624, -79.37525 (verified) |
 | `glen-baillie` | 8 Glen Baillie Place (category `home`; confirm it's the apartment) | `8_Glen_Baillie.JPG`: Chinatown alley with a film crew → `…/glen-baillie/alley.jpg` | 43.65385, -79.39932 (verified) |
 
 ### Waterloo
