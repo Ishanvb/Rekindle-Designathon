@@ -173,7 +173,7 @@ test('timeline-follow zoom crossings apply stored sunlight once without redundan
     sun.setTimelineTime(selectedTime);
     assert.equal(h.frames.size, 0, 'street selection only stores the timeline light');
     assert.equal(h.state().lightWrites, initial.lightWrites);
-    h.setZoom(6.9, { timelineFollow: true });
+    h.setZoom(2, { timelineFollow: true });
     const selected = timelineSunPoint(selectedTime);
     near(h.state().nightSun.longitude, selected.longitude, .0001);
     near(h.state().nightSun.latitude, selected.latitude, .0001);
@@ -181,7 +181,7 @@ test('timeline-follow zoom crossings apply stored sunlight once without redundan
     const globe = h.state();
     assert.equal(globe.lightWrites, initial.lightWrites + 1);
     assert.equal(globe.nightWrites, initial.nightWrites + 1);
-    for (const zoom of [6, 4, 2]) h.setZoom(zoom, { timelineFollow: true });
+    for (const zoom of [1.8, 1.5, 1.2]) h.setZoom(zoom, { timelineFollow: true });
     assert.deepEqual(h.state(), globe, 'same-visibility camera frames do no extra light work');
     h.setZoom(13, { timelineFollow: true });
     const live = subsolarPoint(h.options.now());

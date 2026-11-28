@@ -1,6 +1,6 @@
 export const DEFAULT_CAMERA = Object.freeze({ longitude: -79.389, latitude: 43.649, zoom: 13.4 });
-// Polar flight framing needs latitude-compensated room for the full globe.
-export const MIN_ZOOM = -0.85;
+// Absolute SDK floor; globe-view.js supplies the readable, latitude-aware runtime minimum.
+export const MIN_ZOOM = -2;
 export const MAX_ZOOM = 20;
 
 // Zoom-driven view: top-down on the globe, tilting gradually while zooming in,

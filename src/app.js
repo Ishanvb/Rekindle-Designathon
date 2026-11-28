@@ -25,6 +25,7 @@ let placeView;
 let timelineCameraPending = false;
 let locationHistoryLayer;
 let travelCamera;
+let sky;
 let timelineSunTime = null;
 const locationHistory = createDemoLocationHistory();
 const mapSegments = [...document.querySelectorAll('.map-segment')];
@@ -539,7 +540,7 @@ try {
       clearTimeout(restoreCameraTimer);
     }, { capture: true, passive: true });
   }
-  import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
+  import('./sky.js').then(({ createSky }) => { sky = createSky($('#screen'), memoryMap.map); }).catch(error => console.warn('Sky backdrop unavailable:', error));
   memoryMap.ready.then(async () => {
     const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
       .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
@@ -559,6 +560,7 @@ try {
       locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
         onPosition: (position, playback) => {
           locationSharing.setSelfPosition(position);
+          memoryLayer.setPlaybackTime(position.historical ? position.timestamp : null, { position, settled: playback.settled });
           followHistoryPosition(position, playback);
         } });
       locationHistoryLayer.setTime(null);
@@ -578,4 +580,4 @@ try {
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
 
-window.addEventListener('pagehide', () => { travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
+window.addEventListener('pagehide', () => { sky?.destroy(); travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });

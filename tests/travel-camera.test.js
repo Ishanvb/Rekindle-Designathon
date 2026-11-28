@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTravelCamera, travelFrame } from '../src/travel-camera.js';
+import { createTravelCamera, travelFrame, travelCity } from '../src/travel-camera.js';
+import { minimumGlobeZoom } from '../src/globe-view.js';
 
 const normalize = (zoom, latitude) => zoom - Math.log2(Math.cos(latitude * Math.PI / 180));
 const start = { longitude: -79.4, latitude: 43.65 };
 const finish = { longitude: 2.17, latitude: 41.4 };
-const journey = { longTravel: true, remainingDistance: 6_500_000, journeyDistance: 6_500_000, settled: false };
+const toronto = { longitude: -79.3832, latitude: 43.6532 };
+const barcelona = { longitude: 2.1686, latitude: 41.3874 };
 function harness({ zoom = 13.4, latitude = start.latitude, reduced = false } = {}) {
   let camera = { center: { lng: start.longitude, lat: latitude }, zoom, pitch: 22, bearing: 18 };
   let id = 0, now = 0;
@@ -38,7 +40,7 @@ test('starting a city scrub pulls back for context without waiting for long trav
   const h = harness();
   h.controller.follow(start, { interacting: true, settled: false, targetPosition: { longitude: -79.405, latitude: 43.655 } });
   h.step(60);
-  assert.ok(Math.abs(h.map.getZoom() - 12.9) < .01);
+  assert.ok(Math.abs(h.map.getZoom() - 11.85) < .01);
   assert.ok(h.map.getZoom() > 10, 'a short city move does not unnecessarily show the world');
   assert.deepEqual(h.calls[0].tag, { autoTilt: true, timelineFollow: true });
   h.controller.destroy();
@@ -66,18 +68,18 @@ test('release finishes within 400ms at useful regional context without idle moti
   h.controller.follow(finish, { interacting: false, settled: true, targetPosition: finish });
   h.step(24);
   assert.equal(h.frames.size, 0);
-  assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
-  assert.ok(h.map.getZoom() > 12 && h.map.getZoom() < 13);
+  assert.deepEqual(h.map.getCenter(), { lng: barcelona.longitude, lat: barcelona.latitude });
+  assert.ok(Math.abs(h.map.getZoom() - 12.0) < .001);
   const count = h.calls.length; h.step(180); assert.equal(h.calls.length, count);
   h.controller.destroy();
 });
 
 test('an already wide manual view stays wide regardless of route-clock distance', () => {
-  const h = harness({ zoom: .5, latitude: 0 });
+  const h = harness({ zoom: 1.2, latitude: 0 });
   h.controller.follow({ longitude: 0, latitude: 0 }, { interacting: true, settled: false,
     journeyDistance: 100_000_000, targetPosition: { longitude: .001, latitude: .001 } });
   h.step(80);
-  assert.ok(Math.abs(normalize(h.map.getZoom(), h.map.getCenter().lat) - .5) < 1e-6);
+  assert.ok(Math.abs(normalize(h.map.getZoom(), h.map.getCenter().lat) - 1.2) < 1e-6);
   h.controller.destroy();
 });
 
@@ -98,8 +100,8 @@ test('reduced motion frames immediately and focuses the arrival without a loop',
   h.controller.follow(start, { interacting: true, settled: false, targetPosition: finish });
   assert.ok(h.map.getZoom() < 3); assert.equal(h.frames.size, 0);
   h.controller.follow(finish, { interacting: false, settled: true, targetPosition: finish });
-  assert.ok(h.map.getZoom() > 12); assert.equal(h.frames.size, 0);
-  assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
+  assert.ok(Math.abs(h.map.getZoom() - 12.0) < .001); assert.equal(h.frames.size, 0);
+  assert.deepEqual(h.map.getCenter(), { lng: barcelona.longitude, lat: barcelona.latitude });
   h.controller.destroy();
 });
 
@@ -128,18 +130,20 @@ test('a discontinuous same-city seek stays close regardless of irrelevant route 
     longTravel: true, journeyDistance: 30_000_000 });
   h.step(24);
   assert.equal(h.frames.size, 0);
-  assert.ok(Math.abs(h.map.getZoom() - 12.9) < .001);
-  assert.deepEqual(h.map.getCenter(), { lng: nearby.longitude, lat: nearby.latitude });
+  assert.ok(Math.abs(h.map.getZoom() - 11.85) < .001);
+  assert.deepEqual(h.map.getCenter(), { lng: toronto.longitude, lat: toronto.latitude });
   h.controller.destroy();
 });
 
-test('a long discontinuous seek focuses its destination immediately instead of visiting the globe', () => {
+test('a long discontinuous seek eases to its city in one bounded move', () => {
   const h = harness();
   h.controller.follow(finish, { cameraFrom: start, targetPosition: finish, settled: true });
+  assert.equal(h.calls.length, 0, 'the first follow does not hard-jump the camera');
+  h.step(24);
   assert.equal(h.frames.size, 0);
-  assert.deepEqual(h.map.getCenter(), { lng: finish.longitude, lat: finish.latitude });
-  assert.ok(h.map.getZoom() > 12 && h.map.getZoom() < 13);
-  assert.ok(h.calls.every(call => call.options.zoom > 12));
+  assert.deepEqual(h.map.getCenter(), { lng: barcelona.longitude, lat: barcelona.latitude });
+  assert.ok(Math.abs(h.map.getZoom() - 12.0) < .001);
+  assert.ok(h.calls.length > 1 && h.calls.length <= 24);
   h.controller.destroy();
 });
 
@@ -149,7 +153,7 @@ test('the next local seek restores the original local context instead of inherit
   assert.ok(h.map.getZoom() < 3);
   h.controller.follow(finish, { interacting: false, settled: true, targetPosition: finish }); h.step(24);
   h.controller.follow(finish, { interacting: true, settled: false, targetPosition: finish }); h.step(90);
-  assert.ok(Math.abs(normalize(h.map.getZoom(), finish.latitude) - normalize(12.9, start.latitude)) < .001);
+  assert.ok(Math.abs(h.map.getZoom() - 12.0) < .001);
   h.controller.destroy();
 });
 
@@ -180,7 +184,7 @@ test('a paused airborne point keeps safe globe context, then ground arrival rega
   h.controller.follow(finish, { settled: false, interacting: true, targetPosition: finish }); h.step(90);
   h.controller.follow(finish, { settled: true, interacting: false, targetPosition: finish }); h.step(24);
   assert.equal(h.frames.size, 0);
-  assert.ok(h.map.getZoom() > 12, 'landing promptly restores useful street context');
+  assert.ok(h.map.getZoom() > 11, 'landing promptly restores useful city context');
   h.controller.destroy();
 });
 
@@ -190,5 +194,59 @@ test('an airborne destination also caps framing with reduced motion', () => {
   h.controller.follow(start, { settled: false, interacting: true, targetPosition: flight });
   assert.ok(h.map.getZoom() <= 4.2 + 1e-9);
   assert.equal(h.frames.size, 0);
+  h.controller.destroy();
+});
+
+
+test('street samples across Barcelona share one stable overview with no queued follow motion', () => {
+  const h = harness();
+  h.controller.follow(finish, { interacting: true, settled: false, targetPosition: finish }); h.step(24);
+  const baseline = h.map.getCenter(), zoom = h.map.getZoom(), count = h.calls.length;
+  for (const point of [
+    { longitude: 2.1744, latitude: 41.4036 },
+    { longitude: 2.1765, latitude: 41.3805 },
+    { longitude: 2.1866, latitude: 41.4022 },
+    { longitude: 2.1874, latitude: 41.3893 },
+  ]) {
+    h.controller.follow(point, { interacting: true, settled: false, targetPosition: point }); h.step(24);
+    assert.deepEqual(h.map.getCenter(), baseline);
+    assert.equal(h.map.getZoom(), zoom);
+  }
+  assert.equal(h.calls.length, count, 'moving around this city does not keep moving the camera');
+  assert.equal(h.frames.size, 0);
+  h.controller.destroy();
+});
+
+test('city selection has a stable entry/exit band rather than flickering at the boundary', () => {
+  const city = travelCity(barcelona);
+  const edge = { longitude: barcelona.longitude, latitude: barcelona.latitude + .27 };
+  assert.equal(travelCity(edge), null, '30km is outside the entry radius');
+  assert.equal(travelCity(edge, city).id, 'barcelona', 'an existing city remains selected through the exit band');
+  assert.equal(travelCity({ ...edge, latitude: barcelona.latitude + .34 }, city), null);
+  assert.equal(travelCity({ ...barcelona, mode: 'flight', altitude: 9_000 }, city), null);
+});
+
+test('rapid changes replace the camera target and finish on the latest city without a queue', () => {
+  const h = harness();
+  h.controller.follow(start, { interacting: true, settled: false, targetPosition: start }); h.step(4);
+  h.controller.follow(finish, { interacting: true, settled: false, targetPosition: finish }); h.step(4);
+  h.controller.follow(start, { interacting: false, settled: true, targetPosition: start }); h.step(24);
+  assert.equal(h.frames.size, 0);
+  assert.deepEqual(h.map.getCenter(), { lng: toronto.longitude, lat: toronto.latitude });
+  assert.ok(Math.abs(h.map.getZoom() - 11.85) < .001);
+  const count = h.calls.length; h.step(60); assert.equal(h.calls.length, count);
+  h.controller.destroy();
+});
+
+
+test('polar travel respects the destination-latitude globe size floor throughout its camera ease', () => {
+  const h = harness();
+  const delhi = { longitude: 77.209, latitude: 28.6139 };
+  h.controller.follow(start, { interacting: true, settled: false, targetPosition: delhi }); h.step(24);
+  assert.equal(h.frames.size, 0);
+  for (const { options } of h.calls) {
+    assert.ok(options.zoom >= minimumGlobeZoom({ latitude: options.center[1] }) - 1e-9);
+    assert.ok(Number.isFinite(options.zoom));
+  }
   h.controller.destroy();
 });

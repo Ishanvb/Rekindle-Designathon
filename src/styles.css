@@ -168,16 +168,10 @@ svg{display:block;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* ── Globe backdrop: twinkling stars + atmospheric glow (src/sky.js) ─────────────
-   Sits behind the transparent map canvas. The glow is a ring centred on the globe and
-   sized from its real radius (--glow-size = 2 × 1.6 × radius, so the rim is at 62.5%). */
+/* Globe backdrop follows the orbital camera; its rim uses the actual apparent Earth radius. */
 .screen.globe-view #map{background:none}
-.sky{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
-.sky-stars{position:absolute;inset:0;opacity:var(--space)}
-.star{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:#eef4ff;box-shadow:0 0 calc(var(--s) * 2.5) #cfe0ff99;opacity:var(--o);animation:star-breathe var(--d) ease-in-out var(--delay) infinite}
-.star.blink{animation-name:star-blink}
-.sky-off .star{animation-play-state:paused}
-@keyframes star-breathe{0%,100%{opacity:var(--o)}50%{opacity:calc(var(--o) * .35)}}
-@keyframes star-blink{0%,38%,62%,100%{opacity:var(--o)}46%,54%{opacity:0}}
+.sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
+.sky-stars{position:absolute;inset:0;width:100%;height:100%;opacity:var(--space)}
+.sky-off .sky-stars{visibility:hidden}
 .sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#80baff7a 62.5%,#4287db4d 66%,#2763cb26 73%,#2a4fb012 85%,transparent 100%)}
 .sky-off .sky-glow{display:none}

@@ -4,6 +4,65 @@ import { viewForZoom } from './tilt.js';
 
 const artwork = name => new URL(`../assets/media/${name}.svg`, import.meta.url).href;
 const TYPES = new Set(['photo', 'note', 'audio', 'video']);
+const DAY_MS = 86_400_000;
+const validTime = value => Number.isFinite(value) && Math.abs(value) <= 8.64e15;
+const validLocation = point => Number.isFinite(point?.longitude) && Math.abs(point.longitude) <= 180
+  && Number.isFinite(point?.latitude) && Math.abs(point.latitude) <= 90;
+
+/** Scenario visit time takes priority; date-only records use noon for playback. */
+export function memoryPlaybackTimestamp(memory) {
+  const start = Date.parse(`${memory.experienceDate}T00:00:00Z`);
+  if (!validTime(start) || new Date(start).toISOString().slice(0, 10) !== memory.experienceDate) return null;
+  for (const value of [memory.demoTimestamp, memory.experienceTime]) {
+    const timestamp = typeof value === 'number' ? value : typeof value === 'string'
+      ? Date.parse(/^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? `${memory.experienceDate}T${value}Z` : value) : NaN;
+    if (validTime(timestamp) && timestamp >= start && timestamp < start + DAY_MS) return timestamp;
+  }
+  return start + DAY_MS / 2;
+}
+
+/** Reveal only the selected day's memories as the presented journey reaches them. */
+export function createMemoryPlaybackFilter() {
+  let date = null, start = NaN, timestamp = null, previousTimestamp = null, position = null, settled = false;
+  const revealed = new Set();
+  return {
+    setDate(value) {
+      const next = value || null;
+      if (date === next) return;
+      date = next;
+      start = Date.parse(`${date}T00:00:00Z`);
+      previousTimestamp = timestamp;
+      settled = false;
+      revealed.clear();
+    },
+    setPlaybackTime(value, options = {}) {
+      previousTimestamp = timestamp;
+      timestamp = validTime(value) ? value : null;
+      position = options.position || null;
+      settled = Boolean(options.settled);
+    },
+    includes(memory) {
+      if (!date) return true;
+      if (memory.experienceDate !== date) return false;
+      if (revealed.has(memory)) return true;
+      if (timestamp === null) return false;
+      const sameDay = timestamp >= start && timestamp < start + DAY_MS;
+      const eventTime = memoryPlaybackTimestamp(memory);
+      // Test the traversed interval in either direction: moving backwards must
+      // not reveal the whole previous day before the blue head reaches it.
+      const crossed = eventTime !== null && previousTimestamp !== null
+        && eventTime >= Math.min(previousTimestamp, timestamp) && eventTime <= Math.max(previousTimestamp, timestamp);
+      const initialPast = previousTimestamp === null && sameDay && eventTime !== null && eventTime <= timestamp;
+      const nearby = sameDay && !(position?.altitude > 0) && validLocation(position) && validLocation(memory.location)
+        && distanceMeters(position, memory.location) <= 90;
+      if ((settled && sameDay) || crossed || initialPast || nearby) {
+        revealed.add(memory);
+        return true;
+      }
+      return false;
+    },
+  };
+}
 
 /** Shared decorative frame for the chooser, draft, and geographically placed memory. */
 export function createMediaTile(memory, { size = 56 } = {}) {
@@ -55,7 +114,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   let draft = null;
   let draftLabel = null;
   let destroyed = false;
-  let selectedDate = null;
+  const playbackFilter = createMemoryPlaybackFilter();
   let interactive = true;
   let mapContext = null;
   let clusterFrame = 0;
@@ -66,19 +125,32 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   const destroyedSignal = new Promise(resolve => { resolveDestroyed = resolve; });
   const mapContainer = screen.querySelector('#map');
 
-  function syncScope() {
+  function updateEligibility() {
     const scope = screen.dataset.mapScope || 'personal';
+    let changed = false;
     for (const record of records) {
-      record.eligible = record.scope === scope && (!selectedDate || record.memory.experienceDate === selectedDate);
+      const eligible = record.scope === scope && playbackFilter.includes(record.memory);
+      if (record.eligible !== eligible) { record.eligible = eligible; changed = true; }
     }
+    return changed;
+  }
+  function syncScope() {
+    updateEligibility();
     updateClusters();
   }
   mapContainer?.addEventListener('map-scope-change', syncScope);
 
   function setDate(date) {
     expandedIds.clear();
-    selectedDate = date || null;
+    playbackFilter.setDate(date);
     syncScope();
+  }
+  function setPlaybackTime(timestamp, options = {}) {
+    if (destroyed) return;
+    playbackFilter.setPlaybackTime(timestamp, options);
+    // The map already schedules position/stack updates while moving. A clock
+    // frame only needs extra work when a memory actually becomes eligible.
+    if (updateEligibility()) updateClusters();
   }
   function setInteractive(value) { interactive = Boolean(value); expandedIds.clear(); syncScope(); }
 
@@ -449,5 +521,5 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     ownedBlobURLs.clear();
   }
 
-  return { seed, setDate, setInteractive, getMemories, showDraft, updateDraftLocation, clearDraft, place, destroy };
+  return { seed, setDate, setPlaybackTime, setInteractive, getMemories, showDraft, updateDraftLocation, clearDraft, place, destroy };
 }

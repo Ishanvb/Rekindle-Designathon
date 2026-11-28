@@ -115,3 +115,34 @@ test('static-target pursuit is deterministic across frame rates', () => {
   assert.ok(Math.abs(a.getState().cursor - b.getState().cursor) < 1e-6);
   assert.equal(settle(a).cursor, 900_000);
 });
+
+
+test('retargeting a fast chase nearby decelerates into the endpoint instead of clamping there instantly', () => {
+  const playback = createTravelPlayback();
+  playback.setTarget(8_000_000, { interacting: true });
+  for (let index = 0; index < 4; index++) playback.update(1 / 60);
+  const before = playback.getState().cursor, target = before + 100;
+  playback.setTarget(target, { interacting: true });
+  const first = playback.update(1 / 60), second = playback.update(1 / 60);
+  assert.ok(first.cursor > before && first.cursor < target);
+  assert.ok(second.cursor > first.cursor && second.cursor < target);
+  assert.ok(second.velocity < first.velocity && second.velocity > 0);
+  assert.equal(settle(playback).cursor, target);
+});
+
+test('a dropped active frame cannot consume more than50ms of pursuit motion', () => {
+  const normal = createTravelPlayback(), stalled = createTravelPlayback();
+  normal.setTarget(8_000, { interacting: true }); stalled.setTarget(8_000, { interacting: true });
+  const expected = normal.update(.05), actual = stalled.update(.1);
+  assert.ok(Math.abs(actual.cursor - expected.cursor) < 1e-9);
+  assert.ok(actual.cursor < 8_000 * .65, 'the dot does not leap almost all the way after a dropped frame');
+});
+
+test('release still consumes real elapsed time on low-frame-rate updates', () => {
+  const playback = createTravelPlayback();
+  playback.setTarget(10_000, { interacting: true }); playback.update(.05);
+  playback.setTarget(10_000, { interacting: false });
+  for (let index = 0; index < 3; index++) playback.update(.1);
+  assert.equal(playback.getState().settled, true);
+  assert.equal(playback.getState().cursor, 10_000);
+});

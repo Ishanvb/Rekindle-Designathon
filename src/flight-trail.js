@@ -4,7 +4,7 @@ import { buildTrailGeometry, trailMercator, TRAIL_STRIDE } from './trail-geometr
 // GeoJSON worker or separate DOM animation can put the line ahead of the dot.
 const LAYER = 'personal-travel-trail';
 export function createFlightTrail(map) {
-  let snapshot = { route: { features: [] }, position: null };
+  let snapshot = { route: { features: [] }, position: null, opacity: 1 };
   let geometry = buildTrailGeometry(snapshot.route, snapshot.position), tileKey = '', dirty = true, visible = true;
   let context, buffers, mapRef;
   const container = map.getContainer(), shaders = new Map();
@@ -16,11 +16,13 @@ export function createFlightTrail(map) {
       in vec3 a_pos; in vec3 a_prev; in vec3 a_next;
       in float a_side; in float a_progress;
       uniform vec2 u_viewport;
-      uniform float u_width; uniform float u_lift; uniform float u_ratio; uniform bool u_point;
+      uniform float u_width; uniform float u_lift; uniform float u_ratio; uniform bool u_point; uniform bool u_overlay;
       out float v_progress; out float v_side; out vec2 v_corner;
       vec4 raised(vec3 p) {
         float altitude = p.z * u_lift;
-        return projectTileFor3D(p.xy, altitude);
+        // Symbol projection clips the far hemisphere in clip space, allowing
+        // the blue overlay to clear roads/buildings without showing through Earth.
+        return u_overlay ? projectTileWithElevation(p.xy, altitude) : projectTileFor3D(p.xy, altitude);
       }
       void main() {
         if (u_point) {
@@ -78,7 +80,7 @@ export function createFlightTrail(map) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     const entry = { program, attributes: ['a_pos', 'a_prev', 'a_next', 'a_side', 'a_progress'].map(name => gl.getAttribLocation(program, name)),
       uniforms: Object.fromEntries(['u_projection_fallback_matrix', 'u_projection_matrix', 'u_projection_tile_mercator_coords',
-        'u_projection_clipping_plane', 'u_projection_tile_origin', 'u_projection_tile_origin_position', 'u_projection_transition', 'u_viewport', 'u_width', 'u_lift', 'u_ratio', 'u_alpha', 'u_point', 'u_color'].map(name => [name, gl.getUniformLocation(program, name)])) };
+        'u_projection_clipping_plane', 'u_projection_tile_origin', 'u_projection_tile_origin_position', 'u_projection_transition', 'u_viewport', 'u_width', 'u_lift', 'u_ratio', 'u_alpha', 'u_point', 'u_overlay', 'u_color'].map(name => [name, gl.getUniformLocation(program, name)])) };
     shaders.set(description.variantName, entry); return entry;
   }
   const clearDot = () => { container.dataset.trailDotRender = 'false'; container.dataset.airborneRender = 'false'; };
@@ -122,16 +124,19 @@ export function createFlightTrail(map) {
         }
       };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
-      gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform1i(u.u_point, 0);
+      gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform1i(u.u_point, 0); gl.uniform1i(u.u_overlay, 0);
       const draw = (name, width, alpha, height, color) => {
         if (!geometry[name].length) return;
-        bind(name); gl.uniform1f(u.u_width, width * ratio); gl.uniform1f(u.u_alpha, alpha); gl.uniform1f(u.u_lift, height);
+        bind(name); gl.uniform1f(u.u_width, width * ratio); gl.uniform1f(u.u_alpha, alpha * snapshot.opacity); gl.uniform1f(u.u_lift, height);
         gl.uniform3fv(u.u_color, color); gl.drawArrays(gl.TRIANGLES, 0, geometry[name].length / TRAIL_STRIDE);
       };
       // The projected flight shadow is neutral black, never a second blue path.
       draw('flight', 8, .18, 0, [0.005,0.008,0.015]);
       draw('flight', 4.5, .42, 0, [0.005,0.008,0.015]);
+      // The trail is map UI, like the location dot. Depth from bridges, roads or
+      // building meshes must not punch holes through its screen-width ribbon.
+      gl.disable(gl.DEPTH_TEST); gl.uniform1i(u.u_overlay, 1);
       draw('ground', 7, .12, 1, [.04,.35,.8]);
       draw('ground', 4.6, .96, 1, [.08,.55,1]);
       draw('flight', 8, .12, lift, [.08,.48,1]);
@@ -149,10 +154,22 @@ export function createFlightTrail(map) {
       buffers = null; for (const { program } of shaders.values()) gl.deleteProgram(program); shaders.clear();
     },
   };
+  const keepAboveMap = () => {
+    if (!map.getLayer(LAYER) || !map.moveLayer) return;
+    const layers = map.getStyle().layers, index = layers.findIndex(item => item.id === LAYER);
+    const labels = layers.findIndex(item => item.type === 'symbol');
+    const desired = labels < 0 ? layers.length - 1 : labels - 1;
+    if (index !== desired) map.moveLayer(LAYER, labels < 0 ? undefined : layers[labels].id);
+  };
+  // Model layers can finish loading after history. Keep the overlay after them
+  // while leaving native labels above it, without doing work on animation frames.
+  map.on('styledata', keepAboveMap);
   return {
-    install(before) { if (!map.getLayer(LAYER)) map.addLayer(layer, before); },
-    setFrame(route, position) {
-      snapshot = { route, position }; dirty = true;
+    install(before) { if (!map.getLayer(LAYER)) map.addLayer(layer, before); keepAboveMap(); },
+    setFrame(route, position, { opacity = 1 } = {}) {
+      opacity = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
+      snapshot = { route, position, opacity }; dirty = true;
+      container.dataset.trailOpacity = opacity.toFixed(4);
       container.dataset.trailFrameTime = position?.historical ? String(position.timestamp) : 'current';
       const end = route.features.at(-1)?.geometry.coordinates.at(-1);
       container.dataset.trailEndLongitude = end ? String(end[0]) : '';
@@ -161,6 +178,6 @@ export function createFlightTrail(map) {
       map.triggerRepaint?.();
     },
     setVisible(value) { visible = value; if (!visible) clearDot(); map.triggerRepaint?.(); },
-    destroy() { if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context && buffers) layer.onRemove(map, context); clearDot(); },
+    destroy() { map.off('styledata', keepAboveMap); if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context && buffers) layer.onRemove(map, context); clearDot(); },
   };
 }
