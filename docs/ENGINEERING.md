@@ -35,7 +35,7 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 | `src/demo-library.js`, `assets/demo/` | Local photo/video examples, approximate demo coordinates, video posters and source/license documentation |
 | `src/media-tiles.css` | Shared framed, tilted media-tile treatment for chooser and content |
 | `src/memory-layer.js`, `src/memory-layer.css` | Draft target, session-only geographic media markers and spin/drop placement animation |
-| `src/place/` | Place view, self-contained: `place.js` (preview entry, camera framing, sheet markup, back link), `fixtures.js` (mockup entry text added to the shared `stc-waterloo` entry from `src/places.js`), `place.css` (sheet/rows; hides top controls and plus pill on that screen). Loaded only for `?screen=place` |
+| `src/place/` | Place view, self-contained: `place.js` (`createPlaceView(screen, map)`: open/close, camera save/restore, sheet markup, Back button; `select(place)` is passed to `createPlaceMarkers({ onSelect })`), `entry.js`/`entry.css` (entry page: header, framed photo, time, inactive-unless-audio play control, annotation; `formatClockTime`), `fixtures.js` (`PLACE_ENTRIES` keyed by shared place id; STC mockup text; Nov 28 photo/time/annotation), `place.css` (sheet/rows; hides top controls and plus pill on that screen). Places without entries fall back to the markers' default fly-in |
 | `src/status.css` | Fixed progressive top blur and simulated system status typography/icon proportions |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
 | `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
@@ -134,7 +134,7 @@ await controller.flyTo({ longitude: 2.1734, latitude: 41.3851, zoom: 13 });
 
 The session media layer is separate from the map renderer and starts empty. Old initial-prototype local-storage notes are not read or shown; existing storage was not erased. The teammate can replace the authorized demo library with authentic photos, annotations, audio and videos later. Original/upload dates, mixed media, sharing and map association requirements still apply to that integration.
 
-The STC place view (`src/place/`) uses text-only design fixtures from the user's mockup. It receives the existing map controller (`placePreview.attach(memoryMap)`) rather than creating a second map, and injects its own sheet and stylesheet, so `index.html` and `map.js` are unchanged.
+The STC place view (`src/place/`) uses text-only design fixtures from the user's mockup. It receives the existing map instance (`createPlaceView($('#screen'), memoryMap.map)`) rather than creating a second map, and injects its own sheet, Back button and stylesheet, so `index.html` and `map.js` are unchanged.
 
 ## Proposed production data model
 

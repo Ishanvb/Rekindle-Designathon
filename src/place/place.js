@@ -1,14 +1,16 @@
 import { escapeHTML, formatDate } from '../model.js';
-import { STC_PLACE } from './fixtures.js';
+import { PLACES, renderFor } from '../places.js';
+import { PLACE_ENTRIES } from './fixtures.js';
+import { renderEntryDetail } from './entry.js';
 
 /** Tilted street-level framing of a place; padding keeps it above the sheet. */
 export function placeCamera(place) {
   return { center: [place.longitude, place.latitude], zoom: 16.9, pitch: 55, bearing: -28 };
 }
 
-/** Static markup for the place sheet. Rows are not yet interactive. */
-export function renderPlaceSheet(sheet, place) {
-  const entries = [...place.entries].sort((a, b) => b.experiencedOn.localeCompare(a.experiencedOn));
+/** Markup for the place sheet. Each row opens that entry's detail page. */
+export function renderPlaceSheet(sheet, place, placeEntries) {
+  const entries = [...placeEntries].sort((a, b) => b.experiencedOn.localeCompare(a.experiencedOn));
   const count = entries.length;
   sheet.setAttribute('aria-label', place.name);
   sheet.innerHTML = `
@@ -18,44 +20,128 @@ export function renderPlaceSheet(sheet, place) {
     </header>
     <ol class="place-entries">
       ${entries.map(entry => `
-        <li class="place-entry">
+        <li class="place-entry"><button type="button" data-entry-id="${escapeHTML(entry.id)}">
           <time datetime="${entry.experiencedOn}">${formatDate(entry.experiencedOn, { month: 'short', day: 'numeric' })}</time>
           <p>${escapeHTML(entry.title)}</p>
-        </li>`).join('')}
+        </button></li>`).join('')}
     </ol>`;
 }
 
+const BACK_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg>';
+const SHEET_PADDING = { top: 40, bottom: 428, left: 0, right: 0 };
+
 /**
- * Design preview only: `?screen=place` shows the STC place view statically.
- * Pin taps and transitions between screens are intentionally not wired yet.
- * Returns null on every other URL, so the normal map is untouched.
+ * Place view: tapping a place's miniature opens its experiences beneath a
+ * tilted framing of that building; Back (or Escape) restores the map exactly
+ * as it was. Only places with entries open the view. No animation yet.
+ * `?screen=place` still opens STC directly for design review.
  */
-export function initPlacePreview(screen) {
-  if (new URLSearchParams(window.location.search).get('screen') !== 'place') return null;
-  const stylesheet = document.createElement('link');
-  stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./place.css', import.meta.url).href;
-  document.head.append(stylesheet);
+export function createPlaceView(screen, map) {
+  for (const file of ['./place.css', './entry.css']) {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = new URL(file, import.meta.url).href;
+    document.head.append(stylesheet);
+  }
   const sheet = document.createElement('section');
   sheet.className = 'place-sheet';
-  screen.querySelector('#map-surface').after(sheet);
-  // Preview convenience requested by the user: return to the default map page.
-  const back = document.createElement('a');
+  sheet.hidden = true;
+  const back = document.createElement('button');
+  back.type = 'button';
   back.className = 'place-back glass';
-  back.href = window.location.pathname;
   back.setAttribute('aria-label', 'Back to map');
-  back.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg>';
-  sheet.after(back);
-  screen.dataset.view = 'place';
-  renderPlaceSheet(sheet, STC_PLACE);
+  back.innerHTML = BACK_ICON;
+  back.hidden = true;
+  const entryPage = document.createElement('section');
+  entryPage.className = 'entry-page';
+  entryPage.hidden = true;
+  screen.querySelector('#map-surface').after(sheet, back, entryPage);
+
+  let current = null;
+  let restore = null;
+  let openEntryRow = null;
+  // Building artwork for the entry header: same render source as the map miniatures.
+  const manifest = fetch(new URL('../../assets/renders/manifest.json', import.meta.url))
+    .then(response => (response.ok ? response.json() : {}), () => ({}));
+
+  async function openEntry(row) {
+    const entry = PLACE_ENTRIES[current.id].find(item => item.id === row.dataset.entryId);
+    if (!entry) return;
+    openEntryRow = row;
+    const buildingSrc = renderFor(await manifest, current.id).src;
+    const entryBack = renderEntryDetail(entryPage, { place: current, entry, buildingSrc });
+    entryBack.addEventListener('click', closeEntry);
+    entryPage.hidden = false;
+    sheet.inert = true;
+    back.hidden = true;
+    entryBack.focus({ preventScroll: true });
+  }
+
+  function closeEntry() {
+    if (entryPage.hidden) return;
+    entryPage.hidden = true;
+    entryPage.replaceChildren();
+    sheet.inert = false;
+    if (current) back.hidden = false;
+    openEntryRow?.focus({ preventScroll: true });
+    openEntryRow = null;
+  }
+
+  sheet.addEventListener('click', event => {
+    const row = event.target.closest('button[data-entry-id]');
+    if (row && current) openEntry(row);
+  });
+
+  function open(place) {
+    const entries = PLACE_ENTRIES[place.id];
+    if (!entries) return false;
+    if (!current) {
+      restore = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding() };
+    }
+    current = place;
+    renderPlaceSheet(sheet, place, entries);
+    sheet.hidden = back.hidden = false;
+    screen.dataset.view = 'place';
+    map.stop();
+    map.jumpTo({ ...placeCamera(place), padding: SHEET_PADDING });
+    back.focus({ preventScroll: true });
+    return true;
+  }
+
+  function close() {
+    if (!current) return;
+    closeEntry();
+    current = null;
+    sheet.hidden = back.hidden = true;
+    delete screen.dataset.view;
+    map.stop();
+    if (restore) map.jumpTo(restore);
+    restore = null;
+  }
+
+  back.addEventListener('click', close);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !current) return;
+    event.preventDefault();
+    if (!entryPage.hidden) closeEntry();
+    else close();
+  });
+
+  // Design review shortcut: open STC straight away once the style can move.
+  if (new URLSearchParams(window.location.search).get('screen') === 'place') {
+    const stc = PLACES.find(place => place.id === 'stc-waterloo');
+    if (map.isStyleLoaded()) open(stc);
+    else map.once('style.load', () => open(stc));
+  }
+
   return {
-    /** Frames the place above the sheet; the shared miniature layer draws the building. */
-    attach({ map }) {
-      // Move only once the style exists: camera listeners (e.g. sun.js) read style state.
-      map.once('style.load', () => {
-        map.setPadding({ top: 40, bottom: 428 });
-        map.jumpTo(placeCamera(STC_PLACE));
-      });
+    open,
+    close,
+    get isOpen() { return Boolean(current); },
+    /** Marker handler: open places with entries; others keep the default fly-in. */
+    select(place) {
+      if (open(place)) return;
+      map.flyTo({ center: [place.longitude, place.latitude], zoom: Math.max(16, map.getZoom()), duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200, essential: false });
     },
   };
 }

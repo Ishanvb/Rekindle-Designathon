@@ -197,6 +197,13 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **User request:** add a back button to return from the place preview to the default page. It is a top-left glass circle that mirrors the profile button and is a plain link to `/`. This supersedes "leave the top empty" for the left side only; the remaining top-bar design is still the user's.
 
+**User direction — wire the STC tap:** tapping the STC miniature on the map opens the place view. Implemented through the markers' existing `onSelect` hook. Only places with entries open it; others keep the default fly-in. Back changed from a page-reload link to an in-place close that restores the previous camera. The camera jumps without animation; animated transitions remain deferred.
+
+**User direction — entry page:** tapping a place-sheet row opens that experience, following the user's entry mockup: return arrow, centred date, building artwork, framed photo, time, play control and annotation. Dark, to match the place view.
+- **Content:** Nov 28 uses the mockup's time (1:35 PM) and annotation ("Rekindle with The Redeem Team."). Its photo is the team's own STC photo already in the shared repo (`assets/memories/stc-waterloo/team.jpg`), a different shot from the mockup's, since that exact image was not supplied. The mockup's "(Insert rest of Annotation)" placeholder is not rendered.
+- **Audio:** no entry has audio, so the play control is visible but inactive rather than playing anything.
+- **Bug fix:** the place view clips the phone screen (`overflow: clip`) because focusing controls had scrolled the `overflow: hidden` screen container by about 116px.
+
 **Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
 
 ## Open alignment register

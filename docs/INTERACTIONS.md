@@ -72,9 +72,15 @@ Click the active trigger again or click outside the card to close. Escape goes b
 
 The graduated bottom blur and mirrored 76px top blur are decorative and do not intercept clicks, drags, wheel or touch gestures. The top blur stays with the fixed status region and ends before the product controls. Neither changes the camera or adds navigation. Attribution remains readable and interactive above the bottom blur.
 
-### Place view (design pass, static)
+### Place view (design pass)
 
-Open `?screen=place` to preview the STC place view. The map is framed on the Science Teaching Complex, tilted. The building is the team's shared STC miniature. A dark sheet below lists that place's experiences as date and title rows, newest first. The switcher, profile and plus pill are hidden. At the user's request, a top-left glass back button (a link labelled “Back to map”) returns to the default map page by reloading it without `?screen=place`; it is a preview convenience, not the final top-bar design or an animated transition. **Not wired:** tapping a map pin to open this view, transitions, row selection, sorting, scrolling behaviour beyond native overflow, and media detail screens. The user will supply the photo/annotation/audio detail designs.
+Tap a place's miniature on the map to open its place view, if that place has entries. Today only **STC** (`stc-waterloo`) has entries. Other places keep the default fly-in. The camera jumps, with no animation yet, to a tilted framing of the building above a dark sheet listing that place's experiences as date and title rows, newest first. The switcher, profile and plus pill are hidden. The top-left glass **Back to map** button, or Escape, closes the view and restores the exact previous camera and padding. Focus moves to Back on opening. `?screen=place` opens STC directly for design review. Tapping an entry row opens its **entry page**, an opaque dark page over the map, following the user's entry mockup:
+- Header: a curved return arrow, the date centred, and the place's building artwork (the same render source as the map miniature) at top right.
+- Body: the photo in a white frame, then the original time, a round play control, then the annotation.
+
+The return arrow, or Escape, goes back to the sheet and returns focus to that row. A second Escape closes the place view. Entries without a photo or time show only their text. No entry has audio yet, so the play control is shown but inactive and labelled as having no voice note. Audio never autoplays.
+
+**Not wired:** animated transitions, sorting, sheet dragging and audio playback.
 
 ### Loading
 

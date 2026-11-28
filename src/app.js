@@ -1,7 +1,7 @@
 import { initCreationTray } from './creation.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
-import { initPlacePreview } from './place/place.js';
+import { createPlaceView } from './place/place.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -277,8 +277,6 @@ const creationTray = initCreationTray({
   },
 });
 
-const placePreview = initPlacePreview($('#screen'));
-
 function fitPhone() {
   const padding = window.innerWidth <= 500 ? 30 : 52;
   const scale = Math.max(.1, Math.min(1, (window.innerHeight - padding) / 868, (window.innerWidth - padding) / 414));
@@ -313,9 +311,9 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
-  placePreview?.attach(memoryMap);
+  const placeView = createPlaceView($('#screen'), memoryMap.map);
   import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
-  memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
+  memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map, { onSelect: place => placeView.select(place) })).catch(error => console.warn('Place markers unavailable:', error));
   memoryMap.map.on('moveend', () => {
     if (previewMemory) composer.updateLocation(selectedLocation(previewMemory.location));
   });
