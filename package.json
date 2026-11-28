@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "predev": "node scripts/vendor.mjs",
@@ -12,7 +12,8 @@
     "check": "for file in src/*.js scripts/*.mjs; do node --check \"$file\" || exit 1; done",
     "test": "node --test",
     "prebuild": "npm run check && node scripts/vendor.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "render": "node scripts/render-miniatures.mjs"
   },
   "dependencies": {
     "maplibre-gl": "6.20.0"

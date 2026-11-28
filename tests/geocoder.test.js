@@ -121,7 +121,7 @@ test('cancellation during response parsing cannot publish or cache obsolete plac
 });
 
 test('demo media retain distinct experience dates and valid geographic origins', () => {
-  for (const memory of [...demoPhotos, ...demoVideos]) {
+  for (const memory of [...demoPhotos, ...demoVideos].filter(memory => memory.locationSource === 'demo')) {
     assert.ok(isCalendarDate(memory.experienceDate), `${memory.id} needs an original calendar date`);
     assert.equal(memory.dateSource, 'demo');
     assert.equal(memory.locationSource, 'demo');

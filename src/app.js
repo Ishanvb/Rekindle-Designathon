@@ -261,7 +261,7 @@ async function resolveDraftLocation(location) {
 function queueLocationLookup() {
   if (!previewMemory || previewFlying || reviewLocked || performance.now() < splitSettlesAt) return;
   const point = selectedLocation();
-  if (samePlace(point, draftLocation) && draftLocation?.nameSource === 'photon') {
+  if (samePlace(point, draftLocation) && ['photon', 'team'].includes(draftLocation?.nameSource)) {
     displayDraftLocation(point);
     return;
   }
@@ -330,13 +330,13 @@ const composer = initMemoryComposer($('#memory-composer'), {
       await new Promise(resolve => {
         map.once('moveend', resolve);
         map.flyTo({ center: [memory.location.longitude, memory.location.latitude], zoom: memory.location.zoom || 14.2,
-          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false });
+          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false }, { autoTilt: true });
       });
     }
     if (current !== previewGeneration) return;
     previewFlying = false;
     const point = selectedLocation(memory.location);
-    if (samePlace(point, memory.location) && memory.location.nameSource === 'photon') {
+    if (samePlace(point, memory.location) && ['photon', 'team'].includes(memory.location.nameSource)) {
       displayDraftLocation(point);
       return point;
     }
@@ -412,6 +412,8 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
+  import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
+  memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
   memoryMap.map.on('movestart', event => {
     if (!previewMemory || previewFlying || reviewLocked || (performance.now() < splitSettlesAt && !event.originalEvent)) return;
     clearLocationLookup();

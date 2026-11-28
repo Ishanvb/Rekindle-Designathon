@@ -1,8 +1,71 @@
-// Curated local demo media; not a connected device library or authentic team memories.
-// Locations and experience dates are manually assigned sample metadata, never extracted EXIF.
-// Source creators, licenses and rendition details: assets/demo/README.md.
+import { PLACES, CITIES } from './places.js';
+
+// Authentic team media lead the local picker, followed by supplementary examples.
+// Team place mappings come from CLAUDE.md §5; they are not extracted EXIF.
+// Team dates are unknown until chosen. Stock dates remain illustrative metadata.
+// Provenance: assets/README.md (team) and assets/demo/README.md (stock).
+const placesById = new Map(PLACES.map(place => [place.id, place]));
+const citiesById = new Map(CITIES.map(city => [city.id, city]));
+
+function teamMedia(placeId, filename, alt, { type = 'photo', poster, duration } = {}) {
+  const place = placesById.get(placeId);
+  const city = citiesById.get(place.city);
+  const path = `/assets/memories/${placeId}/`;
+  return {
+    id: `team-${type}-${placeId}`,
+    type,
+    placeId,
+    cityId: place.city,
+    src: path + filename,
+    thumbnail: path + (poster || filename),
+    alt,
+    location: { longitude: place.longitude, latitude: place.latitude, placeName: place.name,
+      context: city.name, nameSource: 'team', verified: place.verified === true },
+    locationSource: 'team',
+    locationPrecision: 'place',
+    provenance: 'team',
+    dateSource: 'unknown',
+    ...(duration === undefined ? {} : { duration }),
+  };
+}
+
+const toronto = citiesById.get('toronto');
+const teamPhotos = [
+  teamMedia('pho-tien-thanh', 'pho.jpg', 'Friends beside the neon I LOVE PHO FOREVER window at Pho Tien Thanh'),
+  teamMedia('biidaasige-park', 'park.jpg', 'Biidaasige Park at dusk with its white slatted tower'),
+  teamMedia('glen-baillie', 'alley.jpg', 'A film crew in the alley at Glen Baillie Place'),
+  {
+    id: 'team-photo-77-mutual-street', type: 'photo', cityId: 'toronto',
+    src: '/assets/memories/77-mutual-street/dinner.jpg',
+    thumbnail: '/assets/memories/77-mutual-street/dinner.jpg',
+    alt: 'A dinner plate with fish, ravioli, mashed potatoes and greens',
+    // This address has no agreed place record yet. Use city context rather than
+    // inventing a precise building location or attaching it to another place.
+    sourceLocationLabel: '77 Mutual Street',
+    location: { longitude: toronto.longitude, latitude: toronto.latitude, placeName: toronto.name,
+      context: 'Exact location unconfirmed', nameSource: 'team', verified: false },
+    locationSource: 'team', locationPrecision: 'city', provenance: 'team', dateSource: 'unknown',
+  },
+  teamMedia('stc-waterloo', 'team.jpg', 'The team gathered with laptops in the Science Teaching Complex'),
+  teamMedia('kinton-ramen-waterloo', 'ramen.jpg', 'A bowl of ramen at Kinton Ramen Waterloo'),
+  teamMedia('sagrada-familia', 'sagrada.jpg', 'The illuminated façade of Sagrada Família at night'),
+  teamMedia('nevermind-pub', 'pub.jpg', 'Skateboards covering the ceiling inside Nevermind pub'),
+  teamMedia('encants-flea-market', 'flea.jpg', 'Market stalls beneath the mirrored roof at Mercat dels Encants'),
+  teamMedia('dlf-emporio', 'dinner.jpg', 'An overhead view of a dinner spread at Daryaganj'),
+  teamMedia('palm-green', 'wedding.jpg', 'A wedding procession with confetti and umbrellas at Palm Green'),
+  teamMedia('gola-sizzlers', 'street.jpg', 'A film photograph of a market street in Rajouri Garden'),
+];
+
+// Durations read from each converted MP4's mvhd timescale/duration metadata.
+const teamVideos = [
+  teamMedia('basecamp-bloor-west', 'climb.mp4', 'Climbing at Basecamp Climbing Bloor West',
+    { type: 'video', poster: 'climb-poster.jpg', duration: 6.3 }),
+  teamMedia('quadriga-aurora', 'horse.mp4', 'The golden Quadriga de l’Aurora above the Cascada fountain',
+    { type: 'video', poster: 'horse-poster.jpg', duration: 7.018 }),
+];
 
 export const demoPhotos = [
+  ...teamPhotos,
   {
     "id": "photo-toronto-sunset",
     "type": "photo",
@@ -486,6 +549,7 @@ export const demoPhotos = [
 ];
 
 export const demoVideos = [
+  ...teamVideos,
   {
     "id": "video-barcelona-coast",
     "type": "video",

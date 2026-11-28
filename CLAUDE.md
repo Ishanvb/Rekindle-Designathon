@@ -1,0 +1,302 @@
+# CLAUDE.md: Rekindle build guide
+
+@AGENTS.md
+
+## How the docs fit together
+
+- **`AGENTS.md` + `docs/`** own the *product*: purpose, design language, interaction contracts, privacy and scope. They win on product and interaction questions.
+- **This file** owns the *build*: tech stack, module boundaries, map + flight implementation, the miniature rendering pipeline, media rules, **which photo belongs to which place**, team workflow and the demo checklist. It wins on those topics.
+- If you change a decision here, also log it in `docs/DECISIONS.md` and tell the team.
+
+Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md`/interaction contracts supersede older planned implementation notes below. Place/media mapping in §5 remains the content reference. `TODO` means unresolved; authentic experience dates remain unknown until supplied.
+
+---
+
+## 1. Starting point and what we're adding
+
+**Current merged foundation:** one persistent MapLibre globe with natural day/cartoon-city styling, a retained dark night style, real-time sunlight/night shading, sky effects, automatic zoom tilt, footprint-aware place miniatures and city grouping. The phone also has My Map / Friends, the teammate’s profile/account prototype, and working photo/note/audio/video creation modules. Those flows proceed through Location search, Choose location, final place/date review and session-only Add. The actual merged behavior must be verified after integration.
+
+**Keep the module names distinct:** `src/places.js` is the static City/Place/render registry; `src/geocoder.js` is the Photon forward/reverse service client. `src/memory-composer.js` owns creation stages, `src/creation.js` owns the lift, `src/memory-layer.js` owns session tiles, and `src/audio-recorder.js` owns explicit local capture. There is already an add tray; §9 describes a separate planned building-detail tray.
+
+**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Authentic dates have not been supplied: show Add date and disable Add memory until a date is entered. Never copy illustrative stock dates onto them. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
+
+**Extend this. Don't rewrite it.** Keep the globe style, the glass controls and the wheel/zoom handling.
+
+The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact dates remain unknown. Place markers/city grouping exist. Building detail, a dated timeline and plane flights below are still planned:
+
+1. **Places shown as miniature renderings.** Each visited place appears on the map as a small AI-made architectural miniature of its building (style reference: https://www.pengzhe.ng/c/2026-06-09-soma-apartment-tour). The place's memories (photo, video, audio, note) peek out behind it as a small stack. At globe/region zoom, each city's places gather into one stack.
+2. **Plane flight between cities.** On the daily timeline, when the newly selected day's places are in a different city from the one in view, the camera pulls out to the globe, a small plane flies along a great-circle arc, then the camera settles on the new city.
+3. **Building detail tray.** Tapping a miniature opens a tray with the miniature large at the top and that place's memories (photos, videos, voice memos, journal entries) below.
+4. **Daily timeline.** Opt-in, individual days, as in `docs/INTERACTIONS.md`.
+5. **(Stretch) Live miniature generation** from a new photo, presenter only.
+
+These team targets are logged in `docs/DECISIONS.md` (2026-11-28 "Demo build" entry).
+
+---
+
+## 2. Tech stack
+
+| Area | Choice | Notes |
+|---|---|---|
+| App | **Vanilla HTML/CSS/JS ES modules** | No React/Vite/framework (AGENTS.md). |
+| Map | **MapLibre GL JS 6.20.0**, globe projection | Pinned in `package.json`/`package-lock.json`. `scripts/vendor.mjs` copies the ESM build, worker and CSS into **gitignored** `assets/vendor/` on `predev`/`prebuild`. **Run `npm ci` after cloning.** Don't commit `assets/vendor/`. |
+| Styles | **Day: `assets/map-style.json`** (natural green/blue). **Night: `assets/map-style-night.json`** (Raghav's dark style). Both derive from OpenFreeMap Liberty | Area names only, no street names. Plain 3D building boxes at street zoom. Allo Medium labels. Time-of-day switching is pending in `src/map.js`. Coordinate style edits with the map owner. The day style must pass `tests/camera.test.js`. |
+| Space backdrop | `src/sky.js` + the "Globe backdrop" section of `src/styles.css` | Twinkling stars and an atmospheric glow sized to the globe's real on-screen radius. Fades out by zoom ~5.5. Still under reduced motion. |
+| Live services | OpenFreeMap vectors, Mapzen relief and Photon public geocoding | No API keys. Photon receives queries/selected coordinates, not media. Internet required. |
+| Miniatures | **Pre-rendered transparent WebP sprites in MapLibre HTML `Marker`s** | See §7. No three.js or glTF. |
+| Plane arc | `greatCircle()` + `bearing()` helpers in `src/model.js`, a GeoJSON line source plus a plane `Marker` | No Turf dependency. Unit-tested in `tests/`. |
+| Animation | MapLibre `flyTo`/`fitBounds` + `requestAnimationFrame` for the plane | Interruptible. Respects `prefers-reduced-motion`. |
+| Data | Static City/Place registry in `src/places.js`; creation library in `src/demo-library.js`; Photon in `src/geocoder.js` | No backend; creation additions are session-only. |
+| Media | Static files under `assets/memories/` and `assets/renders/` | See §6. |
+| Hosting | **Vercel**, framework preset "Other", install `npm ci`, build `npm run build`, output `dist` | `prebuild` vendors MapLibre automatically. Auto-deploys from `main`. The QR code points at the production URL. |
+| Commands | `npm ci` · `npm run dev` · `npm run check` · `npm test` · `npm run build` | **Node 22+** (Vercel no longer builds on Node 20). Add every new `src/*.js` to the `check` script. |
+| Target | **iPhone Safari first**, then Android Chrome, then desktop (phone frame) for the projector. | |
+
+Ask the team before adding any other dependency.
+
+---
+
+## 3. Module boundaries and ownership (TODO: names)
+
+Each person owns their files. Coordinate before editing someone else's. Shared: `src/places.js` data shapes, `src/model.js`, `CLAUDE.md`, `AGENTS.md`, `docs/`.
+
+| Person | Area | Owns |
+|---|---|---|
+| `TODO` | Map, markers, globe, plane flight | `src/map.js`, `src/camera.js`, `src/markers.js` (new), `src/flight.js` (new), `assets/map-style.json` |
+| `TODO` | Timeline + app state wiring | `src/timeline.js` (new), state/wiring parts of `src/app.js`, timeline section of `src/styles.css` |
+| `TODO` | Building detail tray + memory players | `src/tray.js` (new: reusable sheet), `src/detail.js` (new), tray styles |
+| `TODO` | Content, renderings, Figma, docs | `assets/renders/`, `assets/memories/`, `src/places.js`, `docs/`, `assets/README.md` |
+
+`src/app.js` stays the composition root. It creates the map controller once and passes it into `markers`, `flight`, `timeline` and `detail`. No module creates a second map. Keep CSS for each module in its own commented section of `src/styles.css`, to avoid merge conflicts (or a separate stylesheet linked from `index.html` if the team prefers).
+
+---
+
+## 4. Data model (build against this)
+
+This is the proposed persistent/team memory schema, not proof of a populated timeline. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; neither field should be inferred for authentic files with unknown dates. Dates in the example below illustrate shape only.
+
+```js
+// Place = a building on the map, shown as a miniature
+{
+  id: 'sagrada-familia',          // kebab-case; also the render filename
+  name: 'Sagrada Família',
+  city: 'barcelona',              // 'toronto' | 'waterloo' | 'barcelona' | 'delhi'
+  latitude: 41.4036, longitude: 2.1744,
+  // Renders come from assets/renders/manifest.json (written by `npm run render`):
+  // manifest[id].variants.day = { 240: 'assets/renders/<id>/day-240.webp', 480: …, 720: … }
+  // Use srcset (240 1x / 480 2x / 720 3x). Fallback: 'assets/renders/placeholder.svg'.
+  category: 'landmark',
+  hero: true,                     // one of the 3 demo walk-through places
+}
+
+// Memory = one artefact attached to a place
+{
+  id: 'sagrada-night', placeId: 'sagrada-familia',
+  type: 'photo',                  // 'photo' | 'video' | 'audio' | 'note'
+  title: 'First night in Barcelona', description: '…',
+  experiencedOn: '2026-11-10',    // calendar date, never converted through UTC
+  createdAt: '2026-11-28T16:00:00Z',
+  creator: 'You', maps: ['personal'], visibility: 'private',
+  image: 'assets/memories/sagrada-familia/sagrada.jpg', alt: '…',   // photo
+  video: 'assets/memories/…/x.mp4', poster: 'assets/memories/…/x.jpg', // video
+  audio: 'assets/memories/…/x.m4a', durationSec: 42, transcript: '…',  // audio
+}
+
+// City = camera framing + flight endpoint (derived bounds come from its places)
+{ id: 'barcelona', name: 'Barcelona', latitude: 41.3874, longitude: 2.1686 }
+```
+
+- Timeline days come from memories' `experiencedOn`. A place appears on a day if it has a memory that day.
+- Use the existing `isCalendarDate`, `shiftDay` and `formatDate` from `src/model.js`. Validate fixtures in a test: ids unique, every `placeId` resolves, dates valid, media paths exist.
+- **City change** = the day's city differs from the city currently in view → plane flight.
+
+---
+
+## 5. Places ↔ photos (content source of truth)
+
+Original filenames are as uploaded. Coordinates are approximate: **verify in Google Maps** (right-click → copy coordinates). **All dates are TODO.**
+
+### Toronto
+| Place id | Name | Media (original → repo path) | Approx lat, lng |
+|---|---|---|---|
+| `pho-tien-thanh` | Pho Tien Thanh | `pho.jpg`: two friends at the neon "I LOVE PHO FOREVER" window → `assets/memories/pho-tien-thanh/pho.jpg` | 43.64550, -79.41917 (verified) |
+| `biidaasige-park` | Biidaasige Park | `IMG_5865.JPG`: park at dusk, white slatted tower → `…/biidaasige-park/park.jpg` | 43.6405, -79.3540 (verify) |
+| `basecamp-bloor-west` | Basecamp Climbing Bloor West (677 Bloor St W) | `Climb.MOV`: 6 s, 1920×1440, 16 MB → `…/basecamp-bloor-west/climb.mp4` | 43.66383, -79.41654 (verified) |
+| `glen-baillie` | 8 Glen Baillie Place (category `home`; confirm it's the apartment) | `8_Glen_Baillie.JPG`: Chinatown alley with a film crew → `…/glen-baillie/alley.jpg` | 43.65385, -79.39932 (verified) |
+
+### Waterloo
+| Place id | Name | Media | Approx lat, lng |
+|---|---|---|---|
+| `stc-waterloo` | STC building, UWaterloo | `IMG_7174.JPG`: the team with laptops → `…/stc-waterloo/team.jpg` | 43.4706, -80.5432 (verify) |
+| `kinton-ramen-waterloo` | Kinton Ramen Waterloo (31 King St N) | `Ramen.jpg`: spicy ramen → `…/kinton-ramen-waterloo/ramen.jpg` | 43.4663, -80.5228 (verify) |
+| `princess-cinemas` | Princess Cinemas | journal entry (user writing it) | 43.4655, -80.5225 (verify) |
+
+### Barcelona
+| Place id | Name | Media | Approx lat, lng |
+|---|---|---|---|
+| `sagrada-familia` | Sagrada Família | `Sagrada.JPG`: facade at night → `…/sagrada-familia/sagrada.jpg` | 41.4036, 2.1744 |
+| `nevermind-pub` | Nevermind pub, Gothic Quarter | `Pub.jpg`: skateboard-covered ceiling → `…/nevermind-pub/pub.jpg` | 41.3805, 2.1765 (verify) |
+| `encants-flea-market` | Mercat dels Encants | `Flea.JPG`: market under the mirrored roof → `…/encants-flea-market/flea.jpg` | 41.4022, 2.1866 (verify) |
+| `quadriga-aurora` | Quadriga de l'Aurora (Cascada, Parc de la Ciutadella) | `Horse.MOV`: 7 s, 4K, 41 MB, **must compress** → `…/quadriga-aurora/horse.mp4` | 41.3893, 2.1874 (verify) |
+
+### New Delhi
+| Place id | Name | Media | Approx lat, lng |
+|---|---|---|---|
+| `dlf-emporio` | DLF Emporio, Vasant Kunj | `Dehli_Mall.JPG`: overhead dinner spread at a Daryaganj restaurant → `…/dlf-emporio/dinner.jpg` | 28.5432, 77.1563 (verify) |
+| `palm-green` | Palm Green Hotel & Resort (Bakoli, GT Karnal Rd, Alipur) | `Palm_.JPG`: wedding baraat, confetti and umbrellas → `…/palm-green/wedding.jpg` | 28.8000, 77.1330 (verify) |
+| `gola-sizzlers` | Gola Sizzlers, Rajouri Garden | `sizzler.JPG`: film photo of a market street (team decision: stays here) → `…/gola-sizzlers/street.jpg` | 28.6446, 77.1210 (verify) |
+
+**Hero places (TODO, confirm):** Pho Tien Thanh, Sagrada Família, Palm Green. These get the richest memories (photo + video/audio + journal).
+
+**Consent (PRODUCT.md privacy rule):** several photos show friends' faces (team photo, pho, wedding guests). Get an OK from those people before the public QR demo, or use other shots.
+
+---
+
+## 6. Media rules
+
+- **Convert before committing.** HEIC → JPG, MOV → MP4 (H.264/AAC, `+faststart`). Safari/Chrome won't reliably play MOV or show HEIC.
+- **Limits:** photos ≤ 1600 px long edge, ≤ 400 KB. Videos ≤ 1080p, ≤ 8 MB. Audio `.m4a`/`.mp3` ≤ 2 MB. Renders: see §7.
+- **Never commit originals** (4K MOV, HEIC, raw render PNGs). Keep them in `work/` (gitignored).
+  ```bash
+  ffmpeg -i Horse.MOV -vf "scale=-2:1080" -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 96k -movflags +faststart horse.mp4
+  ffmpeg -i horse.mp4 -frames:v 1 -q:v 4 horse-poster.jpg
+  magick IMG.HEIC -resize 1600x1600\> -quality 80 out.jpg
+  ```
+- Video: `playsinline muted loop preload="none"` plus explicit controls. Always set a poster. Audio plays **only on user action** (AGENTS.md), with progress and a duration label. Give a transcript where possible.
+- `scripts/serve.mjs` serves `.webp`, `.mp4`, `.m4a`, `.mp3` and `.webm`. If you add another format, add its MIME type there too.
+- Record provenance for every asset in `assets/README.md` (team-owned photo vs AI render).
+
+---
+
+## 7. Miniature renderings: pipeline and how they're drawn
+
+### Decision: pre-rendered 2D sprites, not real-time 3D models
+
+The miniatures are **pre-rendered images**, placed as **MapLibre HTML `Marker`s**. We considered and rejected:
+
+| Option | Why not (for this demo) |
+|---|---|
+| glTF models in a three.js custom layer | Adds a ~600 KB dependency. You have to sync a second WebGL camera with MapLibre's globe projection (fiddly for globe in v6). Image-to-3D model output is unreliable and needs cleanup per place. 14 models is heavy on iPhone over mobile data. Not doable well by 16:00. |
+| MapLibre `fill-extrusion` of the real footprint | Used for the plain boxes of *all* buildings, but it can't show the signage and facade character the miniature reference relies on. |
+| Symbol layer with `addImage` sprites | GPU-cheap, but harder to make tappable, focusable, stacked and animated. Accessibility suffers. |
+
+**HTML markers win because:** there are only about 14 places, so DOM cost is trivial. Each marker is a real `<button>` (keyboard focus, accessible name, tap → tray). CSS handles stack rotation, press/focus states and reduced motion. No hover effects. The AI image carries the "tiny architectural model" look, and they stand out from the plain, detail-free 3D building boxes around them (DECISIONS, "Day/night globes").
+
+**Marker settings:**
+- `anchor: 'bottom'`, `pitchAlignment: 'viewport'`, `rotationAlignment: 'viewport'`: the sprite always faces the camera like a billboard and its base sits on the coordinate. A 3/4 render already shows depth, so it must not be flattened onto the tilted ground.
+- `opacityWhenCovered: 0` (constructor option) so markers on the far side of the globe disappear instead of ghosting through.
+- Size: a CSS variable `--mini-scale` on the marker container, updated on map `zoom` (throttled to once per animation frame). About 40 px at city zoom 11, about 88 px at street zoom 15+, clamped.
+- **Zoom gathering (the tactile-stack requirement):** below zoom ~9, hide individual place markers and show **one city stack marker per city**: the hero miniature in front, other place renders and memory thumbnails fanned behind, plus a count. Tapping it flies to the city. Hide or show with a class toggle, not by recreating markers, so object identity is preserved.
+- Memory thumbnails behind each miniature: up to 3, about 28 px, rotated −8°/4°/10°, `loading="lazy"`.
+
+### Generating the renders (`npm run render`)
+
+**Reference studied (pengzhe.ng):** each place is a static transparent WebP at 240/480/720 px (srcset 1×/2×/3×), and the same model is re-rendered in up to 7 lighting variants (day, golden, blue, night, dim, late, dawn), picked by the sun position at the place's local time. The look:
+- **Camera:** a **near-frontal elevation with a slight 3/4 turn**, from about first-floor height, long lens, verticals straight. It is *not* a high isometric view.
+- **Base:** a **thin pale slab** under the footprint.
+- **Content:** exact signage and materials, and nothing else: no people, cars, neighbours or sky. A park becomes its signature feature on a green slab.
+- **Framing:** the building fills the width with its base on the bottom edge.
+
+**Pipeline (no npm deps; needs `magick` and an OpenAI key):**
+- `scripts/miniatures.json`: one entry per §5 place, with the subject to model, its kind, and which kind of reference photo to supply. `textOnly: true` marks landmarks that can render without a photo (Sagrada Família, Encants, Quadriga).
+- `scripts/render-miniatures.mjs`:
+  1. **Day render:** sends the reference photos (+ an optional style anchor) to `POST /v1/images/edits` with `background: transparent`. Default model `gpt-image-2.5-sunburst`; override with `--model`/`OPENAI_IMAGE_MODEL`. `gpt-image-1` was shut down 2026-10-23.
+  2. **Other variants** (`night`, `golden`) are relit edits of the day render, so geometry stays identical.
+  3. **Post-processing:** if the backdrop comes back opaque, flood-fill keys it out. Then trim, centre, base on the bottom edge (4% margin), and export `assets/renders/<id>/<variant>-{240,480,720}.webp`.
+  4. **Records:** writes `assets/renders/manifest.json` (paths + provenance) and `work/renders/contact-sheet.png` for review.
+- Raw PNGs stay in `work/renders/`. Existing raws are reused; pass `--force` to re-render.
+
+```bash
+mkdir -p work/references/<place-id>   # put 1–4 exterior photos there (jpg/png/webp/heic)
+npm run render -- --dry-run sagrada-familia                  # print prompts, no API call
+OPENAI_API_KEY=… npm run render -- sagrada-familia           # first render → check style
+OPENAI_API_KEY=… npm run render -- --style work/renders/sagrada-familia-day.png   # rest, matched to it
+OPENAI_API_KEY=… npm run render -- --variants day,night palm-green --force          # redo one
+```
+
+**References:**
+- Use the building's **exterior, without people**. For interior, food or people shots (pub, ramen, flea market, Delhi dinner, climbing gym, wedding, team photo), use a Street View / Maps screenshot of the storefront instead.
+- Reference photos are uploaded to OpenAI, so never send friends' faces. Crop them out or use a different shot.
+- For the Quadriga, use a frame from the horse video: `ffmpeg -ss 2 -i Horse.MOV -frames:v 1 work/references/quadriga-aurora/frame.jpg`.
+
+**Consistency:**
+- Render one hero place first and review it, then pass it as `--style` for the rest.
+- Light always comes from the upper left, matching the light on the plain 3D building boxes. Make miniatures noticeably bigger and more defined than the boxes, with a soft contact shadow under the slab so they sit on the green day map.
+- Use the same model and quality for the whole set.
+
+**On the map:**
+- Markers use the `day` variant.
+- The tray may show the variant matching the memory's moment, e.g. `night` for the Sagrada Família night photo.
+- Places without a render use `assets/renders/placeholder.svg`.
+
+**Current Toronto renders (2026-11-28):** hand-built SVG stand-ins (`assets/renders/<id>/day.svg`) drawn by Claude from Google Street View observation, with Allo glyph outlines for signage. Generator: `work/drawings/draw.py` (gitignored; needs `fonttools` + `brotli`). The manifest marks them `standIn: true`. Replace with AI renders when a key is available; `npm run render` overwrites the manifest entry.
+
+**Manual fallback (no API key):** `npm run render -- --dry-run` prints each prompt. Paste it into ChatGPT with the reference photo, download the PNG to `work/renders/<id>-day.png`, then run `npm run render -- <id>` with any dummy key to post-process. Existing raws aren't re-requested.
+
+### Stretch: live generation
+`api/generate.js` (a Vercel Function, Node runtime) takes the photo, calls the image API with the prompt above and returns the image. The key lives in the Vercel env var `OPENAI_API_KEY`. **Never** put it in the frontend or the repo. Presenter-only (simple passcode). The audience QR version is view-only. Keep request bodies under 4.5 MB (resize client-side first). Always have a pre-made fallback.
+
+---
+
+## 8. Map, timeline and flight implementation
+
+Follow `docs/INTERACTIONS.md` for timeline behaviour (opt-in, **individual days including empty days**, fixed centre indicator, arrows + date jump, exit restores all dates, **not** a cumulative filter). Implementation specifics:
+
+- **One map**, created once in `src/app.js` via `createMemoryMap()` and kept mounted. The globe projection is already set by the style.
+- **Camera contract (owned by the map/camera session):** pitch and bearing are driven by zoom. `pitchForZoom`/`bearingForZoom` in `src/camera.js` give 0° up to zoom 8, rising smoothly to a 40° pitch plus a 45° isometric turn at zoom 18. `cameraOptions()` returns those values, and `src/tilt.js` eases the camera onto the curve on `zoomend`. **Don't pass your own `pitch`/`bearing`** in fitPlaces, flight or marker code; it gets corrected when the move ends. If a move genuinely needs a different pitch, pass `{ autoTilt: true }` as the second (eventData) argument to `easeTo`/`flyTo`/`fitBounds`. Still to add: `controller.fitPlaces(places, { duration })` (fit-bounds with padding for the selector at the top and the timeline at the bottom, `maxZoom: 15.5`, no pitch) and `controller.stop()`.
+- **Resting view:** the globe framing all four cities (similar to `Home`), then the user zooms in. Keep the current `Home`/`End` shortcuts; `End` may become "frame the most recent city".
+- **Same-city day change:** `fitPlaces(dayPlaces)`, ~1.2 s, interruptible.
+- **City change (plane flight, `src/flight.js`):**
+  1. `flyTo` zoom ≈ 1.5 centred on the arc midpoint (~1.5 s); the zoom curve gives pitch 0 there.
+  2. A plane `Marker` (`rotationAlignment: 'map'`) moves along `greatCircle(from, to, 128)` for ~3 s, rotated by `bearing()`. The arc is a GeoJSON `line` layer (thin, dashed, `line-opacity` faded to 0 afterwards), added once on `load` and updated with `setData`. Insert it above `tree-canopy-1` (from `src/city.js`) or just below the first symbol layer, so the street-zoom trees and buildings don't cover it and labels stay on top.
+  3. `fitPlaces(newCityPlaces)` (~1.5 s).
+  Implement it as a cancellable async sequence using an `AbortController`. A new selection or user gesture (`movestart` with `originalEvent`) aborts it: stop the rAF loop, call `map.stop()`, hide the plane, then jump to the target. Never queue flights.
+- **Scrubbing:** debounce camera moves (~250 ms) until the ruler settles.
+- **Empty days:** keep the camera where it is and show a small "quiet day" message.
+- **Reduced motion:** no flight and no arc animation. Jump straight to the new bounds (`duration: 0`).
+- **Timeline + markers:** while the timeline is active, places without a memory on the selected day are dimmed (`opacity .25`, not removed), and markers for that day's places are emphasised. Exiting restores everything.
+- **Map selector:** keep "My Map" as the personal scope and Friends empty. Don't add fake friend or group maps (DECISIONS).
+
+---
+
+## 9. Building detail tray
+
+The creation tray already exists. A building-detail tray is still planned; build **one reusable detail tray** in `src/tray.js`: a bottom sheet inside `#screen` using the existing glass tokens. It needs a title, a close button, Escape and backdrop dismiss, focus moved in on open, focus contained, focus returned to the opener, and `inert` on the background controls. Reuse the patterns in `setPanel()` in `src/app.js`. The map stays visible above it, and stays pannable when the sheet is at half height.
+
+`src/detail.js` fills it with: the miniature large at the top (720 px variant from the manifest) → name, city, date(s) → memories in date order (photo tap-to-enlarge, inline video with poster, audio player with duration, journal text). Escape all fixture text with `escapeHTML` when building HTML strings.
+
+---
+
+## 10. Git workflow
+
+- `main` is always deployable; Vercel deploys it. Branches: `<name>/<feature>`. **Merge to `main` at least hourly.** Small PRs.
+- Before pushing: `npm run check && npm test && npm run build` must pass, and click through the flow you changed in the phone view.
+- AGENTS.md rules: inspect the current diff before editing, keep changes scoped, no unrelated refactors.
+- Never commit secrets (`.env*` is gitignored), `assets/vendor/`, `node_modules/` or original media.
+- Add an entry to the SCOPE AI-use disclosure log when AI writes code, docs or renders.
+
+---
+
+## 11. Open questions (answer → update §5 and DECISIONS)
+
+1. **Dates** for every place, and the city order (assumed Toronto/Waterloo → Barcelona → Delhi).
+2. `Dehli_Mall.JPG` shows dinner at Daryaganj: was that inside DLF Emporio?
+3. ~~Glen Baillie, sizzler photo, missing locations~~ Resolved 11:40: both photos stay at their named places. Addresses found; coordinates still need a Google Maps check.
+4. Team names (§3), Vercel account owner.
+5. Figma link and final tokens (`src/styles.css` holds the current glass tokens).
+6. Live generation in or out? Whose API key?
+7. Who records the voice memos and writes the journal entries, and by when?
+
+---
+
+## 12. Demo checklist (last 45 min)
+
+- [ ] Production URL works on iPhone Safari and Android Chrome **over mobile data**
+- [ ] QR code on the slide, pointing at the production URL
+- [ ] All renders and media load. No console 404s.
+- [ ] Both flights play (→ Barcelona, → Delhi) and can be interrupted. Reduced motion works.
+- [ ] Zooming out gathers places into city stacks. Zooming in separates them.
+- [ ] 3 hero places have photo + video/audio + journal
+- [ ] Audience can't trigger AI generation
+- [ ] SCOPE AI disclosure and DECISIONS updated
+- [ ] Walk-through rehearsed twice (SCOPE.md has the demo outline)

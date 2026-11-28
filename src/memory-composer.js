@@ -107,7 +107,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
       body.classList.toggle('library-more', scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2);
     }
     scroll.addEventListener('scroll', syncEdges, { passive: true });
-    const choose = footer(`Choose ${titles[type]}`, () => chooseLocation({ ...selected, location: { ...selected.location }, experienceDate: selected.experienceDate || localToday() }));
+    const choose = footer(`Choose ${titles[type]}`, () => chooseLocation({ ...selected, location: { ...selected.location }, experienceDate: selected.experienceDate || (selected.dateSource === 'unknown' ? '' : localToday()) }));
     choose.disabled = !selected;
     for (const item of items) {
       const cell = button('', 'library-item', () => {
@@ -362,7 +362,7 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     const location = button(memory.location.placeName || 'Map location', 'review-place', () => chooseLocation(memory));
     location.setAttribute('aria-label', `Change location, ${memory.location.placeName || 'Map location'}`);
     const dateLabel = element('label', 'review-date');
-    const dateText = element('span', '', formatDate(memory.experienceDate));
+    const dateText = element('span', '', memory.experienceDate ? formatDate(memory.experienceDate) : 'Add date');
     const dateInput = element('input');
     dateInput.type = 'date';
     dateInput.value = memory.experienceDate;
@@ -401,11 +401,12 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     dateInput.addEventListener('input', () => {
       const valid = isCalendarDate(dateInput.value);
       add.disabled = !valid;
-      if (!valid) return;
+      if (!valid) { memory.experienceDate = ''; dateText.textContent = 'Add date'; return; }
       memory.experienceDate = dateInput.value;
       memory.dateSource = 'user';
       dateText.textContent = formatDate(dateInput.value);
     });
+    add.disabled = !isCalendarDate(memory.experienceDate);
   }
 
   return {

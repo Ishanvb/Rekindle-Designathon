@@ -1,12 +1,12 @@
 # Rekindle — spatial memory prototype
 
-Every agent starts with [AGENTS.md](AGENTS.md). Product context, interaction contracts and open decisions live in [docs/](docs/PRODUCT.md).
+Every agent starts with [AGENTS.md](AGENTS.md). Product context, interaction contracts and open decisions live in [docs/](docs/PRODUCT.md). The build guide (stack, ownership, data model, miniature pipeline, media rules, demo checklist) is [CLAUDE.md](CLAUDE.md).
 
-The page contains only an interactive phone: a real dark worldwide map, My Map / Friends segmented switcher, dark glass profile, progressive top/bottom blur and a glass plus pill. The plus opens Photos, Note, Audio and Video creation flows beneath a clear, undimmed map. Select a demo photo/video, write a note or record audio, choose its location, review its date and add a framed media tile to the map. Additions are private and session-only; reloading clears them.
+The page contains only an interactive phone: a real worldwide map with a natural globe, miniature places, street-city detail and real-time sunlight, My Map / Friends segmented switcher, dark glass profile, progressive top/bottom blur and a glass plus pill. The plus opens Photos, Note, Audio and Video creation flows beneath a clear, undimmed map. Select a demo photo/video, write a note or record audio, choose its location, review its date and add a framed media tile to the map. Additions are private and session-only; reloading clears them.
 
 ## Run
 
-Node 20+:
+Node 22+:
 
 ```sh
 npm ci
@@ -25,10 +25,10 @@ npm run build
 
 ## Map and integration
 
-MapLibre GL JS renders one stylized OpenFreeMap vector globe with atmospheric scattering and Mapzen relief lighting. Colour gradually desaturates into charcoal streets as you zoom in, with pale high-contrast labels throughout. Allo Medium is used in the interface and Latin map labels. Building footprints/heights form simple lit 3D volumes. This is Apple-inspired styling, not Apple MapKit. Attribution is available inside the map. See [asset provenance](assets/README.md).
+MapLibre GL JS keeps one geographic globe/city canvas. The merged team work adds a natural green/blue globe, real-time sunlight/night shading, twinkling stars, a cartoon street city with buildings/trees/lampposts, zoom-linked tilt and visited-place miniatures that gather into city stacks. The separate dark night style remains available; do not confuse sunlight shading with automatic whole-style switching. Allo labels and provider attribution remain. This is custom OpenFreeMap styling, not Apple MapKit. See [asset provenance](assets/README.md).
 
-The creation prototype uses 32 local demo photos and three playable video clips; [media credits](assets/demo/README.md) identify their sources. Their locations and experience dates are editable demo metadata, not extracted EXIF. Photon place search sends the typed query or map coordinates to its public geocoder; media stays local. Video trimming changes a preview range and does not re-encode a file. Audio requests the microphone only after an explicit Record action and provides pause/resume, stop and playback. No media is uploaded or read from a device photo library.
+The creation gallery leads with 12 authentic team photos and two videos from `assets/memories/`, using the place mapping in [CLAUDE.md](CLAUDE.md), followed by 32 supplemental stock photos and three clips. Authentic capture dates were not supplied: show Add date and disable Add memory until a date is entered; stock dates/locations are explicitly demo metadata. No EXIF extraction is claimed. Select/create media → search or adjust Location → Choose location → review the content/place/date → Add. Final review locks map panning until Back/Edit location.
 
-Confirmed additions appear as geographic tiles on My Map with a continuous arc and spring-settle transition. The map starts empty; Friends stays empty. Session markers and audio disappear on reload. The experience date stays separate from the session’s addedAt timestamp. Stacking, full memory details, timeline, authentication, sharing and persistent storage remain deferred. The existing camera controller still supports future geographic timeline movement. See [ENGINEERING](docs/ENGINEERING.md) for boundaries and verification steps.
+Photon search uses `src/geocoder.js` and sends queries/map coordinates to its public service; `src/places.js` remains the teammate’s place registry. Media stays local. Video trimming previews a range without re-encoding. Audio records only after explicit microphone permission and provides pause/resume, stop and playback. Confirmed additions become private session tiles with a continuous arc/spring transition; their experience dates stay separate from `addedAt`. Reload clears session additions, while the static team places remain. Friends stays empty. Building detail, dated timeline and plane flights are planned; authentication, sharing and durable storage remain absent. See [ENGINEERING](docs/ENGINEERING.md).
 
 The profile includes local photo selection, friend-search/request/list screens and email/phone/password forms. Friend screens remain empty; contact values and photo previews last only for the session. No account service is connected and passwords are not changed or saved.

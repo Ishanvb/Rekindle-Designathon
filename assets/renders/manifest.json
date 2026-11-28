@@ -1,0 +1,74 @@
+{
+  "basecamp-bloor-west": {
+    "name": "Basecamp Climbing Bloor West",
+    "city": "toronto",
+    "variants": {
+      "day": {
+        "240": "assets/renders/basecamp-bloor-west/day.svg",
+        "480": "assets/renders/basecamp-bloor-west/day.svg",
+        "720": "assets/renders/basecamp-bloor-west/day.svg"
+      }
+    },
+    "provenance": {
+      "generator": "Hand-built SVG (Claude, work/drawings/draw.py) from Google Street View observation",
+      "generatedOn": "2026-11-28",
+      "reference": "street-view",
+      "aiGenerated": true,
+      "standIn": true
+    }
+  },
+  "biidaasige-park": {
+    "name": "Biidaasige Park",
+    "city": "toronto",
+    "variants": {
+      "day": {
+        "240": "assets/renders/biidaasige-park/day.svg",
+        "480": "assets/renders/biidaasige-park/day.svg",
+        "720": "assets/renders/biidaasige-park/day.svg"
+      }
+    },
+    "provenance": {
+      "generator": "Hand-built SVG (Claude, work/drawings/draw.py) from Google Street View observation",
+      "generatedOn": "2026-11-28",
+      "reference": "street-view",
+      "aiGenerated": true,
+      "standIn": true
+    }
+  },
+  "glen-baillie": {
+    "name": "8 Glen Baillie Place",
+    "city": "toronto",
+    "variants": {
+      "day": {
+        "240": "assets/renders/glen-baillie/day.svg",
+        "480": "assets/renders/glen-baillie/day.svg",
+        "720": "assets/renders/glen-baillie/day.svg"
+      }
+    },
+    "provenance": {
+      "generator": "Hand-built SVG (Claude, work/drawings/draw.py) from Google Street View observation",
+      "generatedOn": "2026-11-28",
+      "reference": "street-view",
+      "aiGenerated": true,
+      "standIn": true
+    }
+  },
+  "pho-tien-thanh": {
+    "name": "Pho Tien Thanh",
+    "city": "toronto",
+    "variants": {
+      "day": {
+        "240": "assets/renders/pho-tien-thanh/day.svg",
+        "480": "assets/renders/pho-tien-thanh/day.svg",
+        "720": "assets/renders/pho-tien-thanh/day.svg"
+      }
+    },
+    "provenance": {
+      "generator": "Hand-built SVG (Claude, work/drawings/draw.py) from Google Street View observation",
+      "generatedOn": "2026-11-28",
+      "reference": "street-view",
+      "aiGenerated": true,
+      "standIn": true
+    }
+  }
+}

@@ -9,8 +9,39 @@
 - `mark.svg` is the earlier AI-assisted project favicon. It is not displayed outside the phone.
 - Interface icons: [MingCute Core Filled](https://github.com/mingcute-design/mingcute-icons), copied unchanged from the official `packages/svg/core-filled/` distribution at commit `9dc7d3ad074fb16477096a6a8109a6467d0e2fe3`. The small local SVG subset and Apache-2.0 license live in `icons/mingcute/`; no icon runtime or font is required. Local filenames add `-fill` to identify their style. The SVGs use a 24×24 view box and `currentColor`; use them as decorative CSS masks or inline SVG with `aria-hidden="true"`, with accessible names on their containing actions.
 
+Stock demo photos and the illustrated Waterloo map have been removed. No user media is transmitted by this prototype.
+
 The add chooser uses original preview artwork in `media/`: a cartoon coastal scene, cropped paper text and a static waveform. These decorate the four media-type choices; the sample scene also backs the chooser’s video play tile. Shared white frames, slight tilts and shadows in `src/media-tiles.css` also wrap selected or created content on the map.
 
 The user-authorized creation library in `demo/` contains 32 Unsplash photographs and three Mixkit video clips with matching posters, totaling approximately 8.7 MB. [Demo provenance and licenses](demo/README.md) record each creator, source and local rendition. These assets are local examples, not the user’s personal library. `src/demo-library.js` assigns approximate demo coordinates and illustrative experience dates, both labelled as demo metadata; no EXIF is extracted. Eshan’s authentic-media replacement remains deferred. The map starts empty and receives a tile only when the user confirms an addition. Notes and recordings are created locally; no user media is transmitted. The original illustrated Waterloo map and old initial-screen fixtures remain removed.
 
-The globe, charcoal streets and simple 3D buildings share the same map projection/camera; the space backdrop is CSS. The map is not Apple MapKit and does not use Apple's proprietary assets. Styling and code were AI-assisted; provider imagery and geographic data are not AI-generated.
+## Demo-build content (planned)
+
+- `memories/<place-id>/`: authentic team photos, videos, voice memos and journal text, converted per CLAUDE.md §6. Record the owner and consent status for each file here. Originals stay in gitignored `work/`.
+- `renders/<place-id>/<variant>-{240,480,720}.webp`: **AI-generated** architectural miniatures (CLAUDE.md §7), made by `npm run render` with OpenAI image edits from reference photos. `renders/manifest.json` records each one's model, date and reference type (own photo, Street View screenshot or text only). Reference photos are uploaded to OpenAI, so they must not show people. `renders/placeholder.svg` (hand-made) is the fallback.
+
+The globe, grey streets and simple 3D buildings share the same map projection/camera; the space backdrop is CSS. The map is not Apple MapKit and does not use Apple's proprietary assets. Styling and code were AI-assisted; provider imagery and geographic data are not AI-generated.
+- `renders/{pho-tien-thanh,biidaasige-park,basecamp-bloor-west,glen-baillie}/day.svg`: hand-built vector stand-ins drawn by Claude from Google Street View observation (no Google imagery is embedded), with Allo glyph outlines for the signage. Marked `standIn` in the manifest.
+
+### `memories/` provenance (added 2026-11-28)
+
+Authentic team photos and videos from the user's "Rekindle Prop Photos" upload, not AI-generated. They were converted per CLAUDE.md §6 (photos ≤ 1600 px, ≤ 400 KB, metadata including any GPS stripped; videos H.264/AAC ≤ 1080p with `+faststart` and a poster frame). Originals are kept locally in gitignored `work/originals/`.
+
+| File | Original | Notes |
+|---|---|---|
+| `pho-tien-thanh/pho.jpg` | `pho.HEIC` | Shows friends' faces: consent needed before the public demo |
+| `biidaasige-park/park.jpg` | `Park.JPG` | |
+| `basecamp-bloor-west/climb.mp4`, `climb-poster.jpg` | `Climb.MOV` | |
+| `glen-baillie/alley.jpg` | `8 Glen Baillie.JPG` | |
+| `stc-waterloo/team.jpg` | `STC.JPG` | Team photo with faces: consent needed |
+| `kinton-ramen-waterloo/ramen.jpg` | `Ramen.jpg` | |
+| `sagrada-familia/sagrada.jpg` | `Sagrada.JPG` | |
+| `nevermind-pub/pub.jpg` | `Pub.HEIC` | |
+| `encants-flea-market/flea.jpg` | `Flea.JPG` | |
+| `quadriga-aurora/horse.mp4`, `horse-poster.jpg` | `Horse.MOV` (4K) | |
+| `dlf-emporio/dinner.jpg` | `Dehli Mall.JPG` | |
+| `palm-green/wedding.jpg` | `Palm .JPG` | Wedding guests' faces: consent needed |
+| `gola-sizzlers/street.jpg` | `sizzler.JPG` | |
+| `77-mutual-street/dinner.jpg` | `77 Mutual Street.JPG` | Not yet a place in `src/places.js` or CLAUDE.md §5 |
+
+`Rekindle Designathon JAM.jpg` (an isometric-city design reference, likely third-party artwork) stays in `work/originals/` and is not published.
