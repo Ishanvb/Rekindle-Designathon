@@ -1,4 +1,4 @@
-# Rekindle — spatial memory prototype
+# Lifeline — spatial memory prototype
 
 Every agent starts with [AGENTS.md](AGENTS.md). Product context, interaction contracts and open decisions live in [docs/](docs/PRODUCT.md). The build guide (stack, ownership, data model, legacy miniature pipeline, media rules, demo checklist) is [CLAUDE.md](CLAUDE.md).
 
@@ -24,6 +24,12 @@ npm run build
 To preview the static STC place-view design, open `/?screen=place`. It is not yet linked from a map pin.
 
 `dist/` is ready for a static host. The renderer/worker are copied from the pinned npm dependency during dev/build. No API key is required.
+
+## Vercel
+
+The Vercel project is **lifeline** in **varkseds-projects**. `vercel.json` configures a frontend-only deployment: `npm ci`, `npm run build`, then serve `dist/`. Use Node 22 or newer. There are no server functions, database, backend connection or required environment variables. Map tiles and place search use the existing public providers directly from the browser. Memories created during a demo remain session-only.
+
+GitHub integration must be installed separately to enable automatic deployments on push. A production deployment can also be created from an explicit GitHub commit through the authenticated Vercel API.
 
 ## Map and integration
 
