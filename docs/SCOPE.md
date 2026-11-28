@@ -47,4 +47,6 @@ For the current foundation, demonstrate real Toronto street detail, pan/zoom out
 
 | 2026-11-28 | Codex refined the chooser’s live drag coupling and snap points, removed hover effects, mirrored the progressive blur at the top and refined simulated status chrome | AI-assisted interaction and visual refinement; the browser status bar is not a native iOS implementation. |
 
+| 2026-11-28 | Claude Code built the static STC place-view design screen from the user's mockup: dark entry sheet, live tilted 3D map framing and an OpenStreetMap footprint highlight | AI-assisted UI implementation. Entry text is the user's mockup content used as a labelled design fixture, not authentic or persisted memories. There is no pin selection or navigation. |
+
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.

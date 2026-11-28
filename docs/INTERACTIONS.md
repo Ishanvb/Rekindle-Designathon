@@ -40,6 +40,10 @@ Click the active trigger again, click outside the card or press Escape to close.
 
 The graduated bottom blur and mirrored 76px top blur are decorative and do not intercept clicks, drags, wheel or touch gestures. The top blur stays with the fixed status region and ends before the product controls. Neither changes the camera or adds navigation. Attribution remains readable and interactive above the bottom blur.
 
+### Place view (design pass, static)
+
+Open `?screen=place` to preview the STC place view. The map is framed on the Science Teaching Complex, tilted, with its real footprint highlighted and other buildings faded. A dark sheet below lists that place's experiences as date and title rows, newest first. The switcher, profile and plus pill are hidden. At the user's request, a top-left glass back button (a link labelled “Back to map”) returns to the default map page by reloading it without `?screen=place`; it is a preview convenience, not the final top-bar design or an animated transition. **Not wired:** tapping a map pin to open this view, transitions, row selection, sorting, scrolling behaviour beyond native overflow, and media detail screens. The user will supply the photo/annotation/audio detail designs.
+
 ### Loading
 
 A small spinner indicates initial map loading. Network/WebGL failures expose a concise retry surface inside the phone. Tile services require Internet access. A relief-tile failure leaves actual vector geography available rather than silently substituting a drawing.

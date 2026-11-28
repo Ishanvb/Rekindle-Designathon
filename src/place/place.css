@@ -1,0 +1,25 @@
+/* Place view — design pass. One place's experiences in a dark sheet beneath
+   the live tilted 3D map. Static screen: no navigation or row actions yet. */
+.screen[data-view="place"] .map-switcher,
+.screen[data-view="place"] .profile-button,
+.screen[data-view="place"] .add-button,
+.screen[data-view="place"] .bottom-blur{display:none}
+
+.place-sheet{position:absolute;z-index:4;left:4px;right:4px;top:416px;bottom:4px;display:flex;flex-direction:column;border-radius:44px 44px 48px 48px;background:#1b2026eb;backdrop-filter:blur(28px) saturate(1.2);-webkit-backdrop-filter:blur(28px) saturate(1.2);border:1px solid #ffffff1c;box-shadow:0 -8px 30px #0005,inset 0 1px 0 #ffffff14;overflow:hidden}
+
+.place-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:30px 26px 16px 24px}
+.place-header h2{margin:0;font-size:21px;font-weight:500;letter-spacing:-.5px;color:#f5f6f8}
+.place-sort{flex-shrink:0;font-size:12px;color:var(--muted)}
+
+.place-entries{list-style:none;margin:0;padding:0 20px 44px 16px;display:grid;gap:12px;align-content:start;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
+.place-entries::-webkit-scrollbar{width:4px}
+.place-entries::-webkit-scrollbar-thumb{background:#ffffff55;border-radius:4px}
+
+.place-entry{display:grid;gap:8px;min-height:74px;padding:13px 16px 14px;border-radius:20px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 #ffffff0d}
+.place-entry time{font-size:15px;color:var(--muted);letter-spacing:-.2px}
+.place-entry p{margin:0;font-size:17px;letter-spacing:-.35px;color:#f5f6f8;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 85%,transparent);-webkit-mask-image:linear-gradient(to right,#000 85%,transparent)}
+
+/* Top-left back control, mirroring the profile button's size and glass. */
+.place-back{position:absolute;z-index:9;left:18px;top:78px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#e6ebef;-webkit-tap-highlight-color:transparent}
+.place-back:active{filter:brightness(1.12)}
+.place-back>svg{width:20px;height:20px;margin-left:-2px}

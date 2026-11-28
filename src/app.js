@@ -1,4 +1,5 @@
 import { initCreationTray } from './creation.js';
+import { initPlacePreview } from './place/place.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -66,6 +67,8 @@ initCreationTray({
   },
 });
 
+const placePreview = initPlacePreview($('#screen'));
+
 function fitPhone() {
   const padding = window.innerWidth <= 500 ? 30 : 52;
   const scale = Math.max(.1, Math.min(1, (window.innerHeight - padding) / 868, (window.innerWidth - padding) / 414));
@@ -100,6 +103,7 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
+  placePreview?.attach(memoryMap);
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
     clearTimeout(timeout);

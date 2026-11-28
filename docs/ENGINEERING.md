@@ -30,6 +30,7 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 | `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive blur, lifted map/add-tray transition and accessibility |
 | `src/app.js` | Session map scope, profile state, creation hook, fitting, cursor and map loading/error boundary |
 | `src/creation.js` | Continuous tray lift, snap points, type selection, modal focus and pointer/keyboard controls |
+| `src/place/` | Place view, self-contained: `place.js` (preview entry, camera framing, sheet markup, building highlight), `fixtures.js` (STC design fixture: OSM footprint and mockup entry text), `place.css` (sheet/rows; hides top controls and plus pill on that screen). Loaded only for `?screen=place` |
 | `src/status.css` | Fixed progressive top blur and simulated system status typography/icon proportions |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
 | `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
@@ -84,7 +85,7 @@ await controller.flyTo({ longitude: 2.1734, latitude: 41.3851, zoom: 13 });
 
 The app already creates the instance; new modules should receive that controller rather than create a second map. `flyTo` validates finite coordinates, normalizes longitudes, bounds zoom/duration, honours reduced motion and interrupts previous flights. For timeline scrubbing, debounce or coalesce camera targets; do not queue long flights for every intermediate day. Keep memory objects in geographical coordinates and cap marker DOM work for large collections.
 
-No media layers or fake memories are mounted. Old prototype local-storage notes are no longer read or shown; existing storage was not erased. The user's teammate will supply photos, annotations, audio and videos later. Original/upload dates, mixed media, sharing and map association requirements still apply.
+No media layers are mounted. The STC place view uses text-only design fixtures from the user's mockup, labelled in `src/place/fixtures.js`. It receives the existing map controller (`placePreview.attach(memoryMap)`) rather than creating a second map, and injects its own sheet and stylesheet, so `index.html` and `map.js` are unchanged. Old prototype local-storage notes are no longer read or shown; existing storage was not erased. The user's teammate will supply photos, annotations, audio and videos later. Original/upload dates, mixed media, sharing and map association requirements still apply.
 
 ## Proposed production data model
 

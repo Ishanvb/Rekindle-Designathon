@@ -82,6 +82,20 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 The user requested hiding the visible OpenFreeMap watermark during internal design experiments. Start the compact attribution control closed, including before source metadata loads. The small info button still reveals all provider credits on demand; no source attribution is deleted.
 
+## 2026-11-28 — Place view design pass (STC)
+
+**Confirmed user direction:** design the screen that appears after selecting a place on the map, starting with the University of Waterloo Science Teaching Complex (STC). The user supplied a mockup: an isometric building above a rounded sheet titled with the experience count, a "Sort Recent" label and dated entry rows. This pass is **screens only**. Pin selection, transitions, row actions and animation are explicitly deferred. Photo, annotation and audio detail designs will be supplied by the user next.
+
+**Confirmed answers:** use dark mode to match the app (the mockup's light grey is a wireframe). The building comes from the live 3D map, not an illustration. Leave the top of this screen empty while the user designs its buttons, so the switcher and profile are hidden here. Use the mockup's entry text as text-only fixtures. There are no photos or audio, so row thumbnails are omitted.
+
+**Implementation:** the `?screen=place` URL is a design-preview switch, not navigation. The same map mounts tilted over STC, with camera padding framing it above the sheet. STC's real OpenStreetMap footprint (way 370204260, 5 levels) is extruded in pale grey while other buildings recede to 38% opacity. The sheet uses dark glass, 20px-radius rows, a muted date and a fading title truncation. The header count is derived from the data. The mockup's "12" and its duplicated Oct 14 row were treated as filler, so three distinct entries are shown. "Sort Recent" is a static label; entries are ordered by experience date, newest first.
+
+**Proposal accepted by the user — folder per screen:** new screens live in their own folder under `src/`, starting with `src/place/`. Existing flat files are not reorganised. The place module touches shared code only through two lines in `src/app.js`, an import and `initPlacePreview(...)`/`attach(memoryMap)`, plus a syntax-check entry in `package.json`. Future photo, annotation and audio detail screens are expected to join `src/place/` or sibling folders.
+
+**User request:** add a back button to return from the place preview to the default page. It is a top-left glass circle that mirrors the profile button and is a plain link to `/`. This supersedes "leave the top empty" for the left side only; the remaining top-bar design is still the user's.
+
+**Open:** sort options; whether rows gain thumbnails or media-type indicators once real media exists; the top-bar controls for this screen; whether other buildings fade or are hidden; sheet height and drag behaviour.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
