@@ -22,7 +22,7 @@ The switcher is a radio group with one selected item and one Tab stop. Arrow key
 
 The top-right profile button toggles a dark glass card beneath it. It no longer links to the map. From top to bottom:
 
-- **Identity:** a 64px profile photo with a small white edit badge, beside the person's name and @username. Name and username show neutral placeholders ("Your name", "@username") until accounts exist. Tapping the photo opens the device image picker; the chosen image shows for the session only and is not uploaded or saved.
+- **Identity:** a 64px profile photo with a small white edit badge, beside the person's name and @username. Name and username show neutral placeholders ("Your name", "@username") until accounts exist. Tapping the photo opens a Profile photo screen in the card: a large preview, then Take photo, Choose from library and (only when a photo is set) Remove photo, in the usual iOS order. Take photo asks for the front camera on phones; desktop browsers fall back to a file picker. Choosing or removing a photo returns to the main view. The image shows for the session only and is not uploaded or saved.
 - **Friends:** Add friends, Friend requests (None) and Manage friends (0).
 - **Account:** Email (Not linked), Phone number (Not added) and Change password.
 
@@ -35,6 +35,21 @@ Each row opens its own screen inside the same card. The screen slides in from th
 - **Change password:** current, new and confirm fields. New must be at least 8 characters and must match. Submitting clears the fields and says no account service is connected, so nothing changed. Passwords are never stored.
 
 Do not fill these screens with invented people or account details.
+
+### Live location sharing
+
+Find My / Life360-style markers sit on the map: yours (your profile photo or a person icon, blue ring) and each friend's (initials on their colour, white ring), with a small tail on the exact spot. Markers pulse softly while live (updated within the last minute), show no pulse when stale, and turn grey at the last known spot when someone isn't sharing.
+
+**Clusters.** Icons closer than about one avatar on screen collapse into a single white-ringed circle showing how many people it holds (pulsing if anyone inside is live), like Figma's comment clusters. Members shrink into the circle; zooming in, or tapping the circle (which fits them all in view), makes them fly back out to their own spots. A person whose sheet is open is never collapsed.
+
+**Selecting someone** shows a callout above their marker (name, live dot or update time) and eases the camera to street level (zoom 15, on the zoom tilt curve) with them centred between the top controls and the sheet, leaving surrounding streets and buildings visible. A compact sheet rises from the bottom:
+
+- **A friend:** avatar, name with a "Demo" tag and close button; one line with Live / update time / "Not sharing · seen …", distance from you, and a battery icon with percentage; their street address; and a **Map to [name]** button that opens directions to the exact coordinates in Apple Maps on Apple devices, Google Maps elsewhere (new tab).
+- **You:** status line (Sharing live / Sharing off), your address and a Share My Location switch. Off greys your marker. The sheet's size never changes when toggling.
+
+Close with ×, Escape (focus returns to the marker), the grabber (tap or drag down), or a tap on empty map. Opening the profile or the add tray closes it. Live demo friends drift a few metres every 3 seconds; times refresh without stealing focus.
+
+Data: friends come from the labelled fixture `src/demo-friends.js`; your position is a fixed simulated spot downtown. No device location is read and nothing is sent anywhere.
 
 ### Add chooser and split view
 

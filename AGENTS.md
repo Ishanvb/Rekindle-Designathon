@@ -22,7 +22,7 @@ Read relevant documents and existing code before creating replacements. Before s
 - Timeline mode is opt-in, with **individual days**, including empty days, moving beneath a fixed indicator. Exiting restores all dates. An annual/cumulative filter is not a substitute.
 - Memories are expressive photo/text/audio artefacts. Zoom should eventually gather the same objects into tactile stacks, rather than replace everything with generic pins.
 - Keep original experience dates separate from upload timestamps. A memory may have mixed media and belong to multiple maps.
-- Memories are private by default. Sharing is intentional. No background tracking or live-location broadcasting.
+- Memories are private by default. Sharing is intentional. **Changed 2026-11-28 (see DECISIONS):** live location sharing with friends, Find My / Life360 style, is now in scope; it stays friend-only, never public, and each person can switch it off. Friends' locations are labelled demo data until a backend exists.
 - Prefer simplicity, fluid continuity and selective delight. Honour keyboard access and reduced motion.
 
 ## Collaboration and changes

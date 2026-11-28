@@ -36,6 +36,9 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 | `src/media-tiles.css` | Shared framed, tilted media-tile treatment for chooser and content |
 | `src/memory-layer.js`, `src/memory-layer.css` | Draft target, session-only geographic media markers and spin/drop placement animation |
 | `src/status.css` | Fixed progressive top blur and simulated system status typography/icon proportions |
+| `src/location.js` / `src/location.css` | Live-sharing markers, pulse, callout and bottom sheet; self and per-friend sharing switches |
+| `src/location-model.js` | Pure helpers: live/stale/paused status, relative times, distances, initials (tested in `tests/location.test.js`) |
+| `src/demo-friends.js` | Labelled demo friends and your simulated position; replace with real data when accounts exist |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
 | `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
 | `src/model.js` | Calendar helpers retained for the future timeline; no sample data |

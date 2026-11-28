@@ -185,6 +185,17 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Requested content change, explicitly deferred by the user:** replace stock with Eshan’s authentic photos and collected media once he fixes the missing source. A repo/branch/Markdown search and nearby CLAUDE.md search found no source or link; the user said to skip this for now. Keep the stock library identified as stock. Do not invent personal content or locations.
 
+## 2026-11-28 — Live location sharing (supersedes a non-negotiable rule)
+
+**User direction:** add live location sharing like Find My / Life360: your profile photo and friends' photos on the map at their locations, a live pulse, a tap callout with last-updated time, a bottom sheet with location, last update and sharing status, and a switch to turn your own sharing on or off.
+
+**Choices confirmed by the user when asked:**
+- *Sharing model:* full Find My / Life360 style, explicitly overriding the earlier rule "No background tracking or live-location broadcasting". AGENTS.md was updated. Sharing remains friend-only and switchable; it is never public.
+- *Friends:* labelled demo friends from one fixture (`src/demo-friends.js`), each tagged "Demo" in the UI, until real accounts exist. This is a deliberate exception to "do not invent people".
+- *Your position:* simulated at a fixed public spot in downtown Toronto. The browser is never asked for device location.
+
+**Team review needed:** the privacy model for real sharing (consent, who sees what, retention, background updates) is not designed yet and should be agreed before any real location data is used.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

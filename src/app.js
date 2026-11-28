@@ -1,6 +1,8 @@
 import { initCreationTray } from './creation.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
+import { initLocationSharing } from './location.js';
+let locationSharing;
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -39,6 +41,7 @@ function setPanel(panel, { restoreFocus = true } = {}) {
   const previous = openPanel;
   openPanel = panel;
   const profileOpen = panel === 'profile';
+  if (profileOpen) locationSharing?.close({ restoreFocus: false });
   $('#profile-panel').classList.toggle('open', profileOpen);
   $('#profile-panel').inert = !profileOpen;
   $('#profile-button').setAttribute('aria-expanded', String(profileOpen));
@@ -51,18 +54,35 @@ function setPanel(panel, { restoreFocus = true } = {}) {
 }
 
 $('#profile-button').addEventListener('click', () => setPanel(openPanel === 'profile' ? null : 'profile'));
-// Profile photo: chosen locally for this session only; nothing is uploaded or saved.
+// Profile photo: the avatar opens a photo screen (take, choose, remove). The image
+// is kept locally for this session only; nothing is uploaded or saved.
 let profilePhotoUrl;
-$('#profile-photo').addEventListener('click', () => $('#profile-photo-input').click());
-$('#profile-photo-input').addEventListener('change', event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
+function setProfilePhoto(file) {
   if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
-  profilePhotoUrl = URL.createObjectURL(file);
-  $('#profile-photo-image').src = profilePhotoUrl;
-  $('#profile-photo-image').hidden = false;
-  event.target.value = '';
+  profilePhotoUrl = file ? URL.createObjectURL(file) : null;
+  for (const image of [$('#profile-photo-image'), $('#photo-preview-image')]) {
+    image.hidden = !profilePhotoUrl;
+    if (profilePhotoUrl) image.src = profilePhotoUrl; else image.removeAttribute('src');
+  }
+  $('#photo-remove').hidden = !profilePhotoUrl;
+  document.dispatchEvent(new CustomEvent('profile-photo-change', { detail: { url: profilePhotoUrl } }));
+}
+$('#profile-photo').addEventListener('click', () => {
+  showProfileView('photo', { opener: $('#profile-photo') });
+  profileViews.get('photo').querySelector('.view-back').focus({ preventScroll: true });
 });
+$('#photo-camera').addEventListener('click', () => $('#photo-camera-input').click());
+$('#photo-library').addEventListener('click', () => $('#photo-library-input').click());
+for (const input of [$('#photo-camera-input'), $('#photo-library-input')]) {
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    setProfilePhoto(file);
+    profileBack();
+  });
+}
+$('#photo-remove').addEventListener('click', () => { setProfilePhoto(null); profileBack(); });
 // Profile sub-screens. Views slide within the card and the card's height eases to
 // the new view. A small stack lets Back return to wherever a view was opened from.
 const profileViews = new Map([...document.querySelectorAll('.profile-view')].map(view => [view.dataset.view, view]));
@@ -256,6 +276,7 @@ const creationTray = initCreationTray({
     creationSession++;
     clearTimeout(restoreCameraTimer);
     setPanel(null, { restoreFocus: false });
+    locationSharing?.close({ restoreFocus: false });
     memoryMap?.map.stop();
     const map = memoryMap?.map;
     cameraBeforeCreation = map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : null;
@@ -317,6 +338,11 @@ try {
   });
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
+    try {
+      locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => setPanel(null, { restoreFocus: false }) });
+    } catch (error) {
+      console.error('Location sharing failed to start:', error); // Keep the map usable.
+    }
     clearTimeout(timeout);
     $('#map-loading').hidden = true;
     $('#map-error').hidden = true;

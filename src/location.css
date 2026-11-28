@@ -1,0 +1,86 @@
+/* Live location sharing: avatar markers, tap callout and the bottom sheet. */
+
+/* ----- Markers ----- */
+.loc-marker{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.loc-marker:focus-visible{outline:none}
+.loc-marker:focus-visible .loc-avatar{outline:2px solid #b5d9f8;outline-offset:3px}
+.loc-pin{position:relative;display:flex;flex-direction:column;align-items:center}
+/* White-ringed avatar with a small tail pointing at the exact spot. */
+.loc-avatar{position:relative;z-index:1;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--tint);border:3px solid #f4f6f8;box-shadow:0 4px 12px #0007,0 1px 3px #0005;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.3px}
+.loc-avatar img{width:100%;height:100%;object-fit:cover}
+.loc-avatar .icon{width:22px;height:22px}
+.loc-pin:after{content:"";width:10px;height:10px;margin-top:-6px;background:#f4f6f8;clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 2px #0005)}
+.loc-marker.is-self .loc-avatar{border-color:#5aa2ff;background:#2a3a52;color:#dce9ff}
+.loc-marker.is-self .loc-pin:after{background:#5aa2ff}
+.loc-marker.selected .loc-pin{transform:scale(1.12)}
+/* Paused (not sharing): last known spot, greyed out. */
+.loc-marker[data-status="paused"] .loc-avatar{filter:grayscale(1) brightness(.75);border-color:#9aa3ab}
+.loc-marker[data-status="paused"] .loc-pin:after{background:#9aa3ab}
+/* Subtle pulse while live. */
+.loc-pulse{position:absolute;top:0;left:50%;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:var(--tint);opacity:0;pointer-events:none}
+.loc-marker[data-status="live"] .loc-pulse{animation:loc-pulse 2.4s ease-out infinite}
+@keyframes loc-pulse{0%{transform:scale(1);opacity:.45}80%,100%{transform:scale(1.9);opacity:0}}
+
+/* Collapsed into a cluster: shrink toward the cluster point; un-collapsing flies back out. */
+.loc-pin{transition:transform .38s var(--ease),opacity .28s}
+.loc-marker.clustered{pointer-events:none}
+.loc-marker.clustered .loc-pin{transform:translate(var(--cx,0),var(--cy,0)) scale(.35);opacity:0}
+.loc-marker.clustered .loc-callout{display:none}
+/* Cluster: one white-ringed circle with how many people it holds. */
+.loc-cluster{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.loc-cluster:focus-visible{outline:none}
+.loc-cluster:focus-visible .loc-cluster-pin{outline:2px solid #b5d9f8;outline-offset:3px}
+.loc-cluster-pin{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#262c33;border:3px solid #f4f6f8;box-shadow:0 4px 12px #0007,0 1px 3px #0005;animation:loc-cluster-in .32s var(--ease)}
+.loc-cluster-pin:after{content:"";position:absolute;bottom:-9px;left:50%;width:10px;height:10px;margin-left:-5px;background:#f4f6f8;clip-path:polygon(0 0,100% 0,50% 100%)}
+.loc-cluster-count{font-size:16px;font-weight:600;color:#f4f6f8;letter-spacing:-.3px}
+.loc-cluster[data-live="true"] .loc-cluster-pin:before{content:"";position:absolute;inset:-3px;border-radius:50%;background:#4cd486;opacity:0;animation:loc-pulse 2.4s ease-out infinite;z-index:-1}
+.loc-cluster:active .loc-cluster-pin{scale:.94}
+@keyframes loc-cluster-in{from{transform:scale(.6);opacity:0}}
+
+/* Tap callout above the marker. */
+.loc-callout{position:absolute;bottom:calc(100% + 8px);left:50%;display:flex;align-items:center;gap:7px;padding:6px 11px 6px 9px;border-radius:14px;background:#14181dee;box-shadow:0 6px 18px #0007,inset 0 0 0 1px #ffffff14;white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,4px) scale(.94);transition:opacity .18s,visibility 0s .2s,transform .25s var(--ease);pointer-events:none}
+.loc-marker.selected .loc-callout{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1);transition:opacity .18s,transform .25s var(--ease)}
+.loc-callout>span:last-child{display:grid;text-align:left}
+.loc-callout-name{font-size:13px;color:#f2f4f6;letter-spacing:-.2px}
+.loc-callout-status{font-size:11px;color:var(--muted);font-weight:400}
+.loc-callout-dot{width:7px;height:7px;border-radius:50%;background:#8a939c;flex-shrink:0}
+.loc-marker[data-status="live"] .loc-callout-dot{background:#4cd486;box-shadow:0 0 0 3px #4cd48633}
+.loc-marker[data-status="recent"] .loc-callout-dot{background:#e0b94f}
+
+/* ----- Bottom sheet ----- */
+.location-sheet{position:absolute;z-index:7;left:8px;right:8px;bottom:8px;padding:6px 16px 22px;border-radius:38px;background:linear-gradient(#ffffff09,transparent 120px),#101317f5;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff0b,0 -10px 36px #0008;transform:translateY(calc(100% + 16px));visibility:hidden;transition:transform .45s var(--ease),visibility 0s .45s}
+.location-sheet.open{transform:translateY(var(--drag,0px));visibility:visible;transition:transform .45s var(--ease)}
+.location-sheet.dragging{transition:none}
+.location-grabber{display:flex;justify-content:center;width:100%;padding:4px 0 10px;background:none;cursor:grab;touch-action:none}
+.location-grabber>span{width:38px;height:5px;border-radius:3px;background:#ffffff38}
+.loc-head{display:flex;align-items:center;gap:12px;padding:0 2px}
+.loc-head-avatar{flex-shrink:0;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--tint);color:#fff;font-size:17px;font-weight:600;box-shadow:inset 0 0 0 1px #ffffff26}
+.loc-head-avatar img{width:100%;height:100%;object-fit:cover}
+.loc-head-avatar .icon{width:24px;height:24px}
+.loc-head-avatar[data-status="paused"]{filter:grayscale(1) brightness(.8)}
+.loc-head-text{flex:1;min-width:0}
+.loc-head-text h2{display:flex;align-items:center;gap:7px;margin:0 0 4px;font-size:18px;font-weight:500;letter-spacing:-.5px}
+.loc-demo-tag{padding:2px 7px;border-radius:8px;background:#ffffff14;color:#c3cbd2;font-size:10.5px;font-weight:500;letter-spacing:.2px;text-transform:uppercase}
+.loc-meta{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.loc-sep{color:#6c757e}
+.loc-live{display:inline-flex;align-items:center;gap:6px;color:#dfe5ea}
+.loc-status-dot{width:7px;height:7px;border-radius:50%;background:#8a939c;flex-shrink:0}
+.loc-live[data-status="live"] .loc-status-dot{background:#4cd486;animation:loc-dot 2.4s ease-out infinite}
+.loc-live[data-status="recent"] .loc-status-dot{background:#e0b94f}
+@keyframes loc-dot{0%{box-shadow:0 0 0 0 #4cd48666}80%,100%{box-shadow:0 0 0 6px #4cd48600}}
+.loc-battery{display:inline-flex;align-items:center;gap:4px}
+.loc-battery svg{width:20px;height:11px;color:#dfe5ea}
+.loc-battery.low svg{color:#f0857a}
+.loc-close{flex-shrink:0;width:32px;height:32px;border-radius:50%;background:#ffffff10;display:flex;align-items:center;justify-content:center;color:#d5dce2}
+.loc-close>svg{width:14px;height:14px}
+.loc-address{margin:12px 4px 14px;font-size:13.5px;line-height:1.35;color:#c9d1d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loc-map-to{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:23px;background:#e4eaef;color:#151b21;font-size:15px;letter-spacing:-.2px;text-decoration:none;transition:scale .2s var(--ease)}
+.loc-map-to:active{scale:.97}
+.loc-map-to>svg{width:16px;height:16px}
+.loc-map-to:focus-visible{outline:2px solid #b5d9f8;outline-offset:3px}
+.loc-share{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 8px 0 14px;border-radius:18px;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff08;font-size:14.5px;color:#e8edf1}
+/* iOS-style switch. */
+.loc-switch{position:relative;flex-shrink:0;width:50px;height:30px;border-radius:15px;background:#ffffff24;padding:0;transition:background .2s}
+.loc-switch>span{position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0004;transition:transform .25s var(--ease)}
+.loc-switch[aria-checked="true"]{background:#34c467}
+.loc-switch[aria-checked="true"]>span{transform:translateX(20px)}

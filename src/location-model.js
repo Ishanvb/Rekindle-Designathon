@@ -1,0 +1,84 @@
+// Pure helpers for location sharing: freshness, relative times and distances.
+// Kept free of DOM and map code so they can be unit tested.
+
+/** A location counts as live when it updated within this window. */
+export const LIVE_WINDOW_MS = 60_000;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** live: sharing and fresh. recent: sharing but stale. paused: not sharing (last known only). */
+export function locationStatus({ sharing, updatedAt }, now = Date.now()) {
+  if (!sharing) return 'paused';
+  return now - updatedAt <= LIVE_WINDOW_MS ? 'live' : 'recent';
+}
+
+/** "Now", "4 min ago", "2 hr ago", "Yesterday", "3 days ago". Future times read as "Now". */
+export function formatUpdated(updatedAt, now = Date.now()) {
+  const elapsed = Math.max(0, now - updatedAt);
+  if (elapsed < MINUTE) return 'Now';
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} hr ago`;
+  const days = Math.floor(elapsed / DAY);
+  return days === 1 ? 'Yesterday' : `${days} days ago`;
+}
+
+/** Short label for the marker callout and sheet status line. */
+export function statusLabel(person, now = Date.now()) {
+  const status = locationStatus(person, now);
+  if (status === 'live') return 'Live';
+  if (status === 'paused') return 'Not sharing';
+  return `Updated ${formatUpdated(person.updatedAt, now).toLowerCase()}`;
+}
+
+/** Great-circle distance in metres between two { longitude, latitude } points. */
+export function distanceMeters(a, b) {
+  const radius = 6_371_000;
+  const toRad = degrees => degrees * Math.PI / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLon = toRad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * radius * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** "120 m", "1.4 km", "18 km". */
+export function formatDistance(meters) {
+  if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
+  if (meters < 10_000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.round(meters / 1000)} km`;
+}
+
+/** Up to two initials for an avatar without a photo. */
+export function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('');
+}
+
+/** True on iPhone, iPad and Mac, where Apple Maps is the native choice. */
+export function prefersAppleMaps(userAgent = '', platform = '') {
+  return /iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(userAgent) || /^(iPhone|iPad|iPod|Mac)/i.test(platform);
+}
+
+/** Directions to the exact coordinates in Apple Maps or Google Maps. */
+export function directionsUrl({ latitude, longitude }, apple = false) {
+  const destination = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+  return apple
+    ? `https://maps.apple.com/?daddr=${destination}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+}
+
+/**
+ * Groups screen points that sit within `radius` px of a group's running centre,
+ * like Figma's comment clusters. Input order is kept; returns arrays of ids.
+ */
+export function clusterPoints(points, radius) {
+  const groups = [];
+  for (const point of points) {
+    const group = groups.find(candidate => Math.hypot(candidate.x - point.x, candidate.y - point.y) <= radius);
+    if (!group) { groups.push({ ids: [point.id], x: point.x, y: point.y }); continue; }
+    group.ids.push(point.id);
+    group.x += (point.x - group.x) / group.ids.length;
+    group.y += (point.y - group.y) / group.ids.length;
+  }
+  return groups.map(group => group.ids);
+}
