@@ -1,4 +1,6 @@
 import { initCreationTray, SHEET_MS, sheetEase } from './creation.js';
+import { PROFILE } from './profile.js';
+import { DEMO_FRIENDS } from './demo-friends.js';
 import { initMemoryComposer } from './memory-composer.js';
 import { createMemoryLayer } from './memory-layer.js';
 import { createPlaceView } from './place/place.js';
@@ -10,7 +12,10 @@ import { resolveMediaDate } from './media-metadata.js';
 import { createDemoAnnotations } from './demo-annotations.js';
 import { initTimeline } from './timeline.js';
 import { initMemoryViewer } from './memory-viewer.js';
-import { createDemoLocationHistory } from './demo-location-history.js';
+import { createTripHistory } from './trip-history.js';
+import { TRIP_MEDIA } from './trip-media.js';
+import { scheduleTripMedia } from './trip-schedule.js';
+import { localToday } from './model.js';
 import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
 import { createTravelCamera } from './travel-camera.js';
@@ -30,7 +35,10 @@ let travelCamera;
 let sky;
 let performanceMonitor;
 let timelineSunTime = null;
-const locationHistory = createDemoLocationHistory();
+// The uploaded trip media on the scripted demo timeline (src/trip-schedule.js); the blue
+// dot follows them (src/trip-history.js).
+const tripMedia = scheduleTripMedia(TRIP_MEDIA, localToday());
+const locationHistory = createTripHistory({ media: tripMedia });
 const mapSegments = [...document.querySelectorAll('.map-segment')];
 
 function selectMapScope(scope, { focus = false } = {}) {
@@ -85,9 +93,11 @@ $('#profile-button').addEventListener('click', () => setPanel(openPanel === 'pro
 // Profile photo: the avatar opens a photo screen (take, choose, remove). The image
 // is kept locally for this session only; nothing is uploaded or saved.
 let profilePhotoUrl;
+let profilePhotoIsObjectUrl = false;
 function setProfilePhoto(file) {
-  if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
-  profilePhotoUrl = file ? URL.createObjectURL(file) : null;
+  if (profilePhotoUrl && profilePhotoIsObjectUrl) URL.revokeObjectURL(profilePhotoUrl);
+  profilePhotoIsObjectUrl = file instanceof Blob;
+  profilePhotoUrl = !file ? null : typeof file === 'string' ? file : URL.createObjectURL(file);
   for (const image of [$('#profile-photo-image'), $('#photo-preview-image')]) {
     image.hidden = !profilePhotoUrl;
     if (profilePhotoUrl) image.src = profilePhotoUrl; else image.removeAttribute('src');
@@ -111,6 +121,35 @@ for (const input of [$('#photo-camera-input'), $('#photo-library-input')]) {
   });
 }
 $('#photo-remove').addEventListener('click', () => { setProfilePhoto(null); profileBack(); });
+// The app's user and friends (src/profile.js, src/demo-friends.js): name, username and
+// photo prefilled; the Friends screen lists the friends instead of an empty state.
+$('#profile-name').textContent = PROFILE.name;
+$('#profile-username').textContent = `@${PROFILE.username}`;
+setProfilePhoto(PROFILE.photo);
+$('[data-profile-action="manage-friends"] .row-value').textContent = String(DEMO_FRIENDS.length);
+{
+  const view = document.querySelector('.profile-view[data-view="manage-friends"]');
+  const empty = view.querySelector('.view-empty');
+  const list = document.createElement('div');
+  list.className = 'profile-group friend-list';
+  for (const friend of DEMO_FRIENDS) {
+    const row = document.createElement('div');
+    row.className = 'profile-row friend-row';
+    row.style.setProperty('--tint', friend.color);
+    const photo = document.createElement('img');
+    photo.className = 'friend-photo';
+    photo.src = friend.photo;
+    photo.alt = '';
+    const text = document.createElement('span');
+    text.className = 'row-label';
+    text.innerHTML = '<span class="friend-name"></span><span class="friend-username"></span>';
+    text.querySelector('.friend-name').textContent = friend.name;
+    text.querySelector('.friend-username').textContent = `@${friend.username}`;
+    row.append(photo, text);
+    list.append(row);
+  }
+  if (DEMO_FRIENDS.length) empty.replaceWith(list);
+}
 // Profile sub-screens. Views slide within the card and the card's height eases to
 // the new view. A small stack lets Back return to wherever a view was opened from.
 const profileViews = new Map([...document.querySelectorAll('.profile-view')].map(view => [view.dataset.view, view]));
@@ -561,7 +600,10 @@ try {
   memoryMap.ready.then(async () => {
     const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
       .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
-    await memoryLayer.seed(arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory));
+    // Trip media keep their real capture dates and positions; the place fixtures and demo
+    // annotations are dated by their visit in the same history.
+    const tripMemories = tripMedia.map(memory => ({ ...memory, location: { ...memory.location }, scope: 'personal' }));
+    await memoryLayer.seed([...arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory), ...tripMemories]);
     timeline.setMemories(memoryLayer.getMemories());
   }).catch(error => console.warn('Memory collection unavailable:', error));
   memoryMap.map.on('movestart', event => {

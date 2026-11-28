@@ -1,4 +1,5 @@
 import { Marker } from '../assets/vendor/maplibre-gl.mjs';
+import { PROFILE } from './profile.js';
 import { DEMO_FRIENDS, SIMULATED_SELF } from './demo-friends.js';
 import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from './location-model.js';
 import { viewForZoom } from './tilt.js';
@@ -36,7 +37,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   const body = sheet.querySelector('.location-body');
   const loaded = Date.now();
 
-  const self = { id: 'self', name: 'You', self: true, demo: true, color: '#5aa2ff', ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: null };
+  const self = { id: 'self', name: 'You', self: true, demo: true, color: PROFILE.color, ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: PROFILE.photo };
   const friends = DEMO_FRIENDS.map(friend => ({ ...friend, updatedAt: loaded - friend.minutesAgo * 60_000 }));
   const people = [self, ...friends];
   const markers = new Map();
