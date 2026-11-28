@@ -230,6 +230,12 @@ Metadata extraction and the populated-map behavior require combined verification
 
 **Preserved:** the labelled demo friend-location fixtures and their existing interactions in Friends. This is a scope clarification, not removal of the feature or a claim of real location sharing/backend access.
 
+## 2026-11-28 — Remove building icons and decorative trees
+
+**Confirmed latest user direction:** remove the building icons and trees that add visual clutter and runtime cost. App startup no longer installs the miniature-marker/city-building-stack layer or its footprint replacement. Tree generation, custom WebGL rendering, sway and the tree-specific continuous repaint loop are removed. Preserve actual MapLibre 3D buildings and static windows, lampposts and crosswalks.
+
+**Preserved:** all 14 authentic photo/video fixtures and new session memories remain geographic media tiles, visible at all zooms. Retain legacy source/render assets and provenance without describing them as loaded features. This change does not remove media or restore an empty personal map. No measured frame-rate improvement is claimed without profiling.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -238,7 +244,7 @@ Metadata extraction and the populated-map behavior require combined verification
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
 | Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
 | Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
-| Media source and save behavior | 32 demo photos, three clips, real local audio, private session markers | Prototype choice; EXIF/device import and durable upload/storage remain open |
+| Media source and save behavior | 12 authentic photos/two videos, 32 stock photos/three clips, local audio; metadata date or upload-day fallback | Private authentic fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
 | Organization within Friends | Labelled demo people-location feature appears only in Friends; My Map hides it | Scope confirmed; real sharing/backend permissions remain open |
@@ -247,14 +253,12 @@ Metadata extraction and the populated-map behavior require combined verification
 | Empty-day timeline behaviour | Camera stays; quiet-day message | Provisional — demo build |
 | Fast month/year navigation | Demo uses arrows + date jump; momentum scrubbing untested | Open — compare momentum/acceleration |
 | Chronological connections | City-to-city plane arc during timeline only; no street routes | Confirmed for the real trip — see Demo build |
-| Clustering and zoom thresholds | City stacks below ~zoom 9, place miniatures above | Provisional — tune on phone |
+| Clustering and zoom thresholds | Building icons/city stacks removed; geographic memory tiles visible at all zooms | Future memory stacking remains deferred |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |
-| Preloaded places vs empty starting map | Demo build preloads the trip's place miniatures; the creation flow assumes the map starts empty with session-only tiles | Open — team to decide how the two coexist for the demo |
+| Preloaded places vs empty starting map | All 14 authentic media fixtures at assigned coordinates, plus new session additions | Confirmed; no stock fixtures or invented collection seeded |
 | Shared backend/auth | No active persistence adapter | Open — evaluate cross-device needs |
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
-Next order (demo build): place/memory fixtures and media → miniature markers and city stacks → detail tray → timeline → plane flight → deploy and phone QA. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
-
-Suggested next order: verify and review the four creation flows, integrate authentic team media, agree the original-date/media/access model, evaluate tile overlap and timeline behavior, then select shared persistence if needed. Record decisions here as the team makes them.
+Suggested next order: verify the simplified map and creation flows, review geographic tile overlap and memory details, then develop daily timeline/flight behavior if requested. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.

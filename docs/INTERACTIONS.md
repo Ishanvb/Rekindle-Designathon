@@ -2,7 +2,7 @@
 
 ## Current implementation: map and creation prototype
 
-The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The team’s place miniatures/city stacks and all 14 authentic media fixtures are present on My Map; a confirmed photo, note, audio or video adds a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Place city-grouping exists; session-memory stacking, building detail, dated timeline and flights remain planned. Bottom navigation remains absent.
+The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. All 14 authentic media fixtures appear as geographic tiles on My Map; a confirmed photo, note, audio or video adds a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Building-miniature icons/city-building stacks are removed. Session-memory stacking, full detail, dated timeline and flights remain planned. Bottom navigation remains absent.
 
 ### Real geography and globe
 
@@ -83,7 +83,7 @@ Place search uses Photon’s public OpenStreetMap-based geocoder. Typed queries 
 
 Final review shows the content preview, place and editable experience date before **Add memory**. Keep the map clear but lock panning so the selected point remains stable. Back/Edit location reopens adjustment. Authentic dates use capture metadata or a clearly sourced upload-day fallback; stock dates remain demo values. Date-only values remain `YYYY-MM-DD`. Store `addedAt` independently from `experienceDate`.
 
-Adding creates a private session-only tile on My Map, following a continuous approximately 1.5-second arc with spring settling. Remove the earlier spin and held central pose. Reduced motion removes travel. The map returns from split view with the tile retained for the session; the static team place miniatures remain separate and Friends stays empty. Refresh clears new additions and recordings, then restores all 14 authentic media fixtures at the team-assigned coordinates. Supplemental stock is never seeded automatically. Stacking, full memory details, uploads, persistent saving and sharing remain deferred.
+Adding creates a private session-only tile on My Map, following a continuous approximately 1.5-second arc with spring settling. Remove the earlier spin and held central pose. Reduced motion removes travel. The map returns from split view with the tile retained for the session; the 14 authentic media fixtures remain visible at all zoom levels, while people-location overlays stay exclusive to Friends. Refresh clears new additions and recordings, then restores all 14 authentic media fixtures at the team-assigned coordinates. Supplemental stock is never seeded automatically. Stacking, full memory details, uploads, persistent saving and sharing remain deferred.
 
 ### Profile dismissal and keyboard
 
@@ -101,11 +101,13 @@ A small spinner indicates initial map loading. Network/WebGL failures expose a c
 
 These contracts drive the in-progress demo. Build specifics are in [CLAUDE.md](../CLAUDE.md) §7–9.
 
-### Places as miniatures
-Each visited place is shown on the map as an AI-made architectural miniature of its building, standing on its real coordinate and facing the camera, with up to three of its memory thumbnails peeking behind at slight rotations. Miniatures grow with zoom within a bounded range. Below about zoom 9, a city's places gather into one city stack (hero miniature in front, others fanned behind, a count). Zooming in separates them again with the same objects, not a swapped-in pin. Tapping a city stack flies to that city. Each miniature and stack is a keyboard-focusable button with the place name and memory count. Markers on the far side of the globe are hidden.
+### Geographic memory tiles
 
-### Planned building detail tray
-Tapping a miniature opens a tray from the bottom with the map still visible: the miniature large at the top, then name, city and date(s), then that place's memories in date order. Photos enlarge on tap, videos play inline with explicit controls and a poster, voice memos play only on tap and show progress and duration, and journal entries show as text. The tray has a title and close control. Escape and backdrop tap dismiss it, focus moves in and stays contained, and closing returns focus to the miniature.
+Show the seeded authentic photo/video tiles and new memory tiles at every zoom, anchored to their own coordinates. Building-miniature icons, city-building stacks and footprint replacement are removed. This does not remove the underlying 3D map buildings. Decorative trees are also removed; static windows, lampposts and crosswalks remain.
+
+### Planned memory detail tray
+
+A future detail tray can show a memory’s media, place and date while the map remains visible. Playback must be explicit, and keyboard focus/dismissal should follow the existing tray conventions. The old miniature-led building-detail design is no longer the current direction.
 
 ### Planned daily timeline
 Opt-in. It shows individual calendar days, including empty days, beneath a fixed centre indicator. Arrows step a day, and a date jump allows long moves. The selected date and memory count are announced. Places without a memory on the selected day dim, and that day's places are emphasised. On a same-city day the camera fits that day's places. On an empty day the camera stays and a quiet-day message appears. Exiting restores all dates and full opacity. Scrubbing is debounced, so the camera moves once the ruler settles.

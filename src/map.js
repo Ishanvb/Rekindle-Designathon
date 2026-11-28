@@ -3,7 +3,6 @@ import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
 import { installSunlight } from './sun.js';
 import { installAutoTilt, viewForZoom } from './tilt.js';
 import { installCityDetails } from './city.js';
-import { PLACES } from './places.js';
 
 setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
@@ -42,8 +41,8 @@ export function createMemoryMap(container) {
   const stopSunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
-  // Street-zoom windows and swaying trees (src/city.js).
-  const stopCityDetails = installCityDetails(map, PLACES);
+  // Static street details; animated trees and miniature building markers are removed.
+  const stopCityDetails = installCityDetails(map);
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
   // an explicit target so a deliberate swipe can traverse several levels smoothly.
   map.scrollZoom.disable();

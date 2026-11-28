@@ -436,7 +436,6 @@ try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
   import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
-  memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
   memoryMap.ready.then(async () => {
     const collection = await Promise.all([...demoPhotos, ...demoVideos].filter(memory => memory.provenance === 'team')
       .map(async memory => ({ ...memory, ...await resolveMediaDate(memory), scope: 'personal' })));
