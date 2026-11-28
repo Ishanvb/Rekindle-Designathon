@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f3ef" />
+    <meta name="description" content="An interactive phone prototype for a personal map of memories. Built for the Rekindle designathon." />
+    <title>Rekindle — a world of little moments</title>
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="src/styles.css" />
+    <script type="module" src="src/app.js"></script>
+  </head>
+  <body>
+    <header class="studio-header">
+      <a class="wordmark" href="./" aria-label="Rekindle prototype home"><img src="assets/mark.svg" alt="" />rekindle<span class="wordmark-dot">.</span></a>
+      <div class="studio-tag"><span></span>INTERACTIVE PROTOTYPE</div>
+    </header>
+
+    <main class="studio">
+      <aside class="intro">
+        <div class="eyebrow">YOUR LIFE, A LITTLE CLOSER</div>
+        <h1>Some places<br />stay with you<span>.</span></h1>
+        <p>A little map of the moments<br class="desktop-break" /> that make you, you.</p>
+        <div class="scene-controls" aria-label="Prototype shortcuts">
+          <button class="scene-button active" data-scene="explore"><span class="scene-number">01</span><span>Your map</span><span class="scene-arrow">↗</span></button>
+          <button class="scene-button" data-scene="timeline"><span class="scene-number">02</span><span>A day at a time</span><span class="scene-arrow">↗</span></button>
+          <button class="scene-button" data-scene="create"><span class="scene-number">03</span><span>Keep a moment</span><span class="scene-arrow">↗</span></button>
+        </div>
+        <div class="intro-hint"><span class="hint-circle"></span><span>Go on. Tap around.</span></div>
+      </aside>
+
+      <section class="device-area" aria-label="Interactive iPhone prototype">
+        <div class="phone-fit" id="phone-fit">
+          <div class="phone" id="phone">
+            <div class="hardware mute" aria-hidden="true"></div><div class="hardware volume-up" aria-hidden="true"></div><div class="hardware volume-down" aria-hidden="true"></div><div class="hardware power" aria-hidden="true"></div>
+            <div class="screen" id="screen">
+              <div class="map-viewport" id="map-viewport" aria-label="Schematic memory map. Drag to pan. Use zoom controls to zoom.">
+                <div class="map-world" id="map-world"><img class="map-art" src="assets/map.svg" alt="" draggable="false" /><div id="memories"></div></div>
+              </div>
+              <div class="map-wash" aria-hidden="true"></div>
+              <div class="status-bar" aria-hidden="true"><span>9:41</span><div class="status-icons"><svg width="17" height="13" viewBox="0 0 17 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx=".7"/><rect x="4.5" y="5.5" width="3" height="7.5" rx=".7"/><rect x="9" y="3" width="3" height="10" rx=".7"/><rect x="13.5" y="0" width="3" height="13" rx=".7"/></svg><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2 4.5a13 13 0 0 1 16 0M5 8a8 8 0 0 1 10 0M8 11.3a3.3 3.3 0 0 1 4 0"/><circle cx="10" cy="14" r="1" fill="currentColor" stroke="none"/></svg><svg width="27" height="13" viewBox="0 0 29 14" fill="none"><rect x=".6" y=".6" width="24" height="12.8" rx="3.6" stroke="currentColor" stroke-opacity=".4"/><rect x="2.5" y="2.5" width="20" height="9" rx="1.8" fill="currentColor"/><path d="M26.2 4.2v5.6c2.5 0 2.5-5.6 0-5.6" fill="currentColor" opacity=".4"/></svg></div></div>
+              <div class="dynamic-island" aria-hidden="true"><span></span></div>
+              <div class="map-header"><span class="header-spacer"></span><button class="map-selector floating" id="map-selector" aria-haspopup="dialog"><span class="map-symbol" data-icon="map"></span><span id="map-name">Your map</span><span class="chevron" data-icon="chevron"></span></button><button class="avatar" id="profile-button" aria-label="Open profile and prototype information" aria-haspopup="dialog">J<span></span></button></div>
+              <div class="map-place" aria-hidden="true"><span>WATERLOO, ONTARIO</span><span>A familiar kind of somewhere.</span></div>
+              <div class="zoom-controls floating" aria-label="Map zoom"><button id="zoom-in" aria-label="Zoom in" data-icon="plus"></button><span></span><button id="zoom-out" aria-label="Zoom out" data-icon="minus"></button></div>
+              <button class="recenter floating icon-button" id="recenter" aria-label="Recenter memory map" data-icon="locate"></button>
+              <div class="map-bottom" id="map-bottom"><button id="memory-list" class="collection-caption" aria-label="Open accessible memory list"><span class="tiny-spark" data-icon="spark"></span><span id="collection-count">6 little moments, kept.</span><span data-icon="chevron"></span></button><div class="primary-controls"><button class="timeline-toggle floating" id="timeline-toggle" aria-pressed="false"><span data-icon="history"></span><span>A day at a time</span></button><button class="create-button" id="create-button" aria-label="Keep a new memory" data-icon="plus"></button></div></div>
+              <section class="timeline-panel" id="timeline-panel" aria-label="Daily memory timeline" hidden><div class="timeline-heading"><div><span class="eyebrow">A DAY AT A TIME</span><label class="date-label"><span id="selected-date"></span><span data-icon="chevron"></span><input type="date" id="date-jump" aria-label="Jump to a date" min="1900-01-01" max="2100-12-31" /></label></div><button class="soft-button icon-button" id="timeline-close" aria-label="Exit timeline" data-icon="close"></button></div><div class="ruler-row"><button class="day-arrow" id="previous-day" aria-label="Previous day" data-icon="left"></button><div class="ruler" id="ruler" role="group" aria-label="Drag the daily timeline, or use left and right arrow keys" tabindex="0"><div class="ruler-strip" id="ruler-strip"></div><div class="ruler-needle" aria-hidden="true"></div></div><button class="day-arrow" id="next-day" aria-label="Next day" data-icon="right"></button></div><p id="day-summary" aria-live="polite" aria-atomic="true"></p></section>
+              <div class="overlay-layer" id="overlay-layer" hidden></div>
+              <div class="toast" id="toast" role="status" hidden></div>
+              <div class="home-indicator" aria-hidden="true"></div>
+              <div class="touch-cursor" id="touch-cursor" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+        <div class="device-caption"><span></span><span>DRAG TO WANDER</span><i>·</i><span>TAP TO REMEMBER</span></div>
+      </section>
+
+      <aside class="studio-note"><span class="note-index">A SMALL START</span><div class="note-line"></div><p>Not every moment<br />needs to be big<br />to be worth keeping.</p><span class="note-end">↙</span></aside>
+    </main>
+
+    <footer class="studio-footer"><span>UW/UX × BLUEPRINT <span class="footer-dot">/</span> FALL 2026</span><div><span class="demo-label">Local demo · sample memories</span><button id="reset-button">Reset prototype <span>↺</span></button></div></footer>
+    <noscript><p class="no-script">Enable JavaScript to interact with the prototype.</p></noscript>
+  </body>
+</html>
