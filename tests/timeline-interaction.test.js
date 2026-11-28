@@ -8,10 +8,14 @@ const abortGroups = new WeakMap();
 class Element extends EventTarget {
   constructor() {
     super();
+    this.work = { attributes: 0, text: 0, bounds: 0, transforms: 0 };
     this.dataset = {}; this.children = []; this.attributes = new Map(); this.className = '';
     this.clientWidth = 362; this.capture = new Set(); this.value = '';
     const values = new Map();
     this.style = { setProperty: (key, value) => values.set(key, value), getPropertyValue: key => values.get(key) || '' };
+    let transform = '';
+    Object.defineProperty(this.style, 'transform', { get: () => transform,
+      set: value => { this.work.transforms++; transform = value; } });
     this.classList = {
       add: (...names) => { this.className = [...new Set([...this.className.split(' ').filter(Boolean), ...names])].join(' '); },
       remove: (...names) => { this.className = this.className.split(' ').filter(name => !names.includes(name)).join(' '); },
@@ -29,9 +33,11 @@ class Element extends EventTarget {
   append(element) { element.parent = this; this.children.push(element); }
   remove() { this.parent.children = this.parent.children.filter(element => element !== this); }
   replaceChildren(...children) { this.children = children; }
-  setAttribute(name, value) { this.attributes.set(name, value); }
+  set textContent(value) { this.work.text++; this.text = value; }
+  get textContent() { return this.text || ''; }
+  setAttribute(name, value) { this.work.attributes++; this.attributes.set(name, value); }
   getAttribute(name) { return this.attributes.get(name); }
-  getBoundingClientRect() { return { left: 0, width: this.clientWidth }; }
+  getBoundingClientRect() { this.work.bounds++; return { left: 0, width: this.clientWidth }; }
   setPointerCapture(id) { this.capture.add(id); }
   hasPointerCapture(id) { return this.capture.has(id); }
   releasePointerCapture(id) { this.capture.delete(id); }
@@ -240,4 +246,18 @@ test('reduced motion retains direct scrubbing and keyboard/date-picker navigatio
   assert.equal(h.frames.size, 0);
   h.timeline.destroy();
   assert.equal(h.frames.size, 0);
+});
+
+test('sub-day dragging measures scale once and does not rewrite unchanged labels or accessibility', t => {
+  const h = harness(t), label = h.container.querySelector('.timeline-date');
+  const before = { bounds: h.rail.work.bounds, label: label.work.text, attributes: h.rail.work.attributes };
+  h.pointer('pointerdown', 200);
+  for (let index = 1; index <= 30; index++) { h.pointer('pointermove', 200 + index / 5); h.step(); }
+  h.pointer('pointerup', 206); h.flush();
+  assert.equal(h.rail.work.bounds - before.bounds, 1, 'gesture scale is read at pointerdown, never per move');
+  assert.equal(label.work.text - before.label, 1, 'only activation changes the date label within this day');
+  assert.equal(h.rail.work.attributes - before.attributes, 3, 'slider ARIA changes once rather than every RAF');
+  const transforms = h.tape.work.transforms;
+  h.key('Enter'); h.flush();
+  assert.equal(h.tape.work.transforms, transforms, 'relaxing to All changes marks without rewriting a stationary tape transform');
 });

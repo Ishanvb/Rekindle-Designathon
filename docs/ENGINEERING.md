@@ -188,3 +188,27 @@ For creation, check chooser drag/snaps and keyboard dismissal; every photo/video
 References: [Photon](https://photon.komoot.io/), [MapLibre installation](https://maplibre.org/maplibre-gl-js/docs/), [globe atmosphere](https://maplibre.org/maplibre-gl-js/docs/examples/display-a-globe-with-an-atmosphere/), [OpenFreeMap quick start](https://openfreemap.org/quick_start/), [Mapzen elevation data](https://registry.opendata.aws/terrain-tiles/), [Allo](https://allo.joshpuckett.me/).
 
 Map labels use pale foregrounds with dark halos at every zoom; halo blur is zero. The dark palette does not invert labels when transitioning from globe to streets. Highway shields are removed and motorway/trunk strokes are narrower neutral context.
+
+## Actual building meshes (latest, 2026-11-28)
+
+`src/building-models.js` constructs fifteen original, material-merged sculptures. `npm run models` (`scripts/build-models.mjs`) exports GLB 2.0 assets and a manifest of bounds, triangles, sizes and provenance. Files are about 0.12–1.1 MB each and load individually. `scripts/vendor.mjs` copies pinned Three.js core and the required addons locally; the import map resolves addon dependencies. `npm run build` includes and checks all fifteen GLBs, not the obsolete flat-render drafts.
+
+`src/building-viewer.js` is dynamically imported only when opening a place. It owns a single reused WebGL context, loads real mesh geometry with GLTFLoader, uses perspective OrbitControls and releases old meshes/materials on replacement/close. Frames run for entrance, interaction damping or explicitly enabled rotation and stop while hidden/closed. Reduced motion suppresses entrance travel and rotation. A ResizeObserver tracks the viewport; keyboard arrows, +/-, Home and Escape have equivalents to touch. Loading failures are visible and WebGL context loss is handled.
+
+`src/place/place.js` connects matching geographic footprints, light place labels and photo/video memory tiles to the model view. The underlying map remains mounted and its original camera/padding are restored on close. The existing STC entry design is retained; other places use the real session collection, including an honest empty state. Direct review URL: `?screen=place&place=stc-waterloo` (any registry ID works). No backend, account, API key or runtime AI request is added. Model fidelity/provenance is in `assets/models/README.md`.
+
+## Latest direction — models replace real map buildings (2026-11-28)
+
+The user rejected the separate sculpture stage, building chooser, previous/next controls, studio plinths and imposed yellow/orange pastel treatment. Those viewer files and UI are removed. `src/building-layer.js` draws GLB geometry inside the existing MapLibre canvas, projection and depth buffer; no second canvas or orbit-gallery UI is mounted. A memory at a verified modeled place eases the native map camera toward that building and hides memory cards while focused. Back/Escape restores the previous map. Places without a verified model keep their normal memory viewer. Preserve the concurrent timeline/travel work.
+
+Exact dimensions come from the SAME OpenFreeMap vector-tile source as the map: `assets/models/footprints.geojson`, including all matched source building parts and their individual render_height/render_min_height. `src/building-footprint-model.js` generates geometry in metres, retaining polygon components, holes, source orientation and heights. There is no display-size multiplier. Photo-informed facade relief extends only centimetres from the source mass. Tile features sometimes group many unrelated buildings: `src/building-context.js` removes only the replaced polygon components and preserves the remaining components in a matching gray context layer; never filter away a whole grouped feature without restoring its unrelated components.
+
+`assets/models/references.json` records research for all 15 places. Thirteen have verified source geometry. Biidaasige's individual play structures and Palm Green lack a matched source building polygon; no exact-size model is claimed or mounted there. Photos guide color, signage, glazing and characteristic forms, not invented geographic measurements. Source heights themselves can be approximate or disagree with real-world reference heights; matching map data is not a claim of surveying accuracy. No photographs with faces were uploaded for generation or newly committed.
+
+Lighting follows the map's light direction, with subdued exterior materials, varied emissive window panes, opaque mullions, low-level facade occlusion and stronger interior emission on the dark map. Windows are illustrative, not live occupancy data. Apple Maps research used the public Canadian Detailed City Experience examples: https://www.apple.com/ca/newsroom/2022/03/apple-maps-delivers-new-beautifully-detailed-experiences-to-explore-canadian-cities/ . No proprietary Apple production pipeline or models are claimed.
+
+Rebuild with `npm run models`; refresh source geometry explicitly with `node scripts/cache-building-footprints.mjs`. Runtime loads the checked-in models and makes no model-generation, geocoding or measurement requests. The normal map still loads map tiles.
+
+## Performance refinement (2026-11-28)
+
+See [PERFORMANCE](PERFORMANCE.md) for rendering/input ownership, lazy building loading, editor teardown and the opt-in `?perf=1` cadence monitor. Normal app startup does not load that monitor.

@@ -14,9 +14,15 @@
     "prebuild": "npm run check && node scripts/vendor.mjs",
     "build": "node scripts/build.mjs",
     "render": "node scripts/render.mjs",
-    "render:legacy": "node scripts/render-miniatures.mjs"
+    "render:legacy": "node scripts/render-miniatures.mjs",
+    "models": "node scripts/build-models.mjs"
   },
   "dependencies": {
-    "maplibre-gl": "6.20.0"
+    "maplibre-gl": "6.20.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "pbf": "5.2.1"
   }
 }

@@ -84,6 +84,7 @@ export function createMediaTile(memory, { size = 56 } = {}) {
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
+    image.decoding = 'async';
     image.src = type === 'audio' ? artwork('chooser-waveform')
       : type === 'note' ? artwork('chooser-note')
       : type === 'video' ? memory.thumbnail || artwork('chooser-landscape')
@@ -106,7 +107,8 @@ export function createMediaTile(memory, { size = 56 } = {}) {
 }
 
 /** Session-only memories. The map owns position; a child tile owns visual motion. */
-export function createMemoryLayer({ getMapController, screen, onSelect }) {
+export function createMemoryLayer({ getMapController, screen, onSelect,
+  loadMarker = () => import('../assets/vendor/maplibre-gl.mjs') }) {
   const records = [];
   const recordIds = new Set();
   const ownedBlobURLs = new Set();
@@ -118,6 +120,8 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   let interactive = true;
   let mapContext = null;
   let clusterFrame = 0;
+  let clusterDirty = true;
+  let clusterView = '';
   let expandedIds = new Set();
   let expansionZoom = 0;
   const stacks = new Map();
@@ -132,6 +136,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
       const eligible = record.scope === scope && playbackFilter.includes(record.memory);
       if (record.eligible !== eligible) { record.eligible = eligible; changed = true; }
     }
+    if (changed) clusterDirty = true;
     return changed;
   }
   function syncScope() {
@@ -142,6 +147,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
 
   function setDate(date) {
     expandedIds.clear();
+    clusterDirty = true;
     playbackFilter.setDate(date);
     syncScope();
   }
@@ -152,10 +158,14 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     // frame only needs extra work when a memory actually becomes eligible.
     if (updateEligibility()) updateClusters();
   }
-  function setInteractive(value) { interactive = Boolean(value); expandedIds.clear(); syncScope(); }
+  function setInteractive(value) {
+    if (interactive === Boolean(value)) return;
+    interactive = Boolean(value); expandedIds.clear(); clusterDirty = true; syncScope();
+  }
 
   function setRecordVisible(record, visible) {
-    record.element.inert = !visible || !interactive;
+    const inert = !visible || !interactive;
+    if (record.inert !== inert) { record.element.inert = inert; record.inert = inert; }
     if (record.visible === visible) return;
     record.visible = visible;
     record.element.setAttribute('aria-hidden', String(!visible));
@@ -168,6 +178,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     const first = members[0].memory.location;
     // Anchor on a real member, not a projected average that may lie in space.
     expandedIds = new Set(members.map(record => record.key));
+    clusterDirty = true;
     expansionZoom = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), Math.min(17.5, map.getZoom() + 2.8)));
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.stop();
@@ -178,13 +189,25 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   }
 
   function updateClusters() {
+    if (clusterFrame) cancelAnimationFrame(clusterFrame);
     clusterFrame = 0;
     if (destroyed || !mapContext) return;
     const { controller: { map }, Marker } = mapContext;
     const zoom = map.getZoom(), center = map.getCenter();
+    const padding = map.getPadding?.();
+    const view = [zoom, center.lng, center.lat, map.getPitch?.(), map.getBearing?.(),
+      padding?.top, padding?.right, padding?.bottom, padding?.left].join('|');
+    if (!clusterDirty && clusterView === view) return;
+    clusterDirty = false; clusterView = view;
+    const projections = new Map();
+    const project = location => {
+      const key = `${location.longitude},${location.latitude}`;
+      if (!projections.has(key)) projections.set(key, map.project([location.longitude, location.latitude]));
+      return projections.get(key);
+    };
     const points = interactive ? records.filter(record => record.eligible)
       .filter(record => zoom >= 6 || facesCamera(record.memory.location, center))
-      .map(record => ({ record, ...map.project([record.memory.location.longitude, record.memory.location.latitude]) }))
+      .map(record => ({ record, ...project(record.memory.location) }))
       .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)) : [];
     const groups = groupMemoryPoints(points);
     const clustered = new Set(), offsets = new Map(), live = new Set();
@@ -228,7 +251,6 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
         stack = { marker, element };
         stacks.set(key, stack);
       }
-      stack.element.inert = !interactive;
     }
     for (const [key, stack] of stacks) {
       if (!live.has(key)) { stack.marker.remove(); stacks.delete(key); }
@@ -240,13 +262,14 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
         record.marker.setOffset(offset);
         record.offsetKey = offsetKey;
       }
-      record.element.classList.toggle('is-fanned', offsets.has(record));
-      record.element.dataset.clustered = String(clustered.has(record));
-      setRecordVisible(record, record.eligible && !clustered.has(record));
+      const fanned = offsets.has(record), inStack = clustered.has(record);
+      if (record.fanned !== fanned) { record.element.classList.toggle('is-fanned', fanned); record.fanned = fanned; }
+      if (record.clustered !== inStack) { record.element.dataset.clustered = String(inStack); record.clustered = inStack; }
+      setRecordVisible(record, record.eligible && !inStack);
     }
     if (mapContainer) {
-      mapContainer.dataset.memoryStacks = String(stacks.size);
-      mapContainer.dataset.expandedMemories = String(offsets.size);
+      if (mapContainer.dataset.memoryStacks !== String(stacks.size)) mapContainer.dataset.memoryStacks = String(stacks.size);
+      if (mapContainer.dataset.expandedMemories !== String(offsets.size)) mapContainer.dataset.expandedMemories = String(offsets.size);
     }
   }
 
@@ -255,14 +278,17 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
   }
   function onMapStart(event) {
     if (event.memoryStack) return;
+    if (expandedIds.size) clusterDirty = true;
     expandedIds.clear();
   }
+  function onMapResize() { clusterDirty = true; scheduleClusters(); }
   function attachMap(context) {
     if (mapContext) return;
     mapContext = context;
     context.controller.map.on('move', scheduleClusters);
     context.controller.map.on('moveend', scheduleClusters);
     context.controller.map.on('movestart', onMapStart);
+    context.controller.map.on('resize', onMapResize);
   }
 
   const getMemories = () => records.map(record => record.memory);
@@ -312,7 +338,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     catch (error) { if (destroyed) return null; throw error; }
     if (destroyed) return null;
     // Keep map bootstrapping behind app.js's existing loading/error boundary.
-    const module = await Promise.race([import('../assets/vendor/maplibre-gl.mjs'), destroyedSignal]);
+    const module = await Promise.race([loadMarker(), destroyedSignal]);
     return destroyed || !module ? null : { controller, Marker: module.Marker };
   }
 
@@ -506,6 +532,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
       mapContext.controller.map.off('move', scheduleClusters);
       mapContext.controller.map.off('moveend', scheduleClusters);
       mapContext.controller.map.off('movestart', onMapStart);
+      mapContext.controller.map.off('resize', onMapResize);
     }
     for (const stack of stacks.values()) stack.marker.remove();
     stacks.clear();

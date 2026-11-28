@@ -26,6 +26,7 @@ let timelineCameraPending = false;
 let locationHistoryLayer;
 let travelCamera;
 let sky;
+let performanceMonitor;
 let timelineSunTime = null;
 const locationHistory = createDemoLocationHistory();
 const mapSegments = [...document.querySelectorAll('.map-segment')];
@@ -255,7 +256,7 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
 
 function followHistoryPosition(position, playback = locationHistoryLayer?.getPlayback()) {
   if (!timelineCameraPending || !position || !memoryMap || mapScope !== 'personal'
-    || $('#screen').classList.contains('creation-open') || $('#screen').dataset.view === 'place') return;
+    || $('#screen').classList.contains('creation-open') || ['place','building'].includes($('#screen').dataset.view)) return;
   travelCamera?.follow(position, playback);
 }
 
@@ -508,16 +509,21 @@ function fitPhone() {
 window.addEventListener('resize', fitPhone);
 fitPhone();
 
-const screenScale = () => $('#screen').getBoundingClientRect().width / 390;
-$('#screen').addEventListener('pointermove', event => {
+const cursorScreen = $('#screen'), touchCursor = $('#touch-cursor');
+let cursorFrame = 0, cursorPoint = null, cursorInside = false;
+cursorScreen.addEventListener('pointermove', event => {
   if (event.pointerType !== 'mouse') return;
-  const bounds = $('#screen').getBoundingClientRect();
-  $('#screen').classList.add('cursor-inside');
-  $('#touch-cursor').style.transform = `translate(${(event.clientX - bounds.left) / screenScale()}px,${(event.clientY - bounds.top) / screenScale()}px)`;
+  cursorPoint = { x: event.clientX, y: event.clientY };
+  if (!cursorInside) { cursorInside = true; cursorScreen.classList.add('cursor-inside'); }
+  if (!cursorFrame) cursorFrame = requestAnimationFrame(() => {
+    cursorFrame = 0;
+    const bounds = cursorScreen.getBoundingClientRect(), scale = bounds.width / 390;
+    touchCursor.style.transform = `translate(${(cursorPoint.x - bounds.left) / scale}px,${(cursorPoint.y - bounds.top) / scale}px)`;
+  });
 });
-$('#screen').addEventListener('pointerleave', () => $('#screen').classList.remove('cursor-inside'));
-$('#screen').addEventListener('pointerdown', () => $('#touch-cursor').classList.add('pressed'));
-for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => $('#touch-cursor').classList.remove('pressed'));
+cursorScreen.addEventListener('pointerleave', () => { cursorInside = false; cancelAnimationFrame(cursorFrame); cursorFrame = 0; cursorScreen.classList.remove('cursor-inside'); });
+cursorScreen.addEventListener('pointerdown', () => touchCursor.classList.add('pressed'));
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => touchCursor.classList.remove('pressed'));
 
 function showMapError(message) {
   $('#map-loading').hidden = true;
@@ -532,7 +538,11 @@ try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
   travelCamera = createTravelCamera(memoryMap.map);
-  placeView = createPlaceView($('#screen'), memoryMap.map);
+  if (new URLSearchParams(location.search).get('perf') === '1') {
+    const { monitorPerformance } = await import('./performance-monitor.js');
+    performanceMonitor = monitorPerformance(memoryMap.map);
+  }
+  placeView = createPlaceView($('#screen'), memoryMap.map, { getMemories: () => memoryLayer.getMemories() });
   for (const eventName of ['pointerdown', 'wheel', 'keydown']) {
     memoryMap.map.getCanvasContainer().addEventListener(eventName, () => {
       timelineCameraPending = false;
@@ -580,4 +590,4 @@ try {
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
 
-window.addEventListener('pagehide', () => { sky?.destroy(); travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
+window.addEventListener('pagehide', () => { cancelAnimationFrame(cursorFrame); performanceMonitor?.destroy(); placeView?.destroy(); sky?.destroy(); travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });

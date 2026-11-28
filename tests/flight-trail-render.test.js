@@ -6,14 +6,14 @@ function harness() {
   const container = { dataset: {}, clientWidth: 390 };
   const layers = [{ id: 'roads', type: 'line' }, { id: 'buildings', type: 'fill-extrusion' }, { id: 'labels', type: 'symbol' }];
   const handlers = new Map(), enabled = new Set(['STENCIL_TEST']), uniforms = new Map(), draws = [], sources = [];
-  let repaints = 0, buffers = 0, deletedBuffers = 0;
+  let repaints = 0, buffers = 0, deletedBuffers = 0, allocations = 0, uploads = 0, styleReads = 0;
   const gl = {
     drawingBufferWidth: 780, drawingBufferHeight: 1688,
     ...Object.fromEntries(['DEPTH_TEST', 'STENCIL_TEST', 'CULL_FACE', 'BLEND', 'LEQUAL', 'ONE', 'ONE_MINUS_SRC_ALPHA',
       'VERTEX_SHADER', 'FRAGMENT_SHADER', 'COMPILE_STATUS', 'LINK_STATUS', 'ARRAY_BUFFER', 'FLOAT', 'DYNAMIC_DRAW', 'TRIANGLES'].map(key => [key, key])),
     enable: key => enabled.add(key), disable: key => enabled.delete(key), depthFunc() {}, depthMask() {}, blendFunc() {},
     createBuffer: () => ({ id: ++buffers }), deleteBuffer: () => deletedBuffers++,
-    bindBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, bufferData() {},
+    bindBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, bufferData() { allocations++; }, bufferSubData() { uploads++; },
     createShader: type => ({ type }), shaderSource: (shader, source) => { sources.push({ type: shader.type, source }); },
     compileShader() {}, getShaderParameter: () => true, createProgram: () => ({}), attachShader() {}, linkProgram() {},
     deleteShader() {}, getProgramParameter: () => true, deleteProgram() {}, useProgram() {},
@@ -27,7 +27,7 @@ function harness() {
   };
   const map = {
     getContainer: () => container, getCenter: () => ({ lng: 0, lat: 0 }), getZoom: () => 4,
-    getStyle: () => ({ layers }), getLayer: id => layers.find(layer => layer.id === id),
+    getLayersOrder: () => layers.map(layer => layer.id), getStyle: () => { styleReads++; return { layers }; }, getLayer: id => layers.find(layer => layer.id === id),
     addLayer(layer, before) { const index = layers.findIndex(item => item.id === before); layers.splice(index < 0 ? layers.length : index, 0, layer); layer.onAdd?.(map, gl); },
     moveLayer(id, before) {
       const [layer] = layers.splice(layers.findIndex(item => item.id === id), 1);
@@ -41,7 +41,7 @@ function harness() {
   const trail = createFlightTrail(map);
   trail.install('labels');
   return { trail, map, container, draws, sources, handlers, layers,
-    repaints: () => repaints, deletedBuffers: () => deletedBuffers,
+    repaints: () => repaints, deletedBuffers: () => deletedBuffers, work: () => ({ allocations, uploads, styleReads }),
     render() {
       map.getLayer('personal-travel-trail').render(gl, {
         shaderData: { variantName: 'globe', vertexShaderPrelude: '', define: '' },
@@ -106,5 +106,42 @@ test('late building layers remain below the trail while labels remain above it',
     assert.equal(ids.indexOf('personal-travel-trail') + 1, ids.indexOf('labels'));
     h.handlers.get('styledata')();
     assert.deepEqual(h.layers.map(layer => layer.id), ids, 'already-correct order produces no move cycle');
+  } finally { h.trail.destroy(); }
+});
+
+
+test('identical and opacity-only frames reuse GPU data; changed data reuses allocated storage', () => {
+  const h = harness();
+  try {
+    h.trail.setFrame(route, position); h.render();
+    const initial = h.work(), repaints = h.repaints();
+    assert.equal(initial.allocations, 3);
+    assert.equal(initial.uploads, 3);
+    h.trail.setFrame(route, { ...position }); h.render();
+    assert.deepEqual(h.work(), initial);
+    assert.equal(h.repaints(), repaints);
+    h.trail.setFrame(route, position, { opacity: .4 }); h.render();
+    assert.deepEqual(h.work(), initial, 'an opacity change updates only its uniform');
+    const shortened = { features: route.features.map(feature => ({ ...feature,
+      geometry: { coordinates: feature.geometry.coordinates.map(coordinate => [...coordinate]) } })) };
+    h.trail.setFrame(shortened, position); h.render();
+    assert.equal(h.work().allocations, initial.allocations, 'same-size updates allocate no new GPU storage');
+    assert.equal(h.work().uploads, initial.uploads + 2, 'ribbons update, the unchanged dot buffer does not');
+    for (let index = 0; index < 30; index++) h.handlers.get('styledata')();
+    assert.equal(h.work().styleReads, 0, 'ordering checks do not serialize the full map style');
+  } finally { h.trail.destroy(); }
+});
+
+test('stable GPU dot rendering does not toggle the DOM fallback selectors every map frame', () => {
+  const h = harness();
+  try {
+    const attributes = new Map(), writes = [];
+    h.container.dataset = new Proxy({}, { get: (_, key) => attributes.get(key),
+      set: (_, key, value) => { attributes.set(key, value); writes.push(key); return true; } });
+    h.trail.setFrame(route, position); h.render();
+    writes.length = 0;
+    for (let index = 0; index < 30; index++) h.render();
+    assert.ok(!writes.includes('trailDotRender'));
+    assert.ok(!writes.includes('airborneRender'));
   } finally { h.trail.destroy(); }
 });

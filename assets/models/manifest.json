@@ -1,0 +1,297 @@
+{
+  "version": "map-footprints-v3",
+  "format": "glb",
+  "units": "metres",
+  "models": {
+    "pho-tien-thanh": {
+      "path": "assets/models/pho-tien-thanh.glb",
+      "bytes": 56240,
+      "triangles": 732,
+      "size": [
+        28.952,
+        5,
+        15.989
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4577/5979.pbf",
+      "sourceFeatureId": 158029770,
+      "origin": [
+        -79.41902485475308,
+        43.645522035325584
+      ],
+      "height": 5,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "basecamp-bloor-west": {
+      "path": "assets/models/basecamp-bloor-west.glb",
+      "bytes": 55052,
+      "triangles": 808,
+      "size": [
+        24.192,
+        8,
+        35.855
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4577/5978.pbf",
+      "sourceFeatureId": 589383770,
+      "origin": [
+        -79.4164758543334,
+        43.66374020799694
+      ],
+      "height": 8,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "glen-baillie": {
+      "path": "assets/models/glen-baillie.glb",
+      "bytes": 40164,
+      "triangles": 400,
+      "size": [
+        27.652,
+        8,
+        25.924
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4578/5979.pbf",
+      "sourceFeatureId": 138669770,
+      "origin": [
+        -79.39929758037566,
+        43.653873627994635
+      ],
+      "height": 8,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "77-mutual-street": {
+      "path": "assets/models/77-mutual-street.glb",
+      "bytes": 912168,
+      "triangles": 12848,
+      "size": [
+        38.538,
+        132,
+        49.771
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4579/5979.pbf",
+      "sourceFeatureId": 2340145002,
+      "origin": [
+        -79.37514560485106,
+        43.65630163596434
+      ],
+      "height": 132,
+      "parts": 3,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "stc-waterloo": {
+      "path": "assets/models/stc-waterloo.glb",
+      "bytes": 388240,
+      "triangles": 5418,
+      "size": [
+        93.217,
+        19,
+        62.88
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4526/5990.pbf",
+      "sourceFeatureId": 3702042602,
+      "origin": [
+        -80.54349376061526,
+        43.470482034187256
+      ],
+      "height": 19,
+      "parts": 9,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "kinton-ramen-waterloo": {
+      "path": "assets/models/kinton-ramen-waterloo.glb",
+      "bytes": 70024,
+      "triangles": 910,
+      "size": [
+        27.305,
+        8,
+        13.002
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4527/5991.pbf",
+      "sourceFeatureId": 280710470,
+      "origin": [
+        -80.52287444508354,
+        43.46587383504593
+      ],
+      "height": 8,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "princess-cinemas": {
+      "path": "assets/models/princess-cinemas.glb",
+      "bytes": 71340,
+      "triangles": 992,
+      "size": [
+        46.808,
+        15,
+        37.273
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4527/5991.pbf",
+      "sourceFeatureId": 432505750,
+      "origin": [
+        -80.52328330919387,
+        43.466966604931415
+      ],
+      "height": 15,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "sagrada-familia": {
+      "path": "assets/models/sagrada-familia.glb",
+      "bytes": 1092268,
+      "triangles": 15802,
+      "size": [
+        119.145,
+        185,
+        103.02
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8290/6118.pbf",
+      "sourceFeatureId": 91947233,
+      "origin": [
+        2.1743421256542206,
+        41.40356858325578
+      ],
+      "height": 185,
+      "parts": 27,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": "assets/memories/sagrada-familia/sagrada.jpg"
+    },
+    "nevermind-pub": {
+      "path": "assets/models/nevermind-pub.glb",
+      "bytes": 59656,
+      "triangles": 744,
+      "size": [
+        12.546,
+        11,
+        12.098
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6119.pbf",
+      "sourceFeatureId": 91185520,
+      "origin": [
+        2.1764717459678877,
+        41.380503002873716
+      ],
+      "height": 11,
+      "parts": 2,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "encants-flea-market": {
+      "path": "assets/models/encants-flea-market.glb",
+      "bytes": 10220,
+      "triangles": 115,
+      "size": [
+        97.649,
+        5,
+        177.381
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6118.pbf",
+      "sourceFeatureId": 29125280,
+      "origin": [
+        2.186627918468048,
+        41.401011504308585
+      ],
+      "height": 5,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "quadriga-aurora": {
+      "path": "assets/models/quadriga-aurora.glb",
+      "bytes": 444824,
+      "triangles": 15220,
+      "size": [
+        17.024,
+        5,
+        37.185
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6119.pbf",
+      "sourceFeatureId": 1698190,
+      "origin": [
+        2.1865309567600377,
+        41.390127818833164
+      ],
+      "height": 5,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": "assets/memories/quadriga-aurora/horse-poster.jpg"
+    },
+    "dlf-emporio": {
+      "path": "assets/models/dlf-emporio.glb",
+      "bytes": 110964,
+      "triangles": 1604,
+      "size": [
+        109.638,
+        15,
+        117.525
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/11703/6835.pbf",
+      "sourceFeatureId": 1919807970,
+      "origin": [
+        77.15681415925394,
+        28.543470523936055
+      ],
+      "height": 15,
+      "parts": 4,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    },
+    "gola-sizzlers": {
+      "path": "assets/models/gola-sizzlers.glb",
+      "bytes": 92020,
+      "triangles": 1320,
+      "size": [
+        44.545,
+        5,
+        28.823
+      ],
+      "source": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/11701/6830.pbf",
+      "sourceFeatureId": 52427350,
+      "origin": [
+        77.12077785603714,
+        28.647692822098204
+      ],
+      "height": 5,
+      "parts": 1,
+      "exactFootprint": true,
+      "exactSourceHeight": true,
+      "fidelity": "Footprint and part heights match the map source. Facade fenestration is a photo-informed approximation, not a survey or photogrammetry.",
+      "reference": null
+    }
+  },
+  "unmatched": [
+    "biidaasige-park",
+    "palm-green"
+  ]
+}

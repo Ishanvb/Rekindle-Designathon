@@ -399,3 +399,29 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
 Suggested next order: verify the timeline, memory detail, scope transitions and creation together; review stack/fan behavior, cached route following and long-range scrubbing before considering a separate plane-icon presentation. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
+
+## 2026-11-28 — Actual interactive 3D buildings supersede flat miniature renders
+
+**Confirmed latest user correction:** the intended output is real, stylistic 3D models for every imported demo building/place, revealed when tapping buildings. The earlier pasted WebP-only workflow and first-image approval gate are superseded. Do not generate more flat images as a substitute.
+
+**Implementation:** fifteen distinct ceramic architectural mesh studies, exported as portable GLBs under `assets/models/`, share beveled plinths, matte pastel materials and studio lighting. The place view lazily loads one selected model, with drag/pinch/keyboard orbit and zoom, reset and explicit optional rotation. Labels, registered geographic footprints and photo/video memory tiles open the view; Back restores the persistent map camera. A named chooser and previous/next buttons reach all fifteen places, including the place without a media fixture. Memories remain below the model with explicit media playback; notes/audio can still open directly from the map. Friends and creation do not expose the personal building entry points.
+
+**Fidelity boundary:** these are original procedural architectural interpretations based on the registry and available reference descriptions. Eleven exterior references are still absent; unseen sides, dimensions and some facade details are interpretive. This does not claim surveyed accuracy or photogrammetry. No team photo or personal data is uploaded to create the meshes. The browser needs no AI key or model service. The earlier unapproved image draft is not used.
+
+The model geometry and portable assets are validated by round-trip glTF tests. Browser verification covers all fifteen loads, real rotation, building selection, memories and map return. Performance figures and real-device frame rates are not claimed.
+
+## Latest direction — models replace real map buildings (2026-11-28)
+
+The user rejected the separate sculpture stage, building chooser, previous/next controls, studio plinths and imposed yellow/orange pastel treatment. Those viewer files and UI are removed. `src/building-layer.js` draws GLB geometry inside the existing MapLibre canvas, projection and depth buffer; no second canvas or orbit-gallery UI is mounted. A memory at a verified modeled place eases the native map camera toward that building and hides memory cards while focused. Back/Escape restores the previous map. Places without a verified model keep their normal memory viewer. Preserve the concurrent timeline/travel work.
+
+Exact dimensions come from the SAME OpenFreeMap vector-tile source as the map: `assets/models/footprints.geojson`, including all matched source building parts and their individual render_height/render_min_height. `src/building-footprint-model.js` generates geometry in metres, retaining polygon components, holes, source orientation and heights. There is no display-size multiplier. Photo-informed facade relief extends only centimetres from the source mass. Tile features sometimes group many unrelated buildings: `src/building-context.js` removes only the replaced polygon components and preserves the remaining components in a matching gray context layer; never filter away a whole grouped feature without restoring its unrelated components.
+
+`assets/models/references.json` records research for all 15 places. Thirteen have verified source geometry. Biidaasige's individual play structures and Palm Green lack a matched source building polygon; no exact-size model is claimed or mounted there. Photos guide color, signage, glazing and characteristic forms, not invented geographic measurements. Source heights themselves can be approximate or disagree with real-world reference heights; matching map data is not a claim of surveying accuracy. No photographs with faces were uploaded for generation or newly committed.
+
+Lighting follows the map's light direction, with subdued exterior materials, varied emissive window panes, opaque mullions, low-level facade occlusion and stronger interior emission on the dark map. Windows are illustrative, not live occupancy data. Apple Maps research used the public Canadian Detailed City Experience examples: https://www.apple.com/ca/newsroom/2022/03/apple-maps-delivers-new-beautifully-detailed-experiences-to-explore-canadian-cities/ . No proprietary Apple production pipeline or models are claimed.
+
+Rebuild with `npm run models`; refresh source geometry explicitly with `node scripts/cache-building-footprints.mjs`. Runtime loads the checked-in models and makes no model-generation, geocoding or measurement requests. The normal map still loads map tiles.
+
+### Performance and globe alignment (2026-11-28)
+
+Use one native projection-aligned atmosphere instead of the detached CSS glow. Preserve colors, map detail and glass while eliminating redundant updates, uploads, layout reads and hidden marker work. Load building rendering at street zoom or explicit selection. The performance contract and measured scope are documented in [PERFORMANCE](PERFORMANCE.md).

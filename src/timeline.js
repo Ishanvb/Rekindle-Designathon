@@ -71,6 +71,9 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   let wheelActive = false;
   let scrubVelocity = 0;
   let dateAnimation = null;
+  let railWidth = rail.clientWidth;
+  let presentationKey = '';
+  let tapeTransform = '';
 
   // The model keeps a trailing All stop; the ruler never scrolls onto it.
   const dayCount = () => model.stops.length - 1;
@@ -79,7 +82,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   const limit = value => Math.max(0, Math.min(maxX(), value));
   const current = () => model.stops[selected];
   const selection = () => (active && dayCount() > 0 ? current().date : null);
-  const scale = () => rail.getBoundingClientRect().width / rail.clientWidth || 1;
+  const scale = () => rail.getBoundingClientRect().width / railWidth || 1;
   const description = () => {
     const date = selection();
     if (date === null) return `All dates, ${model.stops.at(-1).count} ${model.stops.at(-1).count === 1 ? 'memory' : 'memories'}`;
@@ -89,7 +92,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   };
 
   function renderTicks() {
-    const margin = rail.clientWidth / 2 + 44;
+    const margin = railWidth / 2 + 44;
     // Renew the small edge buffer in four-day chunks, preserving every mark
     // that stays in view instead of rebuilding the tape during a gesture.
     const first = Math.floor((position - margin) / (DAY_SPACING * 4)) * 4;
@@ -146,6 +149,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   function morphTicks() {
     const on = Math.max(0, Math.min(1, level)); // colour/envelope never overshoot
     for (const mark of tickElements.values()) {
+      if (mark.outside && mark.focus !== null) continue; // decorative ends never change during a gesture
       let centre = 0;
       if (!mark.outside && !mark.minor) {
         // While active, adjacent day ticks share a broad handoff across the centre;
@@ -193,7 +197,8 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     updateLevel();
     renderTicks();
     morphTicks();
-    tape.style.transform = `translate3d(${rail.clientWidth / 2 - position}px,0,0)`;
+    const transform = `translate3d(${railWidth / 2 - position}px,0,0)`;
+    if (transform !== tapeTransform) { tape.style.transform = transform; tapeTransform = transform; }
     if (!visible || destroyed) return;
     const interacting = Boolean(pointer || wheelActive);
     const scrub = active
@@ -226,20 +231,26 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const previous = selection();
     selected = Math.max(0, Math.min(lastDay(), index));
     const date = selection();
-    dateLabel.textContent = timelineDateLabel(date);
-    if (previous !== date && !motion.matches) {
-      dateAnimation?.cancel();
-      dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
-        { duration: 140, easing: 'ease-out' });
+    const key = `${selected}|${date}|${current()?.count}|${dayCount()}|${model.stops.at(-1).count}`;
+    // Sub-day frames only move marks. Labels, input values and accessibility
+    // attributes change at a day/mode boundary, not at the animation frame rate.
+    if (presentationKey !== key) {
+      presentationKey = key;
+      dateLabel.textContent = timelineDateLabel(date);
+      if (previous !== date && !motion.matches) {
+        dateAnimation?.cancel();
+        dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 140, easing: 'ease-out' });
+      }
+      dateLabel.setAttribute('aria-label', `${date ? formatDate(date) : 'All memories'}. Choose a date`);
+      dateInput.value = current()?.date || '';
+      dateInput.disabled = dayCount() < 1;
+      dateLabel.disabled = dateInput.disabled;
+      container.dataset.selection = date || 'all';
+      rail.setAttribute('aria-valuenow', String(selected));
+      rail.setAttribute('aria-valuemax', String(lastDay()));
+      rail.setAttribute('aria-valuetext', description());
     }
-    dateLabel.setAttribute('aria-label', `${date ? formatDate(date) : 'All memories'}. Choose a date`);
-    dateInput.value = current()?.date || '';
-    dateInput.disabled = dayCount() < 1;
-    dateLabel.disabled = dateInput.disabled;
-    container.dataset.selection = date || 'all';
-    rail.setAttribute('aria-valuenow', String(selected));
-    rail.setAttribute('aria-valuemax', String(lastDay()));
-    rail.setAttribute('aria-valuetext', description());
     if (notify && notified !== date) { notified = date; onChange(date); }
   }
 
@@ -355,7 +366,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     cancelMotion();
     rail.setPointerCapture(event.pointerId);
     rail.focus({ preventScroll: true });
-    pointer = { id: event.pointerId, startedX: event.clientX, position,
+    pointer = { id: event.pointerId, startedX: event.clientX, position, scale: scale(),
       lastTime: now(), moved: false };
     inputTarget = position;
     container.classList.add('is-scrubbing');
@@ -375,7 +386,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     }
     if (!pointer.moved) return;
     // Pull the tape with the finger: moving it right brings earlier marks to centre.
-    targetInput(pointer.position - (event.clientX - pointer.startedX) / scale() * .72, elapsed / 1000);
+    targetInput(pointer.position - (event.clientX - pointer.startedX) / pointer.scale * .72, elapsed / 1000);
     event.preventDefault();
   });
 
@@ -443,7 +454,11 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     snap(nearestDateStop(model.stops, dateInput.value), { animate: false });
     rail.focus({ preventScroll: true });
   });
-  const resize = new ResizeObserver(paint);
+  const resize = new ResizeObserver(() => {
+    railWidth = rail.clientWidth;
+    if (pointer) pointer.scale = scale();
+    paint();
+  });
   resize.observe(rail);
 
   function rebuild(nextMemories = memories, nextRange = range) {

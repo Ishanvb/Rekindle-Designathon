@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#101214" />
   <meta name="description" content="A map-first phone prototype for Rekindle." />
   <title>Rekindle</title>
+  <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.js","three/addons/":"./assets/vendor/three/addons/"}}</script>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
   <link rel="preload" href="assets/fonts/Allo-Medium.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
@@ -29,20 +30,20 @@
         <div class="map-surface" id="map-surface">
         <div id="map" data-map-scope="personal" aria-label="My map. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom." aria-busy="true"></div>
         <div class="bottom-blur" aria-hidden="true">
-          <span style="--blur:1px;--start:0%;--end:25%"></span>
-          <span style="--blur:2px;--start:15%;--end:40%"></span>
-          <span style="--blur:3px;--start:30%;--end:55%"></span>
-          <span style="--blur:5px;--start:45%;--end:70%"></span>
-          <span style="--blur:8px;--start:60%;--end:85%"></span>
-          <span style="--blur:12px;--start:75%;--end:100%"></span>
+          <span style="--blur:1px;--start:0;--end:.25"></span>
+          <span style="--blur:2px;--start:.15;--end:.40"></span>
+          <span style="--blur:3px;--start:.30;--end:.55"></span>
+          <span style="--blur:5px;--start:.45;--end:.70"></span>
+          <span style="--blur:8px;--start:.60;--end:.85"></span>
+          <span style="--blur:12px;--start:.75;--end:1"></span>
         </div>
         <div class="top-blur" aria-hidden="true">
-          <span style="--blur:1px;--start:0%;--end:25%"></span>
-          <span style="--blur:2px;--start:15%;--end:40%"></span>
-          <span style="--blur:3px;--start:30%;--end:55%"></span>
-          <span style="--blur:5px;--start:45%;--end:70%"></span>
-          <span style="--blur:8px;--start:60%;--end:85%"></span>
-          <span style="--blur:12px;--start:75%;--end:100%"></span>
+          <span style="--blur:1px;--start:0;--end:.25"></span>
+          <span style="--blur:2px;--start:.15;--end:.40"></span>
+          <span style="--blur:3px;--start:.30;--end:.55"></span>
+          <span style="--blur:5px;--start:.45;--end:.70"></span>
+          <span style="--blur:8px;--start:.60;--end:.85"></span>
+          <span style="--blur:12px;--start:.75;--end:1"></span>
         </div>
         <button class="popover-dismiss" id="popover-dismiss" aria-label="Dismiss open panel" tabindex="-1" hidden></button>
         <div class="map-switcher glass" id="map-switcher" role="radiogroup" aria-label="Map view">

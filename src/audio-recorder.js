@@ -96,6 +96,8 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   container.append(root);
 
   const canvas = root.querySelector('.audio-recorder__grid');
+  const gridContext = canvas.getContext?.('2d');
+  let gridWidth = canvas.clientWidth, gridHeight = canvas.clientHeight;
   const timer = root.querySelector('.audio-recorder__time');
   const recordedLabel = root.querySelector('.audio-recorder__recorded');
   const transcriptBox = root.querySelector('.audio-recorder__transcript');
@@ -428,11 +430,11 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   }
 
   function renderGrid() {
-    const context2d = canvas.getContext?.('2d');
+    const context2d = gridContext;
     if (!context2d) return;
     const ratio = Math.min(3, window.devicePixelRatio || 1);
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const width = gridWidth;
+    const height = gridHeight;
     if (!width || !height) return;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
@@ -790,7 +792,10 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     }
   }
 
-  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { renderGrid(); sizeTranscript(); }) : null;
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    gridWidth = canvas.clientWidth; gridHeight = canvas.clientHeight;
+    renderGrid(); sizeTranscript();
+  }) : null;
   resizeObserver?.observe(canvas);
   if (visual) resizeObserver?.observe(visual);
   primary.addEventListener('click', primaryAction);

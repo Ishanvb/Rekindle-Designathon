@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { globeView, minimumGlobeZoom, installGlobeZoomLimit } from '../src/globe-view.js';
+import { globeView, globeViewForMap, projectionCenter, minimumGlobeZoom, installGlobeZoomLimit } from '../src/globe-view.js';
 
 test('night lighting follows visible curvature and cannot shade a regional flat-looking map', () => {
   assert.equal(globeView({ zoom: 1, latitude: 43 }).visibility, 1);
@@ -63,4 +63,21 @@ test('SDK minimum is equatorial because its globe constrain already compensates 
   width = 320; handlers.get('resize')(); assert.equal(writes, 2);
   handlers.get('move')(); assert.equal(writes, 2, 'SDK synchronous move events do not recurse');
   stop(); assert.equal(handlers.size, 0);
+});
+
+
+test('globe metrics share the SDK padded vanishing point and disable space for mercator projection', () => {
+  let width = 390, height = 844, type = 'globe';
+  const padding = { top: 400, bottom: 0, left: 30, right: 10 };
+  const map = { getZoom: () => 1, getCenter: () => ({ lng: -79, lat: 43 }), getPitch: () => 0,
+    getContainer: () => ({ clientWidth: width, clientHeight: height }), getPadding: () => padding,
+    getProjection: () => ({ type }), getVerticalFieldOfView: () => 36.87 };
+  assert.deepEqual(globeViewForMap(map).center, { x: 205, y: 622 });
+  assert.ok(globeViewForMap(map).visibility > 0);
+  width = 844; height = 390;
+  assert.deepEqual(globeViewForMap(map).center, { x: 432, y: 390 });
+  type = 'mercator';
+  assert.equal(globeViewForMap(map).visibility, 0);
+  assert.equal(globeViewForMap(map).cityOpacity, 0);
+  assert.deepEqual(projectionCenter({ width: 390, height: 844, padding: { top: 3000, right: 3000 } }), { x: 0, y: 844 });
 });

@@ -321,3 +321,16 @@ test('sunlight installs the static GPU renderer without GeoJSON sources and clea
   assert.equal(h.handlers.size, 0);
   assert.equal(h.state().nightDestroyed, true);
 });
+
+
+test('unchanged manual camera-end events do not rewrite the map light style', async () => {
+  const { installSunlight } = await import('../src/sun.js');
+  const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
+  try {
+    const before = h.state().lightWrites;
+    for (let index = 0; index < 60; index++) h.handlers.get('moveend')?.({});
+    assert.equal(h.state().lightWrites, before);
+    sun.setTimelineTime('2026-09-25', { animate: false });
+    assert.ok(h.state().lightWrites > before, 'changed solar orientation still updates native atmosphere');
+  } finally { sun.destroy(); }
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNightMesh, createCityLights, globeNormal, createGlobeNight } from '../src/globe-night.js';
+import { createNightMesh, createNightSurface, createCityLights, globeNormal, createGlobeNight } from '../src/globe-night.js';
 
 const STRIDE = 7;
 
@@ -58,4 +58,67 @@ test('night layer stores sunlight before install, installs once and never owns i
   night.install('labels'); night.install('labels'); assert.equal(layers.size, 1);
   night.destroy(); assert.equal(layers.size, 0);
   night.setSun({ longitude: 0, latitude: 0 }); night.install(); assert.equal(repaints, 1); assert.equal(layers.size, 0);
+});
+
+
+test('indexed night surface preserves every triangle while reducing vertex data by over80%', () => {
+  const original = createNightMesh(), indexed = createNightSurface();
+  assert.equal(indexed.indices.length * STRIDE, original.length);
+  assert.ok(indexed.vertices.length < original.length * .2);
+  assert.ok(indexed.vertices.byteLength + indexed.indices.byteLength < original.byteLength * .25);
+  for (let index = 0; index < indexed.indices.length; index++) {
+    const source = indexed.indices[index] * STRIDE;
+    for (let field = 0; field < STRIDE; field++) assert.equal(indexed.vertices[source + field], original[index * STRIDE + field]);
+  }
+});
+
+test('identical sun orientations do not request redundant redraws', () => {
+  let repaints = 0;
+  const map = { getZoom: () => 1, triggerRepaint: () => repaints++, getLayer: () => null };
+  const night = createGlobeNight(map);
+  night.setSun({ longitude: 70, latitude: -20 });
+  for (let index = 0; index < 40; index++) night.setSun({ longitude: 430, latitude: -20 });
+  assert.equal(repaints, 1);
+  night.destroy();
+});
+
+test('night renderer uploads its indexed surface once, preserves native VAOs, and clears tile stencil masks', () => {
+  const layers = new Map(), enabled = new Set(['STENCIL_TEST']), draws = [];
+  const nativeVAO = {}, vaos = [], uploads = [];
+  let deleted = 0;
+  const gl = {
+    ...Object.fromEntries(['VERTEX_ARRAY_BINDING', 'ARRAY_BUFFER', 'ELEMENT_ARRAY_BUFFER', 'STATIC_DRAW', 'FLOAT',
+      'VERTEX_SHADER', 'FRAGMENT_SHADER', 'COMPILE_STATUS', 'LINK_STATUS', 'DEPTH_TEST', 'STENCIL_TEST', 'BLEND',
+      'ONE', 'ONE_MINUS_SRC_ALPHA', 'CULL_FACE', 'BACK', 'CCW', 'TRIANGLES', 'POINTS', 'UNSIGNED_SHORT', 'UNSIGNED_INT'].map(key => [key, key])),
+    drawingBufferWidth: 780, drawingBufferHeight: 1688,
+    getParameter: () => nativeVAO, bindVertexArray: value => vaos.push(value),
+    createBuffer: () => ({}), bindBuffer() {}, bufferData: (target, data) => uploads.push({ target, bytes: data.byteLength }),
+    deleteBuffer: () => deleted++, createShader: () => ({}), shaderSource() {}, compileShader() {},
+    getShaderParameter: () => true, createProgram: () => ({}), attachShader() {}, linkProgram() {}, deleteShader() {},
+    getProgramParameter: () => true, deleteProgram() {}, getAttribLocation: (_, name) => name,
+    getUniformLocation: (_, name) => name, useProgram() {}, uniformMatrix4fv() {}, uniform4fv() {}, uniform2fv() {},
+    uniform3fv() {}, uniform1f() {}, uniform1i() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    enable: key => enabled.add(key), disable: key => enabled.delete(key), depthMask() {}, blendFunc() {}, cullFace() {}, frontFace() {},
+    drawElements: (mode, count, type) => draws.push({ mode, count, type, stencil: enabled.has('STENCIL_TEST') }),
+    drawArrays: (mode, first, count) => draws.push({ mode, count, stencil: enabled.has('STENCIL_TEST') }),
+  };
+  const map = { getZoom: () => 1, getCenter: () => ({ lng: 0, lat: 0 }), getPitch: () => 0,
+    getContainer: () => ({ clientWidth: 390, clientHeight: 844 }), getLayer: id => layers.get(id),
+    addLayer(layer) { layers.set(layer.id, layer); layer.onAdd(map, gl); },
+    removeLayer(id) { layers.get(id).onRemove(map, gl); layers.delete(id); }, triggerRepaint() {} };
+  const night = createGlobeNight(map);
+  night.install();
+  assert.deepEqual(vaos, [null, nativeVAO]);
+  assert.equal(uploads.length, 3);
+  const args = { shaderData: { variantName: 'globe', vertexShaderPrelude: '', define: '' },
+    getProjectionData: () => ({ fallbackMatrix: [], mainMatrix: [], tileMercatorCoords: [], clippingPlane: [],
+      tileOrigin: [], tileOriginPosition: [], projectionTransition: 1 }) };
+  for (let index = 0; index < 20; index++) {
+    night.setSun({ longitude: index * 5, latitude: 20 });
+    layers.get('globe-night-lighting').render(gl, args);
+  }
+  assert.equal(uploads.length, 3, 'solar animation uploads uniforms only');
+  assert.ok(draws.every(draw => !draw.stencil));
+  assert.ok(draws.some(draw => draw.mode === 'TRIANGLES' && draw.type === 'UNSIGNED_SHORT'));
+  night.destroy(); assert.equal(deleted, 3);
 });

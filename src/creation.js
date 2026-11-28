@@ -14,6 +14,13 @@ export function sheetEase(t) {
   return curve(y1, y2, u);
 }
 
+/** Convert the pill's viewport bounds/radius into the tray's local CSS pixels. */
+export function pillExpansionClip({ tray, pill, width, height }) {
+  const scaleX = width > 0 && tray.width > 0 ? tray.width / width : 1;
+  const scaleY = height > 0 && tray.height > 0 ? tray.height / height : 1;
+  return `inset(${(pill.top - tray.top) / scaleY}px ${(tray.right - pill.right) / scaleX}px ${(tray.bottom - pill.bottom) / scaleY}px ${(pill.left - tray.left) / scaleX}px round ${pill.height / scaleY / 2}px)`;
+}
+
 /** One continuous surface: the handle, choices and map follow the same lift. */
 export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   const screen = document.querySelector('#screen');
@@ -83,6 +90,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   function setOpen(next, { saved = false } = {}) {
     if (busy) return;
     if (next === isOpen) return;
+    cancelExpansion();
     isOpen = next;
     if (next) onOpen?.();
     screen.classList.toggle('creation-open', next);
@@ -95,8 +103,9 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
       for (const option of options) option.setAttribute('aria-pressed', 'false');
       status.textContent = '';
       surface.inert = true;
+      const session = selectionSequence;
       requestAnimationFrame(() => {
-        if (isOpen && !tray.contains(document.activeElement)) options[0].focus({ preventScroll: true });
+        if (isOpen && session === selectionSequence && !tray.contains(document.activeElement)) options[0].focus({ preventScroll: true });
       });
     } else {
       surface.inert = false;
@@ -107,6 +116,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   }
 
   function setEditor(next, { resize = true } = {}) {
+    if (!next) cancelExpansion();
     editing = next;
     choices.hidden = next;
     composer.hidden = !next;
@@ -142,23 +152,41 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   // Choosing a type: a black shape grows out of the tapped pill to fill the tray, on the
   // tray's own curve, and the editor fades in as it lands.
   const EXPAND_MS = 420;
-  let expanding = false;
-  function expandFrom(option) {
+  let expanding = false, expansion = null, selectionSequence = 0;
+  function cancelExpansion() {
+    selectionSequence++;
+    expanding = false;
+    const previous = expansion;
+    expansion = null;
+    if (!previous) return;
+    clearTimeout(previous.timer);
+    previous.resolveLanded();
+    previous.animation.cancel();
+    previous.layer.remove();
+  }
+  function expandFrom(option, token) {
     const trayBox = tray.getBoundingClientRect();
     const pill = (option.querySelector('.creation-pill') || option).getBoundingClientRect();
     const layer = document.createElement('div');
     layer.className = 'creation-expand';
     layer.setAttribute('aria-hidden', 'true');
     tray.append(layer);
-    const from = `inset(${pill.top - trayBox.top}px ${trayBox.right - pill.right}px ${trayBox.bottom - pill.bottom}px ${pill.left - trayBox.left}px round ${pill.height / 2}px)`;
+    const from = pillExpansionClip({ tray: trayBox, pill, width: tray.offsetWidth, height: tray.offsetHeight });
     const animation = layer.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 28px)' }],
       { duration: EXPAND_MS, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
-    return { layer, landed: new Promise(resolve => setTimeout(resolve, EXPAND_MS * .62)), finished: animation.finished.catch(() => {}) };
+    let resolveLanded;
+    const landed = new Promise(resolve => { resolveLanded = resolve; });
+    const operation = { layer, animation, token, landed, resolveLanded,
+      finished: animation.finished.catch(() => {}), timer: 0 };
+    operation.timer = setTimeout(() => { operation.timer = 0; resolveLanded(); }, EXPAND_MS * .62);
+    expansion = operation;
+    return operation;
   }
 
   for (const option of options) {
     option.addEventListener('click', async () => {
-      if (expanding) return;
+      if (!isOpen || editing || busy || expanding) return;
+      const token = ++selectionSequence;
       const type = option.dataset.memoryType;
       tray.dataset.memoryType = type;
       for (const item of options) item.setAttribute('aria-pressed', String(item === option));
@@ -166,15 +194,23 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
       let grow = null;
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         expanding = true;
-        grow = expandFrom(option);
-        await grow.landed;            // the shape has covered most of the tray: start the editor
+        grow = expandFrom(option, token);
+        await grow.landed; // Preserve the shared motion: editor starts once the shape is mostly landed.
+        if (!isOpen || token !== selectionSequence) { grow.layer.remove(); return; }
         expanding = false;
-        if (!isOpen) { grow.layer.remove(); return; }
       }
       setEditor(true);
       onSelect?.(type);
-      if (grow) grow.finished.then(() => grow.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' })
-        .finished.catch(() => {}).then(() => grow.layer.remove()));
+      if (grow) grow.finished.then(() => {
+        if (!isOpen || token !== selectionSequence || expansion !== grow) return;
+        grow.animation = grow.layer.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: 260, easing: 'ease-out', fill: 'forwards' });
+        return grow.animation.finished.catch(() => {});
+      }).then(() => {
+        grow.layer.remove();
+        if (expansion === grow) expansion = null;
+      });
+      if (!isOpen || token !== selectionSequence) return;
       tray.dispatchEvent(new CustomEvent('memory-type-select', {
         bubbles: true,
         detail: { type, scope: screen.dataset.mapScope },

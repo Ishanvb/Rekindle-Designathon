@@ -1,0 +1,4 @@
+/* The map and its own camera are the 3D viewer. No stage, gallery or carousel. */
+.building-map-back{position:absolute;z-index:8;top:78px;left:18px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#e8edf0}
+.building-map-back .icon-back{width:18px;height:18px}
+.screen[data-view="building"] .placed-memory-pin,.screen[data-view="building"] .memory-stack{visibility:hidden}

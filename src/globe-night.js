@@ -30,6 +30,23 @@ export function createNightMesh(step = 2) {
   }
   return new Float32Array(values);
 }
+/** Identical triangles with shared vertices: six times less vertex projection work. */
+export function createNightSurface(step = 2) {
+  const columns = Math.max(36, Math.round(360 / step)), rows = Math.max(18, Math.round(180 / step));
+  const values = [], indices = [];
+  for (let row = 0; row <= rows; row++) {
+    for (let column = 0; column <= columns; column++) values.push(...vertex(-180 + column / columns * 360, 90 - row / rows * 180));
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const nw = row * (columns + 1) + column, ne = nw + 1, sw = nw + columns + 1, se = sw + 1;
+      if (row > 0) indices.push(nw, sw, ne);
+      if (row < rows - 1) indices.push(ne, sw, se);
+    }
+  }
+  const IndexArray = values.length / STRIDE > 65535 ? Uint32Array : Uint16Array;
+  return { vertices: new Float32Array(values), indices: new IndexArray(indices) };
+}
 export function createCityLights(cities = NIGHT_CITIES) {
   const values = [];
   for (const city of cities) {
@@ -44,7 +61,7 @@ export function createCityLights(cities = NIGHT_CITIES) {
 /** Analytic sunlight and static city lights in the existing MapLibre WebGL context. */
 export function createGlobeNight(map) {
   let sun = globeNormal(0, 0), context = null, buffers = null, disposed = false;
-  const mesh = createNightMesh(), cities = createCityLights(), programs = new Map();
+  const surface = createNightSurface(), mesh = surface.vertices, cities = createCityLights(), programs = new Map();
   const uniforms = ['u_projection_fallback_matrix', 'u_projection_matrix', 'u_projection_tile_mercator_coords',
     'u_projection_clipping_plane', 'u_projection_tile_origin', 'u_projection_tile_origin_position', 'u_projection_transition',
     'u_sun', 'u_camera', 'u_horizon', 'u_ratio', 'u_opacity', 'u_city', 'u_city_scale', 'u_city_opacity'];
@@ -105,10 +122,16 @@ export function createGlobeNight(map) {
     id: LAYER, type: 'custom', renderingMode: '3d',
     onAdd(_, gl) {
       context = gl; buffers = {};
-      for (const [name, data] of Object.entries({ mesh, cities })) {
-        buffers[name] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name]);
-        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      // Index bindings belong to the current VAO. Installation can occur between
+      // native map draws, so never replace a native tile's element buffer.
+      const previousVAO = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+      gl.bindVertexArray(null);
+      for (const [name, data] of Object.entries({ mesh, cities, indices: surface.indices })) {
+        const target = name === 'indices' ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER;
+        buffers[name] = gl.createBuffer(); gl.bindBuffer(target, buffers[name]);
+        gl.bufferData(target, data, gl.STATIC_DRAW);
       }
+      gl.bindVertexArray(previousVAO);
     },
     render(gl, args) {
       const view = globeViewForMap(map);
@@ -141,10 +164,11 @@ export function createGlobeNight(map) {
       };
       // Overlay the front surface without depth fighting against raster terrain.
       // Winding culls the rear hemisphere; points have their own horizon mask.
-      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.depthMask(false);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
-      bind(buffers.mesh); gl.uniform1i(u.u_city, 0); gl.drawArrays(gl.TRIANGLES, 0, mesh.length / STRIDE);
+      bind(buffers.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indices); gl.uniform1i(u.u_city, 0);
+      gl.drawElements(gl.TRIANGLES, surface.indices.length, surface.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
       gl.disable(gl.CULL_FACE);
       bind(buffers.cities); gl.uniform1i(u.u_city, 1); gl.drawArrays(gl.POINTS, 0, cities.length / STRIDE);
     },
@@ -154,7 +178,9 @@ export function createGlobeNight(map) {
     install(beforeId) { if (!disposed && !map.getLayer(LAYER)) map.addLayer(layer, beforeId); },
     setSun(position) {
       if (disposed || !position || ![position.longitude, position.latitude].every(Number.isFinite)) return;
-      sun = globeNormal(position.longitude, position.latitude);
+      const next = globeNormal(position.longitude, position.latitude);
+      if (sun.every((value, index) => Math.abs(value - next[index]) < 1e-12)) return;
+      sun = next;
       if (globeViewForMap(map).visibility > 0) map.triggerRepaint?.();
     },
     destroy() { if (disposed) return; disposed = true; if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context) release(context); },

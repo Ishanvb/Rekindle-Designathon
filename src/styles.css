@@ -31,7 +31,11 @@ svg{display:block;pointer-events:none}
 /* Overlapping masked filters ramp from a clear map into a soft lower edge.
    The whole treatment is decorative: pan, pinch and wheel pass through it. */
 .bottom-blur{position:absolute;inset:auto 0 0;height:236px;z-index:1;pointer-events:none}
-.bottom-blur>span{position:absolute;inset:0;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end));-webkit-mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end))}
+/* Crop only the invisible filter area, retaining three blur radii of sampling
+   room. Fade positions stay in the original 236px coordinate space. */
+.bottom-blur,.top-blur{--edge-size:236px}
+.bottom-blur>span,.top-blur>span{--trim:max(0px,calc(var(--edge-size)*var(--start) - var(--blur)*3));--fade-start:calc(var(--edge-size)*var(--start) - var(--trim));--fade-end:calc(var(--edge-size)*var(--end) - var(--trim))}
+.bottom-blur>span{position:absolute;inset:var(--trim) 0 0;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));mask-image:linear-gradient(to bottom,transparent var(--fade-start),#000 var(--fade-end));-webkit-mask-image:linear-gradient(to bottom,transparent var(--fade-start),#000 var(--fade-end))}
 .bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#080b12df 0%,#080b12b8 22%,#080b1270 55%,#080b1220 82%,transparent 100%)}
 /* While the tray lifts the map (and while it stays lifted) the live backdrop blurs are
    paused; the dark tint stays, so the gradient keeps one colour instead of
@@ -127,7 +131,6 @@ svg{display:block;pointer-events:none}
 .maplibregl-map{font-family:Allo,system-ui,sans-serif}
 .maplibregl-canvas{outline:none}
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate,.maplibregl-canvas-container.maplibregl-touch-drag-pan,.maplibregl-canvas{touch-action:none}
-.screen.globe-view #map{background-color:#040912;background-image:radial-gradient(1px 1px at 12% 16%,#d7e7ff88,transparent),radial-gradient(1px 1px at 78% 27%,#d7e7ff77,transparent),radial-gradient(1px 1px at 87% 78%,#d7e7ff99,transparent),radial-gradient(1px 1px at 30% 82%,#d7e7ff66,transparent),radial-gradient(1px 1px at 54% 18%,#d7e7ff55,transparent),radial-gradient(1px 1px at 19% 67%,#d7e7ff66,transparent),radial-gradient(1px 1px at 66% 89%,#d7e7ff66,transparent),radial-gradient(1px 1px at 92% 43%,#d7e7ff55,transparent),radial-gradient(1px 1px at 9% 39%,#d7e7ff88,transparent),radial-gradient(1px 1px at 72% 11%,#d7e7ff88,transparent),radial-gradient(ellipse at 50% 44%,#15283c99,transparent 66%)}
 .touch-cursor{position:absolute;left:0;top:0;width:23px;height:23px;margin:-11.5px 0 0 -11.5px;background:#c8ccd244;border:1px solid #cbd2dd77;border-radius:50%;pointer-events:none;z-index:100;display:none;transition:width .1s,height .1s,margin .1s,background .1s;box-shadow:0 0 0 1px #0003}
 .touch-cursor.pressed{width:18px;height:18px;margin:-9px 0 0 -9px;background:#c8ccd277}
 .no-script{position:fixed;inset:auto 20px 20px;text-align:center;font-size:13px}
@@ -168,10 +171,8 @@ svg{display:block;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* Globe backdrop follows the orbital camera; its rim uses the actual apparent Earth radius. */
+/* Stars share the map surface transform. MapLibre owns the single projection-aligned atmosphere. */
 .screen.globe-view #map{background:none}
-.sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
+.sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#020611;--space:1}
 .sky-stars{position:absolute;inset:0;width:100%;height:100%;opacity:var(--space)}
 .sky-off .sky-stars{visibility:hidden}
-.sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#80baff7a 62.5%,#4287db4d 66%,#2763cb26 73%,#2a4fb012 85%,transparent 100%)}
-.sky-off .sky-glow{display:none}
