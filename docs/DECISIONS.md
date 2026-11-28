@@ -81,11 +81,11 @@ From zoom 10 inward the light is aimed from the real sun's compass direction ove
 
 ## 2026-11-28 — Dark mode, map switcher and progressive blur
 
-**Confirmed latest user direction:** use dark mode for both the interface and map. Replace the expanding Your Map dropdown with a permanent **Your Map / Friends** segmented switcher. Add progressive blur along the bottom of the screen. Preserve the phone-only presentation, profile, real geography, Allo typography and restrained road hierarchy.
+**Confirmed latest user direction:** use dark mode for both the interface and map. Replace the expanding My Map dropdown with a permanent **My Map / Friends** segmented switcher. Add progressive blur along the bottom of the screen. Preserve the phone-only presentation, profile, real geography, Allo typography and restrained road hierarchy.
 
 **Superseded:** the expanding map card and chevron, light glass surfaces, light street palette and zoom-dependent text inversion. Earlier palette and dropdown entries above remain historical context.
 
-**Implementation:** colored navy/teal globe transitions to muted charcoal streets; all labels remain pale with crisp dark halos. The switcher changes session scope while keeping one mounted map and preserving the camera. Radio-group keyboard selection supports arrows, Home and End. Friends remains empty until real shared data is integrated; no accounts or people are invented. The profile uses dark glass and its personal-map entry selects Your Map and closes the panel. Graduated masked backdrop blur softens the bottom without intercepting map gestures; attribution remains readable above it.
+**Implementation:** colored navy/teal globe transitions to muted charcoal streets; all labels remain pale with crisp dark halos. The switcher changes session scope while keeping one mounted map and preserving the camera. Radio-group keyboard selection supports arrows, Home and End. Friends remains empty until real shared data is integrated; no accounts or people are invented. The profile uses dark glass and its personal-map entry selects My Map and closes the panel. Graduated masked backdrop blur softens the bottom without intercepting map gestures; attribution remains readable above it.
 
 **Workflow direction:** the user explicitly requested the localhost preview remain running for map testing. Keep completed revisions pushed to the existing GitHub repository under their earlier authorization.
 
@@ -123,16 +123,46 @@ From zoom 10 inward the light is aimed from the real sun's compass direction ove
 - Lampposts: every ~14–26 m along the curb, with an arm over the road. The lit faces are `#8499C0`; the shaded faces come out near `#4E5A76` (MapLibre's own lighting, so approximate); the ground shadow is exactly `#2E3550` and points away from the real sun.
 - Not yet done: the night style (`assets/map-style-night.json`) hasn't had the same treatment.
 
+## 2026-11-28 — Add entry and lifted-map chooser
+
+**Confirmed latest user direction:** add a small horizontal plus pill at the bottom, matching the top switcher’s glass styling. Use filled MingCute icons. Opening reveals a black lower chooser while the existing map UI moves upward into a rounded, dimmed card. The supplied screenshot is a layout/motion reference. The phone frame remains fixed. Individual creation screens are explicitly deferred to the next pass.
+
+**Confirmed type set:** the user selected Photos, Note, Audio and Video in response to the clarification question. The screenshot supplies the layout/motion reference rather than its literal labels. A choice receives a selection highlight and exposes an event for future integration. No capture, file picker, permission, upload or save flow is connected; individual editors remain deferred.
+
+**Interaction contract:** preserve the mounted map and geographic camera, stop active movement on opening, make the lifted background inert, contain modal focus, and restore focus to the plus pill on dismissal. Tapping the raised map, the handle, downward drag and Escape close the tray. Reduced motion removes the travel/scale transition.
+
+**Superseded:** the blanket deferral of all creation UI. The add entry and chooser are now in scope; individual editors and persisted memories remain deferred.
+
+## 2026-11-28 — Add-tray surface refinement
+
+**Confirmed user refinement:** keep the exposed area around the lifted map’s rounded corners pure black. Explicitly clip map content and effects to the surface, with a subtle 10%-white border following its lower edge.
+
+**Implemented styling:** option rows span the tray width with 16px outer insets, 44px corner radii and 4px vertical gaps. Their white fill is 5% at rest, 8% on hover and 10% when selected. The wider pill-like rows echo the lifted card while preserving the colored MingCute icon pills.
+
+## 2026-11-28 — Continuous tray drag and fixed system chrome
+
+**Confirmed latest user direction:** the handle must move fluidly upward to expand the choices and downward to return the map. Couple map position/scale, dimming and subtle blur with option greying/fading throughout the drag. Remove hover styling; feedback comes from taps, presses and dragging. This supersedes the earlier 8%-white hover fill.
+
+**Implemented interaction:** one live lift value drives the composition, with closed/standard/expanded stops at 0/294/450px. Expanded rows grow while preserving 4px gaps and the 8px/4px/8px spacing around the handle mark. Position and recent velocity determine the release snap, with mild resistance above the maximum. Handle tap/Enter closes, ArrowUp expands, ArrowDown returns to standard then closes, and Escape/raised-map click dismiss. Modal focus and camera preservation remain unchanged.
+
+**System chrome refinement:** add a fixed 76px progressive top blur mirroring the bottom’s six-layer stack and stopping before the controls. Use system/SF 17px/600 status typography, refined icons, a 59px status region and a 124×36px island. These are browser-prototype proportions for the existing 390×844 screen, not a claim of exact native UI for a specified iPhone model.
+
+## 2026-11-28 — Quiet attribution for the internal preview
+
+The user requested hiding the visible OpenFreeMap watermark during internal design experiments. Start the compact attribution control closed, including before source metadata loads. The small info button still reveals all provider credits on demand; no source attribution is deleted.
+
+**Profile card and glass (2026-11-28):** the user asked for subtle liquid glass (gloss without bright highlights), the label My Map, and a fuller profile card: photo with edit badge, name/username, a friends section and an account section (email, phone, password). The card no longer navigates to the map. It fits as a popover, so no dedicated page was needed. Each row opens an in-card screen (later the same day); the "Private by default" tag was removed at the user's request. All flows are front-end only until an account backend exists.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
 | --- | --- | --- |
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
-| Creation entry | Deferred; consider lightweight entry when media work begins | Open — interaction test |
-| Creation tray layout | Deferred; no creation UI currently | Open — test mixed media flow |
+| Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
+| Creation tray layout | Black chooser with colored icon pills; Photos/Note/Audio/Video | Opening layout and type set confirmed; individual editors remain open |
 | Friend discovery/invitations | No working flow | Open — scope and privacy review |
-| Organization within Friends | Your Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
+| Organization within Friends | My Map / Friends switcher confirmed; Friends currently empty | Open — evaluate authentic people/group collections and permissions |
 | Surrounding memories during timeline | Dim (not hide) places without a memory on the selected day | Provisional — demo build |
 | Camera on distant same-day locations | Fit-bounds over the day's places (pitch from zoom curve); plane flight on city change | Provisional — demo build |
 | Empty-day timeline behaviour | Camera stays; quiet-day message | Provisional — demo build |

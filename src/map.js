@@ -32,6 +32,12 @@ export function createMemoryMap(container) {
     },
   });
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  // Keep credits behind the info button from the first frame. Marking compact
+  // now also prevents the SDK expanding them when source metadata first arrives.
+  const attribution = container.querySelector('.maplibregl-ctrl-attrib');
+  attribution.classList.add('maplibregl-compact');
+  attribution.classList.remove('maplibregl-compact-show');
+  attribution.removeAttribute('open');
   // Atmosphere glow and night shade follow the real sun.
   const stopSunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
