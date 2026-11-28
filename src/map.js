@@ -29,7 +29,7 @@ export function createMemoryMap(container) {
       return { url };
     },
   });
-  map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  map.addControl(new AttributionControl({ compact: true, customAttribution: '<a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon search</a>' }), 'bottom-right');
   // Keep credits behind the info button from the first frame. Marking compact
   // now also prevents the SDK expanding them when source metadata first arrives.
   const attribution = container.querySelector('.maplibregl-ctrl-attrib');
@@ -37,7 +37,7 @@ export function createMemoryMap(container) {
   attribution.classList.remove('maplibregl-compact-show');
   attribution.removeAttribute('open');
   // Atmosphere glow and night shade follow the real sun.
-  const stopSunlight = installSunlight(map);
+  const sunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
@@ -114,6 +114,7 @@ export function createMemoryMap(container) {
       map.stop();
       map.flyTo(options);
     },
-    destroy() { stopSunlight(); stopAutoTilt(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+    setTimelineTime: (date, options) => sunlight.setTimelineTime(date, options),
+    destroy() { sunlight.destroy(); stopAutoTilt(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
   };
 }

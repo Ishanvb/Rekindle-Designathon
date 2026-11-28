@@ -1,7 +1,7 @@
 // Visited places as miniature buildings on the map (CLAUDE.md §7). Each place is a camera-facing
 // billboard anchored at its base; below CITY_STACK_ZOOM a city's places gather into one stack.
 import { Marker, LngLatBounds } from '../assets/vendor/maplibre-gl.mjs';
-import { CITIES, PLACES, PLACEHOLDER_RENDER, RENDER_SIZE, renderAlt } from './places.js';
+import { CITIES, PLACES as ALL_PLACES, PLACEHOLDER_RENDER, RENDER_SIZE, renderAlt } from './places.js';
 import { escapeHTML } from './model.js';
 import { installVisitedFootprints, metresPerPixel } from './footprints.js';
 
@@ -48,6 +48,10 @@ export function renderImage(place, className, { alt = renderAlt(place) } = {}) {
 }
 
 export async function createPlaceMarkers(map, { onSelect } = {}) {
+  // Only places with a committed AI render (provenance in the manifest) get a marker and
+  // replace their grey box; until renders exist the map shows no building icons.
+  const manifest = await fetch(new URL('../assets/renders/manifest.json', import.meta.url)).then(r => (r.ok ? r.json() : {}), () => ({}));
+  const PLACES = ALL_PLACES.filter(place => manifest[place.id]?.render?.path === place.render);
   const container = map.getContainer();
   const markers = [];
   const placeElements = [];

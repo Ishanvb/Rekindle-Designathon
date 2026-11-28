@@ -1,12 +1,17 @@
 .media-tile__writing{display:block;width:150%;height:150%;padding:calc(var(--tile-size)*.13) calc(var(--tile-size)*.12);color:#777970;font-family:Georgia,serif;font-size:calc(var(--tile-size)*.12);font-weight:400;line-height:1.5;letter-spacing:-.015em;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;background:#eeeae1}
-.draft-memory-pin{position:absolute;z-index:7;left:50%;top:calc(var(--creation-visible-bottom,844px)*.5);width:56px;height:56px;transform:translate(-50%,-50%);pointer-events:none}
-.draft-memory-pin:after{content:"";position:absolute;left:50%;bottom:-12px;width:5px;height:5px;transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0004,0 3px 5px #0005}
-.placed-memory-pin{width:56px;height:56px;pointer-events:none!important;user-select:none}
+.draft-memory-pin{position:absolute;z-index:7;left:50%;top:calc(var(--creation-visible-bottom,844px)*.5);width:0;height:0;pointer-events:none}
+.draft-memory-dot{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0003,0 2px 5px #0006}
+.draft-memory-label{position:absolute;left:0;bottom:15px;transform:translateX(-50%);display:block;width:max-content;max-width:270px;padding:7px 12px;border-radius:20px;background:#fafafa;color:#171719;box-shadow:0 2px 8px #0003;font:500 13px/1.1 Allo,system-ui,sans-serif;letter-spacing:-.15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placed-memory-pin{width:56px;height:56px;padding:0;background:transparent;user-select:none;pointer-events:auto}
+.memory-pin-motion{display:block;width:100%;height:100%;opacity:1;transform:translateY(0) scale(1);transition:opacity .2s ease,transform .45s cubic-bezier(.2,.9,.3,1.2),visibility 0s;transform-origin:50% 100%}
+.placed-memory-pin[data-visible="false"]{pointer-events:none}
+.placed-memory-pin[data-visible="false"] .memory-pin-motion{opacity:0;visibility:hidden;transform:translateY(12px) scale(.65);transition:opacity .16s ease,transform .22s ease,visibility 0s .22s}
+.placed-memory-pin:focus-visible{outline-offset:7px;border-radius:16px}
 .placed-memory-pin[hidden]{display:none}
 .memory-placement-flight{position:absolute;z-index:20;width:56px;height:56px;pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}
 .memory-placement-flight .media-tile__face:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#fff3,transparent 38%,transparent 70%,#ffffff08);pointer-events:none}
 .memory-placement-scrim{position:absolute;inset:0;z-index:18;background:#000;opacity:0;pointer-events:none;will-change:opacity}
 .memory-landing-particles{position:absolute;z-index:21;pointer-events:none;width:0;height:0}
-.memory-landing-speck{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:#e9f1f5;opacity:0;box-shadow:0 0 4px #ffffff30;will-change:transform,opacity}
+.memory-landing-speck{position:absolute;left:-1px;top:-1px;width:2px;height:2px;border-radius:50%;background:#e9f1f5;opacity:0;box-shadow:0 0 3px #ffffff20;will-change:transform,opacity}
 .creation-dragging .draft-memory-pin{transition:none}
-@media(prefers-reduced-motion:reduce){.draft-memory-pin{transition:none}}
+@media(prefers-reduced-motion:reduce){.draft-memory-pin,.memory-pin-motion,.placed-memory-pin[data-visible="false"] .memory-pin-motion{transition:none}}

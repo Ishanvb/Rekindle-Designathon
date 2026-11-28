@@ -12,6 +12,7 @@ test('the static server supplies seekable media and preserves its path restricti
   const data = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   await mkdir(join(directory, 'assets'));
   await writeFile(join(directory, 'assets', 'sample.mp4'), data);
+  await writeFile(join(directory, 'assets', 'sample.wav'), data);
   await writeFile(join(directory, 'index.html'), '<!doctype html>');
   await writeFile(join(directory, '.env'), 'private');
   const child = spawn(process.execPath, [fileURLToPath(new URL('../scripts/serve.mjs', import.meta.url))], {
@@ -43,6 +44,12 @@ test('the static server supplies seekable media and preserves its path restricti
   assert.equal(full.headers.get('content-length'), '256');
   assert.equal(full.headers.get('accept-ranges'), 'bytes');
   assert.deepEqual(Buffer.from(await full.arrayBuffer()), data);
+
+  const audio = await fetch(`${base}/assets/sample.wav`, { headers: { Range: 'bytes=4-15' } });
+  assert.equal(audio.status, 206);
+  assert.equal(audio.headers.get('content-type'), 'audio/wav');
+  assert.equal(audio.headers.get('content-range'), 'bytes 4-15/256');
+  assert.deepEqual(Buffer.from(await audio.arrayBuffer()), data.subarray(4, 16));
 
   for (const [range, start, end] of [['bytes=4-15', 4, 15], ['bytes=250-', 250, 255], ['bytes=-8', 248, 255]]) {
     const partial = await fetch(`${base}/assets/sample.mp4`, { headers: { Range: range } });

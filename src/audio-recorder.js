@@ -1,23 +1,42 @@
-const HISTORY_BARS = 34;
-const HISTORY_STEP = 5;
-const HISTORY_BIN_MS = 160;
+const HISTORY_BARS = 22;
+const HISTORY_STEP = 8;
+const HISTORY_BIN_MS = 250;
 const SAMPLE_INTERVAL_MS = 50;
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+let recorderSequence = 0;
 
 /** A local-only microphone editor. Requesting access always follows a Record tap. */
 export function mountAudioRecorder(container, { onComplete } = {}) {
   const root = document.createElement('div');
+  const gradientId = `audio-capsule-${++recorderSequence}`;
   root.className = 'audio-recorder';
   root.innerHTML = `
     <div class="audio-recorder__visual">
-      <svg class="audio-recorder__waveform" viewBox="0 0 320 132" aria-hidden="true">
+      <svg class="audio-recorder__waveform" viewBox="0 0 320 148" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0" stop-color="#ffac88"/>
+            <stop offset=".25" stop-color="#ff7059"/>
+            <stop offset=".65" stop-color="#f34d43"/>
+            <stop offset="1" stop-color="#c32e31"/>
+          </linearGradient>
+        </defs>
         <path class="audio-recorder__baseline" d="M0 66H320"/>
         <svg class="audio-recorder__history" x="0" y="0" width="160" height="132" viewBox="0 0 160 132" overflow="hidden">
-          ${Array.from({ length: HISTORY_BARS }, () => '<rect x="0" y="65" width="2.4" height="2" rx="1.2" opacity="0"/>').join('')}
+          ${Array.from({ length: HISTORY_BARS }, () => `<rect class="audio-recorder__capsule" x="0" y="63.5" width="5" height="5" rx="2.5" fill="url(#${gradientId})" opacity="0"/>`).join('')}
         </svg>
-        <path class="audio-recorder__cursor" d="M160 12V120"/>
+        <path class="audio-recorder__ruler" d="${Array.from({ length: 49 }, (_, index) => {
+          const x = (index - 4) * 8;
+          return `M${x} 139v${index % 4 === 0 ? 5 : 2}`;
+        }).join('')}"/>
+        <path class="audio-recorder__cursor" d="M160 12V128"/>
+        <circle class="audio-recorder__head" cx="160" cy="10" r="3"/>
       </svg>
-      <p class="audio-recorder__time" role="timer" aria-live="off" aria-label="0 seconds">0:00</p>
+      <div class="audio-recorder__readout">
+        <span class="audio-recorder__recorded" hidden>Recorded</span>
+        <p class="audio-recorder__time" role="timer" aria-live="off" aria-label="0 seconds">0:00</p>
+        <button class="audio-recorder__play" type="button" aria-label="Play recording" hidden>Play</button>
+      </div>
     </div>
     <p class="audio-recorder__error" role="alert" hidden></p>
     <div class="audio-recorder__controls">
@@ -29,7 +48,10 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   container.append(root);
 
   const bars = [...root.querySelectorAll('.audio-recorder__history rect')];
+  const ruler = root.querySelector('.audio-recorder__ruler');
   const timer = root.querySelector('.audio-recorder__time');
+  const recordedLabel = root.querySelector('.audio-recorder__recorded');
+  const play = root.querySelector('.audio-recorder__play');
   const error = root.querySelector('.audio-recorder__error');
   const primary = root.querySelector('[data-audio-action="primary"]');
   const pause = root.querySelector('[data-audio-action="pause"]');
@@ -50,6 +72,10 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   let activeMilliseconds = 0;
   let segmentStarted = null;
   let completed = false;
+  let recordingResult = null;
+  let playback = null;
+  let playbackUrl = null;
+  let playbackAttempt = 0;
   let history = [];
   let envelope = 0;
   let lastSampleAt = null;
@@ -80,17 +106,23 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     state = next;
     root.dataset.state = state;
     const recording = state === 'recording' || state === 'paused';
-    pause.hidden = !recording;
-    pause.textContent = state === 'paused' ? 'Resume' : 'Pause';
+    const recorded = state === 'recorded';
+    pause.hidden = !recording && !recorded;
+    pause.textContent = recorded ? 'Discard' : state === 'paused' ? 'Resume' : 'Pause';
+    recordedLabel.hidden = !recorded;
+    play.hidden = !recorded;
     primary.disabled = ['requesting', 'stopping', 'complete'].includes(state);
     primary.textContent = state === 'requesting' ? 'Connecting…'
       : state === 'stopping' ? 'Finishing…'
       : state === 'complete' ? 'Recorded'
+      : recorded ? 'Continue'
       : recording ? 'Stop recording'
       : state === 'error' ? 'Try again' : 'Record audio';
     error.hidden = !message;
     error.textContent = message;
-    announcement.textContent = state === 'recording' ? 'Recording' : state === 'paused' ? 'Recording paused' : '';
+    announcement.textContent = state === 'recording' ? 'Recording'
+      : state === 'paused' ? 'Recording paused'
+      : recorded ? 'Recording stopped. Review, discard, or continue.' : '';
   }
 
   function stopAnimation() {
@@ -105,6 +137,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     envelope = 0;
     lastSampleAt = null;
     for (const bar of bars) bar.setAttribute('opacity', '0');
+    ruler.setAttribute('transform', 'translate(0 0)');
   }
 
   function sampleVoice() {
@@ -138,13 +171,15 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   function renderHistory() {
     const position = elapsed() / HISTORY_BIN_MS;
     const latest = Math.floor(position);
+    // A one-second repeating ruler moves beneath the fixed recording head.
+    ruler.setAttribute('transform', `translate(${-((position * HISTORY_STEP) % 32)} 0)`);
     for (let i = 0; i < bars.length; i++) {
       const index = latest - (bars.length - 1 - i);
       const bin = history[index];
       bars[i].setAttribute('opacity', bin ? '1' : '0');
       if (!bin) continue;
-      const height = 2 + bin.level * 94;
-      bars[i].setAttribute('x', String(158.8 - (position - index) * HISTORY_STEP));
+      const height = 5 + bin.level * 91;
+      bars[i].setAttribute('x', String(157.5 - (position - index) * HISTORY_STEP));
       bars[i].setAttribute('y', String(66 - height / 2));
       bars[i].setAttribute('height', String(height));
     }
@@ -195,7 +230,87 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
       recorder = null;
     }
     releaseCapture();
+    releasePreview();
     chunks = [];
+  }
+
+  function releasePreview() {
+    playbackAttempt++;
+    if (playback) {
+      playback.onended = null;
+      playback.onpause = null;
+      playback.onerror = null;
+      playback.pause();
+      playback.removeAttribute('src');
+      playback.load();
+      playback = null;
+    }
+    if (playbackUrl) URL.revokeObjectURL(playbackUrl);
+    playbackUrl = null;
+    recordingResult = null;
+    play.textContent = 'Play';
+    play.setAttribute('aria-label', 'Play recording');
+  }
+
+  function showRecorded(result) {
+    recordingResult = result;
+    playbackUrl = URL.createObjectURL(result.blob);
+    playback = document.createElement('audio');
+    playback.src = playbackUrl;
+    playback.preload = 'metadata';
+    const resetPlay = () => {
+      if (destroyed) return;
+      play.textContent = 'Play';
+      play.setAttribute('aria-label', 'Play recording');
+    };
+    playback.onended = resetPlay;
+    playback.onpause = resetPlay;
+    playback.onerror = () => {
+      if (destroyed || state !== 'recorded') return;
+      resetPlay();
+      error.hidden = false;
+      error.textContent = 'Couldn’t play this recording.';
+    };
+    setState('recorded');
+  }
+
+  async function togglePlayback() {
+    if (state !== 'recorded' || !playback) return;
+    const currentPlayer = playback;
+    const currentAttempt = ++playbackAttempt;
+    if (!currentPlayer.paused) { currentPlayer.pause(); return; }
+    try {
+      await currentPlayer.play();
+      if (destroyed || currentPlayer !== playback || currentAttempt !== playbackAttempt || state !== 'recorded') return;
+      error.hidden = true;
+      play.textContent = 'Pause';
+      play.setAttribute('aria-label', 'Pause recording playback');
+    } catch {
+      if (destroyed || currentPlayer !== playback || currentAttempt !== playbackAttempt || state !== 'recorded') return;
+      error.hidden = false;
+      error.textContent = 'Couldn’t play this recording. Try again.';
+    }
+  }
+
+  function discard() {
+    if (state !== 'recorded') return;
+    resetRecorder();
+    activeMilliseconds = 0;
+    segmentStarted = null;
+    completed = false;
+    drawBaseline();
+    renderTime();
+    setState('idle');
+    primary.focus({ preventScroll: true });
+  }
+
+  function continueRecording() {
+    if (state !== 'recorded' || !recordingResult || completed) return;
+    completed = true;
+    const result = recordingResult;
+    releasePreview();
+    setState('complete');
+    onComplete?.(result);
   }
 
   function fail(message) {
@@ -265,7 +380,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
         if (!destroyed && currentAttempt === attempt) fail('Recording was interrupted. Try again.');
       };
       currentRecorder.onstop = () => {
-        if (destroyed || currentAttempt !== attempt || completed || state === 'error') return;
+        if (destroyed || currentAttempt !== attempt || completed || recordingResult || state === 'error') return;
         endSegment();
         releaseCapture();
         const type = currentRecorder.mimeType || chunks[0]?.type || 'audio/webm';
@@ -274,10 +389,8 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
           fail('No audio was captured. Try recording again.');
           return;
         }
-        completed = true;
         const duration = activeMilliseconds / 1000;
-        setState('complete');
-        onComplete?.({ blob, duration, mimeType: type });
+        showRecorded({ blob, duration, mimeType: type });
       };
       connectWaveform(stream);
       currentRecorder.start(250);
@@ -290,6 +403,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   }
 
   function togglePause() {
+    if (state === 'recorded') { discard(); return; }
     if (!recorder || destroyed) return;
     try {
       if (state === 'recording') {
@@ -313,13 +427,20 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   function stop() {
     if (!recorder || destroyed || !['recording', 'paused'].includes(state)) return;
     endSegment();
+    if (!reducedMotion.matches) renderHistory();
     stopAnimation();
     setState('stopping');
-    try { recorder.stop(); } catch { fail('Couldn’t finish recording. Try again.'); }
+    try {
+      recorder.stop();
+      // Stop capture immediately. Final buffered data arrives in the stop event,
+      // while the local preview no longer holds the microphone open.
+      releaseCapture();
+    } catch { fail('Couldn’t finish recording. Try again.'); }
   }
 
   function primaryAction() {
     if (state === 'recording' || state === 'paused') stop();
+    else if (state === 'recorded') continueRecording();
     else void start();
   }
 
@@ -334,6 +455,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
 
   primary.addEventListener('click', primaryAction);
   pause.addEventListener('click', togglePause);
+  play.addEventListener('click', togglePlayback);
   reducedMotion.addEventListener('change', motionChanged);
   setState('idle');
 
@@ -345,6 +467,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
       resetRecorder();
       primary.removeEventListener('click', primaryAction);
       pause.removeEventListener('click', togglePause);
+      play.removeEventListener('click', togglePlayback);
       reducedMotion.removeEventListener('change', motionChanged);
       root.remove();
     },
