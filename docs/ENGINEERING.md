@@ -54,7 +54,7 @@ The SDK handles pan, rotation, touch pinch and two-finger pitch. Right-drag/Cont
 
 Zoom range is 0.7–20, keeping the complete Earth readable rather than allowing a tiny distant globe. SDK globe latitude/zoom adjustments can affect reported values, so verify the actual geographic view. DOM `data-zoom`, `data-pitch`, `data-moving`, coordinates and state expose camera diagnostics for browser QA without global application objects.
 
-Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and sprites; `s3.amazonaws.com/elevation-tiles-prod` for elevation. Both require Internet. Provider attribution remains available, with terrain source credits in `assets/terrain-attribution.html`. MapLibre and Allo licenses are packaged. There are no API keys or user media uploads.
+Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and sprites; `s3.amazonaws.com/elevation-tiles-prod` for elevation. Both require Internet. Provider attribution starts collapsed behind the small info button, keeping credit text out of the internal design preview; tapping or keyboard-activating the button reveals the full credits. Source updates and resizing preserve that choice. Terrain source credits are also in `assets/terrain-attribution.html`. MapLibre and Allo licenses are packaged. There are no API keys or user media uploads.
 
 ## UI scope and overlays
 

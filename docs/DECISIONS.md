@@ -78,6 +78,10 @@ Use statuses **confirmed requirement**, **provisional implementation**, **propos
 
 **System chrome refinement:** add a fixed 76px progressive top blur mirroring the bottom’s six-layer stack and stopping before the controls. Use system/SF 17px/600 status typography, refined icons, a 59px status region and a 124×36px island. These are browser-prototype proportions for the existing 390×844 screen, not a claim of exact native UI for a specified iPhone model.
 
+## 2026-11-28 — Quiet attribution for the internal preview
+
+The user requested hiding the visible OpenFreeMap watermark during internal design experiments. Start the compact attribution control closed, including before source metadata loads. The small info button still reveals all provider credits on demand; no source attribution is deleted.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

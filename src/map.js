@@ -28,6 +28,12 @@ export function createMemoryMap(container) {
     },
   });
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  // Keep credits behind the info button from the first frame. Marking compact
+  // now also prevents the SDK expanding them when source metadata first arrives.
+  const attribution = container.querySelector('.maplibregl-ctrl-attrib');
+  attribution.classList.add('maplibregl-compact');
+  attribution.classList.remove('maplibregl-compact-show');
+  attribution.removeAttribute('open');
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
   // an explicit target so a deliberate swipe can traverse several levels smoothly.
   map.scrollZoom.disable();
