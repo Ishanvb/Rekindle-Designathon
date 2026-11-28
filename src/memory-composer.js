@@ -2,6 +2,7 @@ import { demoPhotos, demoVideos } from './demo-library.js';
 import { mountAudioRecorder } from './audio-recorder.js';
 import { createMediaTile } from './memory-layer.js';
 import { searchPlaces } from './geocoder.js';
+import { resolveMediaDate } from './media-metadata.js';
 import { localToday, formatDate, isCalendarDate } from './model.js';
 
 const titles = { photo: 'Photo', note: 'Note', audio: 'Audio', video: 'Video' };
@@ -107,7 +108,14 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
       body.classList.toggle('library-more', scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2);
     }
     scroll.addEventListener('scroll', syncEdges, { passive: true });
-    const choose = footer(`Choose ${titles[type]}`, () => chooseLocation({ ...selected, location: { ...selected.location }, experienceDate: selected.experienceDate || (selected.dateSource === 'unknown' ? '' : localToday()) }));
+    const choose = footer(`Choose ${titles[type]}`, async () => {
+      const memory = selected;
+      const currentView = viewGeneration;
+      choose.disabled = true;
+      const date = await resolveMediaDate(memory);
+      if (currentView !== viewGeneration) return;
+      chooseLocation({ ...memory, ...date, location: { ...memory.location } });
+    });
     choose.disabled = !selected;
     for (const item of items) {
       const cell = button('', 'library-item', () => {

@@ -9,12 +9,14 @@ class Element extends EventTarget {
     this.dataset = {};
     this.attributes = {};
     this.children = [];
+    this.paused = true;
   }
   set innerHTML(value) {
     this.markup = value;
     this.nodes = new Map([
       '.audio-recorder__time', '.audio-recorder__error',
       '.audio-recorder__ruler',
+      '.audio-recorder__recorded', '.audio-recorder__play',
       '[data-audio-action="primary"]', '[data-audio-action="pause"]',
       '.audio-recorder__announcement',
     ].map(selector => [selector, new Element()]));
@@ -25,6 +27,11 @@ class Element extends EventTarget {
   querySelector(selector) { return this.nodes.get(selector); }
   querySelectorAll() { return this.bars; }
   setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  focus() {}
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; this.onpause?.(); }
+  load() {}
   click() { this.dispatchEvent(new Event('click')); }
 }
 
@@ -35,6 +42,9 @@ function harness(t, getUserMedia, onComplete, options = {}) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   };
   const recorders = [];
+  const players = [];
+  const previewUrls = [];
+  const revokedUrls = [];
   const mediaQuery = Object.assign(new EventTarget(), { matches: options.reducedMotion ?? false });
   class Recorder {
     static isTypeSupported(type) { return type === 'audio/webm;codecs=opus'; }
@@ -72,7 +82,15 @@ function harness(t, getUserMedia, onComplete, options = {}) {
     resume() { return Promise.resolve(); }
     close() { closedContexts++; return Promise.resolve(); }
   }
-  install('document', { createElement: () => new Element() });
+  install('document', { createElement: tag => {
+    const node = new Element();
+    if (tag === 'audio') players.push(node);
+    return node;
+  } });
+  install('URL', {
+    createObjectURL() { const url = `blob:preview-${previewUrls.length}`; previewUrls.push(url); return url; },
+    revokeObjectURL(url) { revokedUrls.push(url); },
+  });
   install('navigator', { mediaDevices: { getUserMedia: (...args) => { requests++; return getUserMedia(...args); } } });
   install('window', {
     MediaRecorder: Recorder,
@@ -100,9 +118,10 @@ function harness(t, getUserMedia, onComplete, options = {}) {
   } });
   const root = container.children[0];
   return {
-    editor, root, container, recorders, completions,
+    editor, root, container, recorders, completions, players, previewUrls, revokedUrls,
     primary: root.querySelector('[data-audio-action="primary"]'),
     pause: root.querySelector('[data-audio-action="pause"]'),
+    play: root.querySelector('.audio-recorder__play'),
     setTime(value) { now = value; },
     tick(value) { now = value; for (const callback of [...intervals.values()]) callback(); },
     renderFrame() {
@@ -140,14 +159,21 @@ test('audio access is explicit and completed duration excludes time spent paused
   assert.equal(h.root.dataset.state, 'recording');
   h.setTime(10000);
   h.primary.click();
+  assert.equal(mic.stopped(), 1, 'stop releases the microphone before final data arrives');
   h.setTime(11000);
   h.recorders[0].finish();
+  assert.equal(h.root.dataset.state, 'recorded');
+  assert.equal(h.completions.length, 0, 'recording remains a draft until Continue');
+  assert.equal(h.primary.textContent, 'Continue');
+  assert.equal(h.pause.textContent, 'Discard');
+  h.primary.click();
   assert.equal(h.completions.length, 1);
   assert.equal(h.completions[0].duration, 4);
   assert.equal(h.completions[0].mimeType, 'audio/webm;codecs=opus');
   assert.ok(h.completions[0].blob.size > 0);
   assert.equal(mic.stopped(), 1);
   h.recorders[0].finish();
+  h.primary.click();
   assert.equal(h.completions.length, 1);
 });
 
@@ -186,6 +212,7 @@ test('the parent can synchronously destroy on completion and retain the captured
   h.setTime(2000);
   h.primary.click();
   h.recorders[0].finish();
+  h.primary.click();
   assert.equal(h.completions.length, 1);
   assert.equal(await h.completions[0].blob.text(), 'sample audio');
   assert.equal(h.completions[0].duration, 2);
@@ -276,4 +303,42 @@ test('reduced motion captures actual history while keeping the waveform still', 
   h.setReducedMotion(false);
   h.renderFrame();
   assert.ok(h.root.bars.some(bar => Number(bar.attributes.height) > 30), 'recorded history remains available');
+});
+
+test('a recording preview only plays on request and Discard releases it and resets capture', async t => {
+  const mic = capture();
+  const h = harness(t, async () => mic.stream, undefined, { signal: 18 });
+  h.primary.click();
+  await Promise.resolve();
+  h.tick(1000);
+  h.renderFrame();
+  h.primary.click();
+  h.recorders[0].finish();
+  assert.equal(h.players[0].paused, true, 'recorded preview never autoplays');
+  h.play.click();
+  await Promise.resolve();
+  assert.equal(h.players[0].paused, false);
+  assert.equal(h.play.textContent, 'Pause');
+  h.pause.click();
+  assert.equal(h.root.dataset.state, 'idle');
+  assert.equal(h.primary.textContent, 'Record audio');
+  assert.equal(h.root.querySelector('.audio-recorder__time').textContent, '0:00');
+  assert.ok(h.root.bars.every(bar => bar.attributes.opacity === '0'));
+  assert.equal(h.players[0].paused, true);
+  assert.deepEqual(h.revokedUrls, h.previewUrls);
+  assert.equal(h.completions.length, 0);
+  assert.equal(mic.stopped(), 1);
+});
+
+test('closing the recorded preview revokes its local URL without completing the draft', async t => {
+  const mic = capture();
+  const h = harness(t, async () => mic.stream);
+  h.primary.click();
+  await Promise.resolve();
+  h.primary.click();
+  h.recorders[0].finish();
+  h.editor.destroy();
+  assert.deepEqual(h.revokedUrls, h.previewUrls);
+  assert.equal(h.completions.length, 0);
+  assert.equal(h.players[0].paused, true);
 });

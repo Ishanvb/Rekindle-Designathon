@@ -5,6 +5,7 @@
   min-height: 0;
   width: 100%;
   color: #f4f4f5;
+  container: audio-recorder / size;
 }
 
 .audio-recorder__visual {
@@ -13,7 +14,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 158px;
+  min-height: 0;
   padding: 6px 6px 20px;
 }
 
@@ -21,6 +22,9 @@
   display: block;
   width: 100%;
   height: 148px;
+  flex: 0 1 148px;
+  min-height: 48px;
+  max-height: 148px;
   max-width: 340px;
   overflow: hidden;
   fill: none;
@@ -80,9 +84,39 @@
   stroke: #a74340;
 }
 
+.audio-recorder__readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.audio-recorder__recorded {
+  color: #9c9ca4;
+  font-size: 13px;
+  letter-spacing: -.15px;
+}
+
+.audio-recorder__play {
+  min-width: 58px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 7%);
+  color: #e8e8eb;
+  font-size: 14px;
+  transition: transform 160ms var(--ease);
+}
+
+.audio-recorder__play:active {
+  transform: scale(.94);
+}
+
 .audio-recorder__time {
   position: relative;
-  margin: 14px 0 0;
+  margin: 0;
   color: #e8e8eb;
   font-size: 30px;
   font-weight: 500;
@@ -107,6 +141,23 @@
 .audio-recorder[data-state="recording"] .audio-recorder__time::before {
   background: #ff6754;
   box-shadow: inset 0 .5px 1px rgb(255 255 255 / 35%), 0 0 7px rgb(255 76 61 / 28%);
+}
+
+.audio-recorder[data-state="recorded"] .audio-recorder__time::before {
+  display: none;
+}
+
+.audio-recorder[data-state="recorded"] .audio-recorder__history {
+  transform-origin: 80px 66px;
+  animation: audio-history-settle .42s var(--ease) both;
+}
+
+.audio-recorder[data-state="recorded"] .audio-recorder__controls {
+  animation: audio-review-enter .3s var(--ease) both;
+}
+
+.audio-recorder[data-state="recorded"] .audio-recorder__readout {
+  animation: audio-review-enter .3s var(--ease) both;
 }
 
 .audio-recorder__controls {
@@ -158,6 +209,11 @@
   border-radius: 4px;
 }
 
+.audio-recorder[data-state="recorded"] .audio-recorder__button--primary::before,
+.audio-recorder[data-state="complete"] .audio-recorder__button--primary::before {
+  display: none;
+}
+
 .audio-recorder__button--secondary {
   background: linear-gradient(rgb(255 255 255 / 8%), rgb(255 255 255 / 5%));
   color: #f3f3f3;
@@ -192,6 +248,31 @@
   white-space: nowrap;
 }
 
+/* The compact tray keeps every action visible while the recording display
+   yields space. At a 202px body: 48px waveform + 44px readout + 8px spacing,
+   followed by two 48px controls and their 6px gap. */
+@container audio-recorder (max-height: 260px) {
+  .audio-recorder__visual { padding: 0 6px 4px; }
+  .audio-recorder__readout { margin-top: 4px; }
+  .audio-recorder__time { font-size: 26px; }
+  .audio-recorder__controls { gap: 6px; }
+  .audio-recorder__button { min-height: 48px; padding: 11px 20px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .audio-recorder__button { transition: none; }
+  .audio-recorder__button, .audio-recorder__play { transition: none; }
+  .audio-recorder[data-state="recorded"] .audio-recorder__history,
+  .audio-recorder[data-state="recorded"] .audio-recorder__controls,
+  .audio-recorder[data-state="recorded"] .audio-recorder__readout { animation: none; }
+}
+
+@keyframes audio-history-settle {
+  0% { transform: scaleY(1); opacity: 1; }
+  55% { transform: scaleY(.82); opacity: .78; }
+  100% { transform: scaleY(.9); opacity: .9; }
+}
+
+@keyframes audio-review-enter {
+  from { transform: translateY(7px); opacity: 0; filter: blur(2px); }
+  to { transform: translateY(0); opacity: 1; filter: blur(0); }
 }

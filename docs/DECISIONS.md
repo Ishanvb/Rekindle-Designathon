@@ -205,6 +205,14 @@ This entry records the implementation direction; new end-to-end verification is 
 
 **Boundary:** static place markers and session-created memory tiles coexist. Only the latter disappear on reload. There is no backend sharing or durable saving. Combined map/creation/media verification is required after the merge; prior branch results do not establish it.
 
+## 2026-11-28 — Automatic dates and the populated personal map
+
+**Confirmed latest user direction:** use a photo’s available capture-date metadata automatically; when it is missing, default to the current local upload/add day. Keep the date editable and remove the Add date prerequisite. Mark the fallback `dateSource: 'upload-day'`; it is not evidence of the original historical date. Preserve `experienceDate` separately from `addedAt`. This supersedes the earlier unknown-date gate, whose decision remains historical above.
+
+**Confirmed default content:** show all 14 authentic team media assets on the private personal map at their team-assigned coordinates, then let the user add new memories. Do not seed supplemental stock or invent a collection. These authentic fixtures restore on reload; new session additions and recordings clear. The static miniature/place layer remains separate.
+
+Metadata extraction and the populated-map behavior require combined verification; do not imply device-library access, automatic GPS extraction, persistent saving or sharing.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

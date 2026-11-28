@@ -2,7 +2,7 @@
 
 ## Current implementation: map and creation prototype
 
-The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The team’s place miniatures/city stacks are present; a confirmed photo, note, audio or video adds a separate private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Place city-grouping exists; session-memory stacking, building detail, dated timeline and flights remain planned. Bottom navigation remains absent.
+The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom plus entry for four creation flows. No presentation UI exists outside the phone. The team’s place miniatures/city stacks and all 14 authentic media fixtures are present on My Map; a confirmed photo, note, audio or video adds a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Place city-grouping exists; session-memory stacking, building detail, dated timeline and flights remain planned. Bottom navigation remains absent.
 
 ### Real geography and globe
 
@@ -50,7 +50,7 @@ Use a 16px centred title and an icon-only Back button with an accessible name. N
 
 Photos opens 12 authentic team photos before 32 supplemental stock images. A selected image gets a visible and accessible selection state; Choose Photo leads to Location. Video uses the same flow with two authentic team clips before three supplemental stock clips, all with posters. Keep playback deliberate. A video start/end range previews a trim; it is metadata over the original local clip, not a re-encoded or cropped file.
 
-Authentic entries use the team’s place mapping and unknown experience dates; Add date must be completed before Add memory. Stock entries use approximate location/date metadata marked as demo. Notes/audio created now may default to today. Selection can move the map to that proposed location, but the interface must not say EXIF was detected or that the device photo library was read. The source location is an example to confirm or adjust, not proof of an exact camera position. The library and licenses are documented in `assets/demo/README.md`.
+Authentic entries use the team’s place mapping. Resolve their date from available capture metadata or, when absent, the current local upload/add day with `dateSource: 'upload-day'`. Keep the date editable and do not add a missing-metadata gate. Stock entries use approximate location/date metadata marked as demo. Notes/audio created now may default to today. Selection can move the map to that proposed location, but the interface must not imply GPS was detected or that the device photo library was read. A capture date is identified as metadata-derived only when extraction actually supplied it. The source location is an example to confirm or adjust, not proof of an exact camera position. The library and licenses are documented in `assets/demo/README.md`.
 
 ### Note and audio
 
@@ -64,9 +64,9 @@ All four media types converge on **Location** before final review. The upper map
 
 Place search uses Photon’s public OpenStreetMap-based geocoder. Typed queries are debounced approximately 700ms; reverse lookup is throttled after map movement. Search queries and chosen coordinates are sent to Photon, while media and note content stay local. Handle stale responses, empty results and network failures honestly. No device geolocation is requested.
 
-Final review shows the content preview, place and editable experience date before **Add memory**. Keep the map clear but lock panning so the selected point remains stable. Back/Edit location reopens adjustment. Library dates are demo values until corrected, not detected capture dates; date-only values remain `YYYY-MM-DD`. Store `addedAt` independently from `experienceDate`.
+Final review shows the content preview, place and editable experience date before **Add memory**. Keep the map clear but lock panning so the selected point remains stable. Back/Edit location reopens adjustment. Authentic dates use capture metadata or a clearly sourced upload-day fallback; stock dates remain demo values. Date-only values remain `YYYY-MM-DD`. Store `addedAt` independently from `experienceDate`.
 
-Adding creates a private session-only tile on My Map, following a continuous approximately 1.5-second arc with spring settling. Remove the earlier spin and held central pose. Reduced motion removes travel. The map returns from split view with the tile retained for the session; the static team place miniatures remain separate and Friends stays empty. Refresh clears additions and recordings. Stacking, full memory details, uploads, persistent saving and sharing remain deferred.
+Adding creates a private session-only tile on My Map, following a continuous approximately 1.5-second arc with spring settling. Remove the earlier spin and held central pose. Reduced motion removes travel. The map returns from split view with the tile retained for the session; the static team place miniatures remain separate and Friends stays empty. Refresh clears new additions and recordings, then restores all 14 authentic media fixtures at the team-assigned coordinates. Supplemental stock is never seeded automatically. Stacking, full memory details, uploads, persistent saving and sharing remain deferred.
 
 ### Profile dismissal and keyboard
 

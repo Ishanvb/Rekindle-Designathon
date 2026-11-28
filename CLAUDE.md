@@ -8,7 +8,7 @@
 - **This file** owns the *build*: tech stack, module boundaries, map + flight implementation, the miniature rendering pipeline, media rules, **which photo belongs to which place**, team workflow and the demo checklist. It wins on those topics.
 - If you change a decision here, also log it in `docs/DECISIONS.md` and tell the team.
 
-Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md`/interaction contracts supersede older planned implementation notes below. Place/media mapping in §5 remains the content reference. `TODO` means unresolved; authentic experience dates remain unknown until supplied.
+Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md`/interaction contracts supersede older planned implementation notes below. Place/media mapping in §5 remains the content reference. `TODO` means unresolved. Capture-date metadata is used when available; missing dates fall back to the current local upload/add day and remain editable.
 
 ---
 
@@ -18,11 +18,11 @@ Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md
 
 **Keep the module names distinct:** `src/places.js` is the static City/Place/render registry; `src/geocoder.js` is the Photon forward/reverse service client. `src/memory-composer.js` owns creation stages, `src/creation.js` owns the lift, `src/memory-layer.js` owns session tiles, and `src/audio-recorder.js` owns explicit local capture. There is already an add tray; §9 describes a separate planned building-detail tray.
 
-**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Authentic dates have not been supplied: show Add date and disable Add memory until a date is entered. Never copy illustrative stock dates onto them. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
+**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Capture-date metadata supplies authentic dates where available; otherwise use the current local day with `dateSource: 'upload-day'`, without blocking Add. Never copy illustrative stock dates onto authentic media. The current 12 JPEGs have no retained EXIF capture date and the two MP4s have no explicit capture-date tag, so all 14 currently use the upload-day fallback. Existing stock dates remain labelled demo. My Map initially seeds all 14 authentic media items at their assigned coordinates; supplemental stock remains gallery-only. The 14 fixtures restore on reload, while new session additions clear. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
 
 **Extend this. Don't rewrite it.** Keep the globe style, the glass controls and the wheel/zoom handling.
 
-The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact dates remain unknown. Place markers/city grouping exist. Building detail, a dated timeline and plane flights below are still planned:
+The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact historical dates are verified only where capture metadata or the team supplies them; upload-day fallbacks are not historical evidence. Place markers/city grouping exist. Building detail, a dated timeline and plane flights below are still planned:
 
 1. **Places shown as miniature renderings.** Each visited place appears on the map as a small AI-made architectural miniature of its building (style reference: https://www.pengzhe.ng/c/2026-06-09-soma-apartment-tour). The place's memories (photo, video, audio, note) peek out behind it as a small stack. At globe/region zoom, each city's places gather into one stack.
 2. **Plane flight between cities.** On the daily timeline, when the newly selected day's places are in a different city from the one in view, the camera pulls out to the globe, a small plane flies along a great-circle arc, then the camera settles on the new city.
@@ -73,7 +73,7 @@ Each person owns their files. Coordinate before editing someone else's. Shared: 
 
 ## 4. Data model (build against this)
 
-This is the proposed persistent/team memory schema, not proof of a populated timeline. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; neither field should be inferred for authentic files with unknown dates. Dates in the example below illustrate shape only.
+This is the proposed persistent/team memory schema, not proof of a populated timeline. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; use available capture metadata for experienceDate, else the current local day labelled upload-day; addedAt remains an independent addition timestamp. Dates in the example below illustrate shape only.
 
 ```js
 // Place = a building on the map, shown as a miniature
@@ -114,7 +114,7 @@ This is the proposed persistent/team memory schema, not proof of a populated tim
 
 ## 5. Places ↔ photos (content source of truth)
 
-Original filenames are as uploaded. Coordinates are approximate: **verify in Google Maps** (right-click → copy coordinates). **All dates are TODO.**
+Original filenames are as uploaded. Coordinates are approximate: **verify in Google Maps** (right-click → copy coordinates). **Date rule:** use available capture-date metadata, otherwise today’s local upload/add day with `dateSource: 'upload-day'`. Dates stay editable and are not a prerequisite question. Do not treat the fallback as a verified historical capture date.
 
 ### Toronto
 | Place id | Name | Media (original → repo path) | Approx lat, lng |
@@ -279,7 +279,7 @@ The creation tray already exists. A building-detail tray is still planned; build
 
 ## 11. Open questions (answer → update §5 and DECISIONS)
 
-1. **Dates** for every place, and the city order (assumed Toronto/Waterloo → Barcelona → Delhi).
+1. Confirm any historical dates not recoverable from capture metadata and the actual city order. The working prototype already uses editable upload-day fallbacks; this does not block creation.
 2. `Dehli_Mall.JPG` shows dinner at Daryaganj: was that inside DLF Emporio?
 3. ~~Glen Baillie, sizzler photo, missing locations~~ Resolved 11:40: both photos stay at their named places. Addresses found; coordinates still need a Google Maps check.
 4. Team names (§3), Vercel account owner.

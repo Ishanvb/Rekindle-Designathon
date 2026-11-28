@@ -45,11 +45,14 @@ export function createMediaTile(memory, { size = 56 } = {}) {
 /** Session-only memories. The map owns position; a child tile owns visual motion. */
 export function createMemoryLayer({ getMapController, screen }) {
   const records = [];
+  const recordIds = new Set();
   const ownedBlobURLs = new Set();
   const activeFlights = new Set();
   let draft = null;
   let draftLabel = null;
   let destroyed = false;
+  let resolveDestroyed;
+  const destroyedSignal = new Promise(resolve => { resolveDestroyed = resolve; });
   const mapContainer = screen.querySelector('#map');
 
   function syncScope() {
@@ -95,34 +98,64 @@ export function createMemoryLayer({ getMapController, screen }) {
       width: rect.width / scale, height: rect.height / scale };
   }
 
-  async function place(memory, originElement) {
-    if (destroyed) return;
+  async function readyMap() {
+    if (destroyed) return null;
+    const controller = getMapController();
+    if (!controller) throw new Error('The map is not ready yet.');
+    try { await Promise.race([controller.ready, destroyedSignal]); }
+    catch (error) { if (destroyed) return null; throw error; }
+    if (destroyed) return null;
+    // Keep map bootstrapping behind app.js's existing loading/error boundary.
+    const module = await Promise.race([import('../assets/vendor/maplibre-gl.mjs'), destroyedSignal]);
+    return destroyed || !module ? null : { controller, Marker: module.Marker };
+  }
+
+  function addMarker(memory, { controller, Marker }, { hidden = false } = {}) {
     const { longitude, latitude } = memory.location || {};
     if (![longitude, latitude].every(Number.isFinite) || Math.abs(latitude) > 90) {
       throw new TypeError('A memory needs a valid geographic location.');
     }
-    const controller = getMapController();
-    if (!controller) throw new Error('The map is not ready yet.');
-    await controller.ready;
-    if (destroyed) return;
-    // Keep map bootstrapping behind app.js's existing loading/error boundary.
-    const { Marker } = await import('../assets/vendor/maplibre-gl.mjs');
-    if (destroyed) return;
-
     const element = document.createElement('div');
     element.className = 'placed-memory-pin';
+    element.hidden = (memory.scope || 'personal') !== (screen.dataset.mapScope || 'personal');
+    if (memory.id) element.dataset.memoryId = memory.id;
     element.setAttribute('role', 'img');
     const label = `${memory.type === 'photo' ? 'Photo' : memory.type[0].toUpperCase() + memory.type.slice(1)} memory`;
     element.setAttribute('aria-label', `${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
-    element.style.visibility = 'hidden';
+    if (hidden) element.style.visibility = 'hidden';
     element.append(createMediaTile(memory));
-    const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' })
+    const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
       .setLngLat([longitude, latitude]).addTo(controller.map);
     const record = { memory, element, marker, scope: memory.scope || 'personal' };
     records.push(record);
+    if (memory.id) recordIds.add(memory.id);
     for (const value of [memory.src, memory.thumbnail]) {
       if (typeof value === 'string' && value.startsWith('blob:')) ownedBlobURLs.add(value);
     }
+    return record;
+  }
+
+  /** Mount supplied memories once, without performing a creation animation. */
+  async function seed(memories) {
+    const ready = await readyMap();
+    if (!ready) return 0;
+    let added = 0;
+    for (const memory of memories) {
+      if (typeof memory.id !== 'string' || !memory.id) throw new TypeError('Seeded memories need stable IDs.');
+      if (recordIds.has(memory.id)) continue;
+      const { element } = addMarker(memory, ready);
+      element.classList.add('seeded-memory-pin');
+      added++;
+    }
+    syncScope();
+    return added;
+  }
+
+  async function place(memory, originElement) {
+    const ready = await readyMap();
+    if (!ready) return;
+    const { controller } = ready;
+    const { element } = addMarker(memory, ready, { hidden: true });
     syncScope();
 
     const rect = screen.getBoundingClientRect();
@@ -249,16 +282,19 @@ export function createMemoryLayer({ getMapController, screen }) {
   }
 
   function destroy() {
+    if (destroyed) return;
     destroyed = true;
+    resolveDestroyed();
     clearDraft();
     for (const operation of activeFlights) operation.cancel();
     activeFlights.clear();
     for (const { marker } of records) marker.remove();
     records.length = 0;
+    recordIds.clear();
     mapContainer?.removeEventListener('map-scope-change', syncScope);
     for (const url of ownedBlobURLs) URL.revokeObjectURL(url);
     ownedBlobURLs.clear();
   }
 
-  return { showDraft, updateDraftLocation, clearDraft, place, destroy };
+  return { seed, showDraft, updateDraftLocation, clearDraft, place, destroy };
 }
