@@ -1,18 +1,19 @@
-# Rekindle — designathon prototype
+# Rekindle — map foundation
 
-A personal map of lived experience. This repository starts with shared product/agent documentation and an interactive browser prototype presented inside an iPhone-like frame.
+Every agent starts with [AGENTS.md](AGENTS.md). Product context, interaction contracts and open decisions live in [docs/](docs/PRODUCT.md).
 
-**Every agent starts with [AGENTS.md](AGENTS.md).** Product direction, interaction contracts, technical context and open decisions live in [docs/](docs/PRODUCT.md).
+The page contains only an interactive phone: a real worldwide map, expanding glass map selector and profile. No sample memories or bottom product controls.
 
-## Run locally
+## Run
 
-Requires Node 20+. There are no packages to install.
+Node 20+:
 
 ```sh
+npm ci
 npm run dev
 ```
 
-Open the localhost URL printed in the terminal. Drag the map, tap a photo, switch maps, try the daily timeline or add a note. Notes survive refresh in this browser. Reset clears only this prototype's saved notes. The grey touch cursor appears inside the phone when using a mouse.
+Open the printed localhost URL. Drag to pan/rotate, scroll or pinch to zoom, double-click to zoom in. With the map focused, use arrows/+/-; **Home** frames Earth and **End** returns to Toronto. Right-drag/Control-drag or two-finger vertical drag tilts into 3D; Shift+arrows also tilt/rotate. Escape dismisses open glass panels. Internet is required for map tiles.
 
 ```sh
 npm run check
@@ -20,8 +21,10 @@ npm test
 npm run build
 ```
 
-The static build is written to `dist/` and can be served by any static host. Module files need an HTTP server; opening `index.html` directly with `file://` is unsupported.
+`dist/` is ready for a static host. The renderer/worker are copied from the pinned npm dependency during dev/build. No API key is required.
 
-## Honest prototype boundaries
+## Map and integration
 
-The map is an interactive local illustration, not live map tiles. People, maps and memories are demo fixtures. New text notes are local only. There is no authentication, real sharing, cross-device backend, media upload or native iOS app. “Rekindle,” the palette, frontend approach and tray layouts remain provisional; see [DECISIONS](docs/DECISIONS.md) and [SCOPE](docs/SCOPE.md).
+MapLibre GL JS renders one stylized OpenFreeMap vector globe with atmospheric scattering and Mapzen relief lighting. Colour gradually desaturates into grey streets as you zoom in. Allo Medium is used in the interface and Latin map labels. Building footprints/heights form simple lit 3D volumes. This is Apple-inspired styling, not Apple MapKit. Attribution is available inside the map. See [asset provenance](assets/README.md).
+
+The teammate can add authentic photos, annotations, audio and video later, using geographical coordinates on the persistent map. The camera controller in `src/map.js` exposes `flyTo` for future day-by-day, intercontinental timeline navigation. No memory or timeline UI is currently mounted; accounts, sharing and persistence remain deferred. See [ENGINEERING](docs/ENGINEERING.md).

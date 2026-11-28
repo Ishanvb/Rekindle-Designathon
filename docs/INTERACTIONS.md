@@ -1,46 +1,43 @@
 # Interaction contracts
 
-This file defines intended behaviour. The current prototype's deliberate limits are listed in SCOPE; temporary choices here do not close team questions in DECISIONS.
+## Current implementation: map foundation
 
-## Map and controls
+The latest user direction is to reserve the design and work only on the real map, dropdown and profile. No presentation UI exists outside the phone. No memories, annotations, photos, creation controls, timeline or bottom navigation appear yet.
 
-The resting state shows all memories across all dates on the selected map. Pan and zoom should remain available. Geography provides context while photo/note/audio artefacts remain prominent. Recenter returns to a relevant collection position; it must not silently request geolocation. Only request location when the user intentionally chooses it and permission is needed.
+### Real geography and globe
 
-Top-centre **Your map** opens available personal/friend/group maps with names and optional avatars. Selection updates the existing map rather than navigating to another page. The dropdown's final friend/group organization remains open. Top-right profile opens secondary settings, privacy, invitations and groups contextually. Do not permanently expose those functions.
+The map stays mounted for the entire session. Drag to pan/rotate, wheel or pinch to zoom, double-click to zoom in, and use keyboard arrows or +/−. It supports street-level detail through the complete globe without artificial local bounds. Start in downtown Toronto. Low zoom uses stylized vector geography, colored elevation relief, hillshade and an atmospheric scattering shader on the same globe. One continuous style gradually desaturates to grey detailed streets; there is no photographic layer or satellite-to-map transition. Source attributions remain accessible. Large wheel/trackpad gestures now accumulate an explicit zoom target (up to 4.5 levels per event, 150ms settling), while small movements retain precision. Zoom is centre-anchored because around-point easing is unsupported on this globe camera. Pinch remains native at a slightly faster rate.
 
-Current shell: drag the schematic canvas to pan; wheel or visible +/− controls zoom; recenter restores its initial position. The same coordinate surface remains mounted. These are bounded illustration transforms, not real geographic projection or map tiles.
+For fast keyboard inspection, focus the map and use **Home** to frame Earth or **End** to return to downtown Toronto. These shortcuts add no on-screen controls. At close zoom, right-drag or Control-drag tilts/rotates; on touch use two-finger vertical tilt. Shift+Up/Down also changes pitch. Buildings extrude from zoom 14 to 15 using available footprints/heights. Reduced motion removes camera animation. A future timeline can call `flyTo({ longitude, latitude, zoom, duration })` on the controller from `createMemoryMap`; the method stops an in-progress flight before starting another. Coordinates use longitude/latitude, never illustration pixels.
 
-## Memory artefacts and stacking
+Do not ask for geolocation implicitly. No user location, background tracking or route inference is involved. The starting coordinates are a fixed public city location.
 
-At close zoom show individual photos, annotations, audio and video thumbnails. At intermediate zoom, nearby items should continuously gather into layered stacks; retain glimpses of different media. At distant zoom, show representative content, fewer visible layers and a subtle count when helpful. Preserve the sense that original objects remain present. Exact clustering thresholds, merge/split rules and library integration are open.
+### Map selector
 
-The initial shell demonstrates a fixed local grouping with continuous position/rotation changes when zooming out. It is a visual study, not a geographical clustering algorithm. Clicking a stacked cover zooms back in before selecting an individual memory.
+The top-centre **Your map** pill expands into the same surface: a rounded glass card inset 16px from screen edges with padded rows. The chevron rotates and profile fades while it is open. Only the actual personal collection is listed; no fake friend/group collections. Selecting it closes the card and preserves the camera. Opening/closing does not remount the map.
 
-Selecting a memory opens contextual detail while retaining the map. Photos expand, text becomes readable, original date/place and creator appear. Longer-term audio should play only on user action and show progress; videos are secondary. Never infer or claim verified routes from sparse memory locations.
+### Profile
 
-## Creation
+The top-right profile button toggles a matching glass panel beneath it. It contains a generic profile identity, personal-map entry and private-default product intent. There are no fake accounts, invitations, settings toggles or authentication. The map entry opens the selector. Only one panel can be open.
 
-Intended entry candidates include a floating button, long press, photo import or explicitly permitted current location. Exact entry and tray layout remain open. Creation should be lightweight enough for a short note in seconds, progressively revealing additional options.
+### Dismissal and keyboard
 
-Prototype choice: a floating + opens a note tray with title, reflection and original date. Save places a new private note at the centre of the current schematic viewport, adds the selected map association, and stores it locally. It does not upload media or use GPS. Empty required fields use native form validation. The default date is the selected day in timeline mode, otherwise the current local calendar day. Saving exits timeline mode so the new artefact remains easy to find. Browser-storage failures must be reported without discarding the in-memory note.
+Click the active trigger again, click outside the card or press Escape to close. Escape returns focus to the trigger. These are nonmodal popovers: Tab can move through the panel and closes it on exit; hidden contents are inert. Map gestures are blocked behind an open panel and resume after dismissal. Controls have accessible names and expanded states. The mouse touch circle does not interfere with pointer events; touch keeps native gesture handling.
 
-## Daily timeline
+### Loading
 
-1. Timeline is inactive on entry. All dates are visible.
-2. Activation reveals a bottom precision ruler within the map, with vertical ticks and a **fixed central indicator**.
-3. Drag the ruler underneath the indicator. Selection advances by individual days, including days with no memories. The current date label updates immediately.
-4. Arrow controls and keyboard left/right move one day. A date picker jumps across months/years without thousands of swipes. This is a provisional fast-navigation approach.
-5. Selected-day memories are emphasized. Current shell hides other dates; whether to retain faint surroundings is open.
-6. For a populated day, the camera gently moves toward the day's content. It must be interruptible and avoid queueing long transitions during rapid scrubbing. Multiple distant locations need a future fit-bounds policy.
-7. On empty days, clearly say no memories were recorded. Current shell retains the last camera position; this is provisional.
-8. Exit restores all dates and collection framing. Timeline is never a cumulative annual filter.
+A small spinner indicates initial map loading. Network/WebGL failures expose a concise retry surface inside the phone. Tile services require Internet access. A relief-tile failure leaves actual vector geography available rather than silently substituting a drawing.
 
-The production interaction can explore momentum, snapping, spring settling and optional haptics without losing daily granularity. The initial ruler uses drag snapping and explicit controls; momentum and haptics are not implemented. Map pan/zoom remain available during timeline mode.
+## Future product contracts — deliberately deferred
 
-Store original date-only values as calendar dates rather than converting midnight through UTC. Original times may be absent; where present preserve their timezone. Uploads have separate timestamps. Multiple memories within a day can later use known times for ordering; connections must be described as memory order rather than actual tracked travel.
+These remain product requirements, not currently displayed or implemented screens:
 
-## Trays, dismissal and alternative access
+- Memories use original dates, places and optional people; photos, text, audio and videos are geographically anchored. The teammate will supply authentic content. Do not reinsert sample artefacts.
+- At close zoom show individual memories; at wider zoom let the same objects gather into tactile stacks. Evaluate overlap, representative imagery and thresholds with real data.
+- Memory details and lightweight creation preserve map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
+- Timeline is opt-in and operates on individual calendar days, including empty days, beneath a fixed ruler indicator. Default and exit show all dates. An annual cumulative filter is not a substitute.
+- Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. Multiple distant same-day memories need a fit-bounds policy; empty-day camera behaviour, surrounding-memory visibility and long-range date navigation remain open.
+- Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.
+- Real map switching updates the same canvas with intentional sharing permissions. Friend/group organization is open, and accounts/shared access need a backend.
 
-Details, creation, map choice, memory list and profile use one contextual overlay at a time. Dismiss with its close control, backdrop or Escape. Focus enters the tray, stays within it, and returns to its opener. Map context persists behind it. Profile copy must explain the demo's actual persistence/sharing behaviour instead of implying working account settings.
-
-The outside-phone “Explore / Timeline / New memory” shortcuts are presentation controls for the same in-phone actions. Reset removes only this prototype's saved local notes after explicit confirmation, restores fixtures and the resting state, and does not erase unrelated browser storage.
+Typography is Allo Medium in controls and supported Latin geographic labels. Non-Latin glyphs retain Noto fallback.

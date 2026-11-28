@@ -35,7 +35,9 @@ Read relevant documents and existing code before creating replacements. Before s
 
 ## Current task boundary
 
-The original brief requested documentation only. The user's accompanying instruction explicitly also authorized the initial interactive phone screens. A small browser prototype now accompanies the docs; its branding, map illustration, stack and trays are provisional. Do not expand to a backend, authentication or full social features without team alignment.
+The latest user direction supersedes the initial screen study: **only the phone may appear on the page**. Focus on a real, beautiful worldwide map, the expanding top map dropdown and profile. No surrounding copy, sample memories, annotations, photos, bottom toolbar, creation or timeline UI for now. The teammate will supply authentic media later. Keep future product contracts documented, but do not reintroduce deferred UI without direction.
+
+MapLibre GL JS renders one stylized cartographic globe and detailed map. OpenFreeMap supplies vector geography; Mapzen elevation drives colored relief and hillshade, with the atmospheric shader around Earth. No photographic/satellite layer or visual mode switch. The globe has more color and gradually becomes greyish at street zoom. Use Allo Medium for UI and map labels. Real building footprints/heights form simple 3D volumes; preserve tilt/rotation gestures. Preserve attribution, globe-to-street continuity, geographic camera APIs and the reserved design. The user specifically wants inset, rounded liquid-glass-like controls; this supersedes the earlier generic restraint against glass treatments.
 
 ## SVSD device updates
 

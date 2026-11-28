@@ -1,0 +1,104 @@
+import { Map, AttributionControl, setWorkerUrl } from '../assets/vendor/maplibre-gl.mjs';
+import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
+
+setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
+
+/** Creates one persistent worldwide map; content modules can add geographic sources later. */
+export function createMemoryMap(container) {
+  const map = new Map({
+    container,
+    style: new URL('../assets/map-style.json', import.meta.url).href,
+    ...cameraOptions(DEFAULT_CAMERA),
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
+    maxPitch: 70,
+    attributionControl: false,
+    maplibreLogo: false,
+    canvasContextAttributes: { antialias: true },
+    trackResize: true,
+    fadeDuration: 220,
+    transformRequest(url, type) {
+      // Allo is drawn locally. Scripts outside its Latin coverage use the
+      // provider's Noto glyphs, rather than requesting an unavailable Allo PBF.
+      if (type === 'Glyphs' && url.startsWith('https://tiles.openfreemap.org/fonts/')) {
+        return { url: url.replace(/\/fonts\/[^/]+\//, '/fonts/Noto%20Sans%20Regular/') };
+      }
+      return { url };
+    },
+  });
+  map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
+  // an explicit target so a deliberate swipe can traverse several levels smoothly.
+  map.scrollZoom.disable();
+  let targetZoom = null;
+  let lastWheelTime = 0;
+  const onWheel = event => {
+    event.preventDefault();
+    const now = performance.now();
+    if (now - lastWheelTime > 220 || targetZoom === null) targetZoom = map.getZoom();
+    lastWheelTime = now;
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 400 : 1);
+    const delta = Math.max(-4.5, Math.min(4.5, -pixels * (event.ctrlKey ? .025 : .014)));
+    targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Centre anchoring works continuously on the globe; `around` is unsupported
+    // by MapLibre's globe camera and produces inconsistent intercontinental zoom.
+    map.easeTo({ zoom: targetZoom, duration: reducedMotion ? 0 : 150, easing: t => 1 - (1 - t) ** 3 });
+  };
+  map.getCanvasContainer().addEventListener('wheel', onWheel, { passive: false });
+  map.touchZoomRotate.setZoomRate(1.3);
+  map.touchPitch.enable();
+  const canvas = map.getCanvas();
+  canvas.setAttribute('aria-label', 'Interactive world map. Arrows pan; plus and minus zoom; Shift and arrows tilt or rotate. Drag or pinch to explore. Right-drag or use two fingers to tilt into 3D.');
+  canvas.setAttribute('role', 'region');
+  canvas.addEventListener('keydown', event => {
+    if (!['Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    map.stop();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.flyTo(event.key === 'Home'
+      ? { center: [map.getCenter().lng, 20], zoom: 1.15, pitch: 0, bearing: 0, duration: 900, animate: !reducedMotion }
+      : cameraOptions(DEFAULT_CAMERA, reducedMotion));
+  });
+
+  let resolveReady;
+  let rejectReady;
+  const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+  const recordCamera = () => {
+    const center = map.getCenter();
+    container.dataset.zoom = map.getZoom().toFixed(3);
+    container.dataset.longitude = center.lng.toFixed(5);
+    container.dataset.latitude = center.lat.toFixed(5);
+    container.dataset.projection = map.getProjection()?.type || 'globe';
+    container.closest('.screen').classList.toggle('globe-view', map.getZoom() < 8);
+    container.dataset.pitch = map.getPitch().toFixed(2);
+  };
+  map.on('move', recordCamera);
+  map.on('movestart', () => { container.dataset.moving = 'true'; });
+  map.on('moveend', () => { container.dataset.moving = 'false'; });
+  map.on('style.load', () => { map.setProjection({ type: 'globe' }); recordCamera(); });
+  map.once('load', () => {
+    container.dataset.state = 'ready';
+    container.setAttribute('aria-busy', 'false');
+    recordCamera(); resolveReady();
+  });
+  map.on('error', event => {
+    console.warn('Map resource unavailable:', event.error?.message || event.error);
+    if (!event.sourceId && !map.isStyleLoaded()) rejectReady(event.error);
+  });
+  map.on('webglcontextlost', () => { container.dataset.state = 'context-lost'; });
+  map.on('webglcontextrestored', () => { container.dataset.state = 'ready'; });
+
+  return {
+    map,
+    ready,
+    /** Interruptible geographic movement, e.g. Toronto → Barcelona, for timeline integration. */
+    async flyTo(location) {
+      const options = cameraOptions(location, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      await ready;
+      map.stop();
+      map.flyTo(options);
+    },
+    destroy() { map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+  };
+}

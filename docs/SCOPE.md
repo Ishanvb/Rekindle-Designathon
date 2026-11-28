@@ -10,15 +10,15 @@
 
 This is the overall product backlog, not a claim that every P0 is finished in the first shell. Quality of the defining map/memory/zoom/timeline experience takes priority over feature count.
 
-## Initial screen prototype
+## Current task — map foundation
 
-Implemented: browser-based beveled phone, simulated iOS hardware/status chrome, grey touch cursor, schematic map pan/zoom, photo and note fixtures, contextual memory detail, map selector with sample collections, minimal profile explanation, daily ruler with arrows/date jump/empty days, local note creation, reload persistence, memory-list alternative, reset and responsive staging.
+**Latest user instruction:** remove every element outside the phone and all sample media, annotations and bottom product controls. Focus on an actual beautiful map, worldwide/globe zoom, a liquid-glass-like expanding map selector and profile. Keep the design reserved while awaiting inspiration references.
 
-Visual studies: zoom-dependent gathering into a small fixed stack, contextual tray transitions and timeline camera targeting within the same illustrated Waterloo scene. These do not demonstrate real regional travel or a production clustering algorithm.
+Implemented: phone-only responsive shell, simulated iOS hardware/status chrome, grey touch cursor, real MapLibre globe and street navigation, stylized vector Earth at world zoom, elevation colour relief and hillshade, atmospheric scattering shader, dark space backdrop, continuous desaturation into detailed grey streets, simple real 3D building footprints/heights, Allo Medium UI/map labels, rounded inset glass map-selector expansion and matching profile panel. Only the personal collection is listed.
 
-Mocked or absent: geographic map SDK/tiles, actual accounts, authentication, invitations, permissions, uploads, real friend/group collaboration, cross-device sync, recorded audio/video playback, GPS, production error handling and native device installation. All sample people and recollections are fictional. Stock photo attribution is in `assets/README.md`.
+Deferred from the initial study: timeline, memory creation/details, note persistence, illustrative stacking, sample maps/friends and all media artefacts. The teammate will supply authentic photos, annotations, audio and videos. No old fixtures are rendered. Calendar helpers and a geographic camera integration point remain ready for future work.
 
-Current task intentionally stops at shared docs and a useful initial screen environment. Framework, map service, backend and final branding remain team decisions.
+Absent: authentication, actual sharing/permissions, uploads, cross-device sync, GPS, media playback and native installation. Internet is required for real map tiles. The map is not Apple MapKit, and building heights/coverage depend on source data. Framework, backend, final branding, media layouts and timeline UI remain open.
 
 ## Exploration backlog
 
@@ -32,7 +32,7 @@ Social feeds, recommendation algorithms, likes/follower counts, public location 
 
 The eventual presentation should open a populated personal map, zoom into/out of tactile stacks, inspect a meaningful memory, activate the daily timeline and retrace several days/places, exit to all memories, switch to a group and create a memory. Demonstrate a separate-device contribution only if actually implemented. Prefer authentic team memories and recordings, with consent, when replacing fixtures.
 
-For this initial shell, demonstrate the hardware/cursor, tappable artefacts, daily ruler and a saved note. Explicitly call the map schematic and map collections fixtures. Keep the main story about preserving, revisiting and intentionally sharing everyday experiences.
+For the current foundation, demonstrate real Toronto street detail, pan/zoom out to the stylized map globe, the atmospheric rim, the continuous return to grey streets and tilted building volumes, and the expanding glass controls. Do not demo memory/timeline features until they are added with authentic content.
 
 ## AI-use disclosure log
 
@@ -41,3 +41,6 @@ For this initial shell, demonstrate the hardware/cursor, tappable artefacts, dai
 | 2026-11-28 | Codex organized the supplied product brief into shared docs and authored the initial HTML/CSS/JS phone prototype, schematic map and validation tooling | AI-assisted documentation, code and interface drafting; human team review pending. Demo photographs are stock images, not AI-generated or authentic team memories. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
+
+| 2026-11-28 | Codex revised the shell to phone-only, integrated MapLibre/OpenFreeMap/NASA GIBS, styled the globe/street transition and glass popovers, and updated shared documentation | AI-assisted code/style/documentation. Earth imagery comes from NASA; geographical data comes from OpenStreetMap/OpenMapTiles/OpenFreeMap. |
+| 2026-11-28 | User refined direction with Apple Maps reference, Allo typeface and 3D building request; Codex removed photographic globe, implemented continuous vector palette, relief lighting, Allo labels and 3D extrusions, and accelerated wheel zoom | AI-assisted implementation; font and geographic/elevation data retain their own source attribution. |

@@ -1,13 +1,13 @@
-# Demo assets
+# Map assets and provenance
 
-The map and mark are SVG illustrations authored for this prototype with AI assistance. The map is a **schematic inspired by Waterloo**, not accurate cartography, tile data, a navigation surface or verified memory geography.
+`map-style.json` is the tracked light vector/globe style. It derives from [OpenFreeMap Liberty](https://tiles.openfreemap.org/styles/liberty), with a continuously styled cartographic globe, subdued POIs, Allo Medium labels and real building footprints. Colourful world geography gradually desaturates into grey streets. No photographic map layer remains.
 
-Photographs are downloaded stock images from Unsplash's image CDN. They are illustrative, not the team's actual memories or photographs of the labelled demo locations. The fictional captions do not describe the photographers' lives. Replace with authentic, consented team content for the final presentation.
+- Geographic vector data, tiles, glyphs and sprites: [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Required attribution stays in the map.
+- Relief/elevation: [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoded. GPU color-relief and hillshade provide stylized topographic detail. Full source credit is in [terrain-attribution.html](terrain-attribution.html).
+- Typeface: [Allo 1.1.1 by Josh Puckett](https://allo.joshpuckett.me/), official Regular/Medium/Semibold WOFF2 downloads. SIL OFL 1.1 is included at `fonts/OFL.txt`. Latin map labels render the actual Medium file; other scripts use Noto fallback.
+- Renderer, projection and atmospheric scattering shader: [MapLibre GL JS](https://maplibre.org/), pinned through package-lock.json. Dev/build copies the renderer, shared module, worker, CSS and BSD license into ignored `assets/vendor/` and the static distribution.
+- `mark.svg` is the earlier AI-assisted project favicon. It is not displayed outside the phone.
 
-| Local file | Source |
-| --- | --- |
-| `park.jpg` | https://images.unsplash.com/photo-1441974231531-c6227db76b6e |
-| `coffee.jpg` | https://images.unsplash.com/photo-1511081692775-05d0f180a065 |
-| `evening.jpg` | https://images.unsplash.com/photo-1519608487953-e999c86e7455 |
+Stock demo photos and the illustrated Waterloo map have been removed. No sample photo, note, audio, video or memory fixtures are mounted. No user media is transmitted by this prototype.
 
-The runtime loads these locally; no external network request is required after serving the project. Photographer identities were not verified and are not invented here. Preserve source provenance when replacing images.
+The globe, grey streets and simple 3D buildings share the same map projection/camera; the space backdrop is CSS. The map is not Apple MapKit and does not use Apple's proprietary assets. Styling and code were AI-assisted; provider imagery and geographic data are not AI-generated.
