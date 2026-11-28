@@ -261,6 +261,8 @@ function followHistoryPosition(position, playback = locationHistoryLayer?.getPla
 
 timeline = initTimeline($('#memory-timeline'), {
   onScrub({ date, phase, scrubVelocity, interacting }) {
+    // Returning to All keeps the current view: the dot updates, the camera stays.
+    if (date === null) { timelineCameraPending = false; travelCamera?.interrupt(); }
     if (mapScope === 'personal') {
       // The final interval travels from today's noon to the latest recorded
       // sample, so returning to All never teleports the location dot.
@@ -273,7 +275,7 @@ timeline = initTimeline($('#memory-timeline'), {
     }
   },
   onChange(date) {
-    timelineCameraPending = true;
+    timelineCameraPending = date !== null;
     clearTimeout(restoreCameraTimer);
     memoryViewer.close();
     memoryLayer.setDate(date);

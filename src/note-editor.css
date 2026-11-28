@@ -73,7 +73,41 @@
 }
 
 .composer-note-body .note-editor::placeholder { color: #77777e; }
-.composer-note-body .note-editor::selection { background: rgb(10 132 255 / 35%); color: transparent; }
+.composer-note-body .note-editor::selection { background: transparent; color: transparent; }
+
+/* Selected text: a rounded light-blue pill per line (like iOS Notes), drawn in the
+   backdrop; handles at its two ends are separate elements (.note-handle). */
+.note-selection {
+  position: relative;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 10px;
+  background: #a6dcf7;
+  color: #111114;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Handles at the two ends of the selection (placed by note-editor.js from the
+   highlight's first and last line): a thin white line the height of the text
+   line, with a white dot at the bottom (left end) or the top (right end). */
+.note-handle {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: #f5f5f7;
+  pointer-events: none;
+}
+.note-handle::after {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f5f5f7;
+}
+.note-handle.is-start::after { bottom: -3.5px; }
+.note-handle.is-end::after { top: -3.5px; }
 
 .note-mention {
   background: none;
@@ -140,3 +174,7 @@
   .note-gauge__fill { transition: none; }
   .note-mentions { animation: none; }
 }
+
+/* The word-limit gauge line down the left edge is removed (user, 2026-11-28); the
+   250-word limit itself still applies via WORD_LIMIT. */
+.note-gauge { display: none; }
