@@ -37,7 +37,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       <span class="timeline-edge timeline-edge--soft" aria-hidden="true"></span>
       <span class="timeline-edge timeline-edge--strong" aria-hidden="true"></span>
     </div>
-    <span class="sr-only" id="timeline-help">Showing all memories until you choose a day. Tap or swipe the ruler to select the centred day; swipe left for earlier days, right for later. Tap again to return to All without losing your place. Arrow keys change day, Enter toggles between the day and All, Escape returns to All. Choose the date above to jump.</span>
+    <span class="sr-only" id="timeline-help">Showing all memories until you choose a day. Tap or drag the ruler to select the centred day; drag right for earlier days, left for later. Tap again to return to All without losing your place. Arrow keys change day, Enter toggles between the day and All, Escape returns to All. Choose the date above to jump.</span>
     <span class="sr-only timeline-announcement" role="status" aria-live="polite"></span>`;
   const rail = container.querySelector('.timeline-rail');
   const tape = container.querySelector('.timeline-tape');
@@ -99,29 +99,32 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     renderedWindow = key;
     const end = maxX();
     const needed = new Set();
-    function retain(key, { x, height, alpha, className, outside = false, minor = false }) {
+    function retain(key, { x, height, alpha, className, outside = false, minor = false, future = false }) {
       needed.add(key);
       if (tickElements.has(key)) return;
       const element = document.createElement('span');
       element.className = className;
       element.style.left = `${x}px`;
       tape.append(element);
-      tickElements.set(key, { element, x, height, alpha, outside, minor, focus: null });
+      tickElements.set(key, { element, x, height, alpha, outside, minor, future, focus: null });
     }
     for (let index = Math.max(0, first); index <= Math.min(lastDay(), last); index++) {
       const stop = model.stops[index];
       if (stop.date === null) continue; // All has no tick of its own.
       // Every day tick is the same; memory counts don't change its size.
-      retain(`day:${index}`, { x: stop.x, height: TICK_HEIGHT, alpha: .46, className: 'timeline-tick' });
+      retain(`day:${index}`, { x: stop.x, height: TICK_HEIGHT, alpha: .78, className: 'timeline-tick' });
     }
     // Only the visible ruler neighborhood is mounted, even for decades of history.
     const minorSpacing = DAY_SPACING / 3;
     for (let index = first * 3; index <= last * 3; index++) {
       const x = index * minorSpacing;
-      const outside = x < 0 || x > end;
+      // Decorative marks beyond the latest day are small round dots.
+      const future = x > end;
+      const outside = x < 0 || future;
       if (!outside && index % 3 === 0) continue;
-      retain(`minor:${index}`, { x, height: MINOR_HEIGHT, alpha: outside ? .15 : .29, outside, minor: true,
-        className: `timeline-minor${outside ? ' is-outside' : ''}` });
+      retain(`minor:${index}`, { x, height: future ? 3 : MINOR_HEIGHT, alpha: future ? .35 : outside ? .32 : .56,
+        outside, minor: true, future,
+        className: `timeline-minor${outside ? ' is-outside' : ''}${future ? ' is-future' : ''}` });
     }
     for (const [key, mark] of tickElements) {
       if (needed.has(key)) continue;
@@ -158,11 +161,12 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       // `level` may briefly exceed 1 while activating, so the centre balloons.
       const centreHeight = IDLE_CENTRE + (ACTIVE_CENTRE - IDLE_CENTRE) * level;
       const height = swell + (centreHeight - swell) * centre;
-      const width = 2.5 + centre * (.5 + level);
+      const width = mark.future ? 3 : 2.5 + centre * (.5 + level);
+      // Bright white stems; only the active centre turns gold.
       const gold = centre * on;
-      const red = 245 + (246 - 245) * gold;
-      const green = 245 + (184 - 245) * gold;
-      const blue = 244 + (67 - 244) * gold;
+      const red = 255 + (246 - 255) * gold;
+      const green = 255 + (184 - 255) * gold;
+      const blue = 255 + (67 - 255) * gold;
       const lift = Math.max(envelope * .5, centre * (.4 + .6 * on));
       const alpha = mark.alpha + (1 - mark.alpha) * lift;
       // Compare exactly what is written, so a tiny final step is never skipped.
@@ -370,8 +374,8 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       setActive(true, { quiet: true }); // Starting to swipe brings the centre tick alive.
     }
     if (!pointer.moved) return;
-    // Like a horizontal scrubber: dragging left selects older dates.
-    targetInput(pointer.position + (event.clientX - pointer.startedX) / scale() * .72, elapsed / 1000);
+    // Pull the tape with the finger: moving it right brings earlier marks to centre.
+    targetInput(pointer.position - (event.clientX - pointer.startedX) / scale() * .72, elapsed / 1000);
     event.preventDefault();
   });
 

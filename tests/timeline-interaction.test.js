@@ -95,14 +95,14 @@ test('drag input is sampled by one RAF chase and publishes signed presented velo
   const h = harness(t), original = h.scrub.at(-1).phase;
   h.pointer('pointerdown', 200);
   assert.equal(h.scrub.at(-1).interacting, true);
-  h.pointer('pointermove', 150); h.pointer('pointermove', 100);
+  h.pointer('pointermove', 250); h.pointer('pointermove', 300);
   assert.equal(h.frames.size, 1);
   assert.equal(h.scrub.at(-1).phase, original, 'raw pointer events do not jump the presented ruler');
   h.step();
   assert.ok(h.scrub.at(-1).phase < original);
   assert.ok(h.scrub.at(-1).scrubVelocity < 0);
   assert.ok(h.scrub.at(-1).phase > -2, 'first frame takes a small step toward the multi-day target');
-  h.pointer('pointerup', 100);
+  h.pointer('pointerup', 300);
   assert.equal(h.scrub.at(-1).interacting, false, 'release metadata arrives before the settle frame');
   assert.equal(h.timeline.getSelection(), '2026-11-25', 'release adds no inertia beyond the final finger target');
   for (let count = 0; count < 10; count++) h.step();
@@ -113,6 +113,23 @@ test('drag input is sampled by one RAF chase and publishes signed presented velo
   assert.equal(h.scrub.at(-1).interacting, false);
   assert.ok(h.scrub.every(payload => Number.isFinite(payload.scrubVelocity)));
   const publications = h.scrub.length; h.step(); assert.equal(h.scrub.length, publications);
+});
+
+test('the ruler follows the finger in both directions while dates move oppositely', t => {
+  const h = harness(t), input = h.container.querySelector('.timeline-date-input');
+  input.value = '2026-11-14'; h.emit(input, 'change');
+  const translation = () => Number.parseFloat(h.tape.style.transform.match(/translate3d\(([-\d.]+)px/)[1]);
+  const initialTranslation = translation(), initialPhase = h.scrub.at(-1).phase;
+  h.pointer('pointerdown', 100); h.pointer('pointermove', 100 + 44 / .72); h.flush();
+  assert.ok(Math.abs(translation() - initialTranslation - 44) < .001, 'rightward dragging moves the tape right');
+  assert.equal(h.timeline.getSelection(), '2026-11-12');
+  assert.equal(h.scrub.at(-1).phase, initialPhase - 2);
+  h.pointer('pointerup', 100 + 44 / .72); h.flush();
+  h.pointer('pointerdown', 200); h.pointer('pointermove', 200 - 44 / .72); h.flush();
+  assert.ok(Math.abs(translation() - initialTranslation) < .001, 'leftward dragging moves the tape back left');
+  assert.equal(h.timeline.getSelection(), '2026-11-14');
+  assert.equal(h.scrub.at(-1).phase, initialPhase);
+  h.pointer('pointerup', 200 - 44 / .72); h.flush();
 });
 
 test('long date jumps and returning to All publish only their destination, never intervening months', t => {
@@ -147,7 +164,7 @@ test('All is a state: the ruler rests on the latest day and tapping toggles with
   h.pointer('pointerdown', 150); h.pointer('pointerup', 150); h.flush();
   assert.equal(h.timeline.getSelection(), '2026-11-28', 'a tap activates the centred (latest) day');
   assert.equal(transform(), resting, 'activation does not move the ruler');
-  h.pointer('pointerdown', 150); h.pointer('pointermove', 60); h.flush(); h.pointer('pointerup', 60); h.flush();
+  h.pointer('pointerdown', 150); h.pointer('pointermove', 240); h.flush(); h.pointer('pointerup', 240); h.flush();
   const scrolled = transform(), day = h.timeline.getSelection();
   assert.notEqual(day, '2026-11-28');
   h.pointer('pointerdown', 150); h.pointer('pointerup', 150); h.flush();
@@ -163,15 +180,15 @@ test('neighboring day ticks share a broad morph, subdivisions never turn gold, a
   const day = x => h.tape.children.find(element => element.className.split(' ').includes('timeline-tick') && Number.parseFloat(element.style.left) === x);
   const first = day(0), second = day(22);
   h.pointer('pointerdown', 100);
-  h.pointer('pointermove', 100 + 11 / .72);
+  h.pointer('pointermove', 100 - 11 / .72);
   h.flush();
   assert.equal(day(0), first); assert.equal(day(22), second, 'visible tick elements keep their identity');
   assert.ok(Number.parseFloat(first.style.getPropertyValue('--tick-height')) > 20);
   assert.ok(Number.parseFloat(second.style.getPropertyValue('--tick-height')) > 20);
   for (const minor of h.tape.children.filter(element => element.className.startsWith('timeline-minor'))) {
-    assert.ok(minor.style.getPropertyValue('--tick-color').startsWith('rgba(245.00'), 'subdivisions do not create extra gold pulses');
+    assert.ok(minor.style.getPropertyValue('--tick-color').startsWith('rgba(255.00'), 'subdivisions do not create extra gold pulses');
   }
-  h.pointer('pointerup', 100 + 11 / .72); h.flush();
+  h.pointer('pointerup', 100 - 11 / .72); h.flush();
   h.pointer('pointerdown', 40); h.pointer('pointerup', 40); h.flush();
   assert.equal(h.timeline.getSelection(), null, 'a tap returns to All');
   const heights = h.tape.children.filter(element => !element.className.includes('is-outside'))
@@ -180,6 +197,16 @@ test('neighboring day ticks share a broad morph, subdivisions never turn gold, a
   assert.equal(heights.filter(height => height === 15).length, 1);
   assert.ok(heights.filter(height => height !== 15).every(height => height === 10 || height === 7), 'all other ticks are uniform');
   assert.ok(h.tape.children.every(element => !element.style.getPropertyValue('--tick-color').startsWith('rgba(246')), 'no gold while in All');
+  // Beyond the latest day, decorative marks are equal round dots.
+  h.key('End'); h.flush(); h.key('Escape'); h.flush();
+  const future = h.tape.children.filter(element => element.classList.contains('is-future'));
+  assert.ok(future.length > 0, 'marks beyond the latest day exist');
+  for (const dot of future) {
+    assert.ok(Number.parseFloat(dot.style.left) > 27 * 22);
+    assert.ok(dot.classList.contains('is-outside'));
+    assert.equal(dot.style.getPropertyValue('--tick-height'), '3.000px');
+    assert.equal(dot.style.getPropertyValue('--tick-width'), '3.000px', 'future marks have equal round-dot dimensions');
+  }
 });
 
 test('wheel input coalesces, then settles with interacting false and finite velocity', async t => {
@@ -199,10 +226,10 @@ test('wheel input coalesces, then settles with interacting false and finite velo
 
 test('reduced motion retains direct scrubbing and keyboard/date-picker navigation without queued frames', t => {
   const h = harness(t, { reduced: true });
-  h.pointer('pointerdown', 200); h.pointer('pointermove', 100);
+  h.pointer('pointerdown', 200); h.pointer('pointermove', 300);
   assert.equal(h.frames.size, 0);
   assert.ok(h.scrub.at(-1).phase < -1);
-  h.pointer('pointerup', 100);
+  h.pointer('pointerup', 300);
   assert.equal(h.scrub.at(-1).interacting, false);
   assert.equal(h.scrub.at(-1).scrubVelocity, 0);
   h.key('End'); assert.equal(h.timeline.getSelection(), '2026-11-28');

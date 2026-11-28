@@ -15,6 +15,9 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
   toward the centre (only the ~3–4 nearest marks rise noticeably); only **day ticks** take the gold
   handoff, so subdivisions never pulse gold. Deactivated: the centre is the sole slightly larger tick.
   The activation balloon shares the ruler's single RAF loop.
+- Stems are bright white; every decorative mark beyond the latest day is a 3px round dot.
+  The tape follows the finger: drag right for earlier dates and left for later dates;
+  keyboard arrows keep their chronological direction.
 - Pointer and wheel targets feed a finite 50ms-response RAF chase. Release snaps for
   160ms without added inertia; the date label keeps its small fade/vertical transition.
 - `onScrub` emits `{ date, phase, scrubVelocity, interacting }`. Velocity is finite,
