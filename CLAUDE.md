@@ -16,15 +16,15 @@ Status: merged build guide, 2026-11-28. Current source and the latest `AGENTS.md
 
 **Current merged foundation:** one persistent MapLibre globe with natural day/cartoon-city styling, a retained dark night style, real-time sunlight/night shading, sky effects, automatic zoom tilt, base 3D map buildings, static street detail and geographic photo/video tiles. The phone also has My Map / Friends, the teammate’s profile/account prototype, and working photo/note/audio/video creation modules. Those flows proceed through Location search, Choose location, final place/date review and session-only Add. Building icons, city-building stacks, footprint replacement and decorative trees are removed. Verify the combined build after changes; removal alone is not a measured FPS result.
 
-**Keep the module names distinct:** `src/places.js` is the static City/Place/render registry; `src/geocoder.js` is the Photon forward/reverse service client. `src/memory-composer.js` owns creation stages, `src/creation.js` owns the lift, `src/memory-layer.js` owns authentic fixture and session tiles, and `src/audio-recorder.js` owns explicit local capture. There is already an add tray; §9 describes a separate planned memory-detail tray.
+**Keep the module names distinct:** `src/places.js` is the static City/Place/render registry; `src/geocoder.js` is the Photon forward/reverse service client. `src/memory-composer.js` owns creation stages, `src/creation.js` owns the lift, `src/memory-layer.js` owns authentic fixture and session tiles, and `src/audio-recorder.js` owns explicit local capture. The add tray is separate from `src/memory-viewer.js`, which owns tap detail and explicit media playback (§9). `src/timeline.js` and its pure model own the active-day rail; app.js coordinates filtering and camera settling.
 
-**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Capture-date metadata supplies authentic dates where available; otherwise use the current local day with `dateSource: 'upload-day'`, without blocking Add. Never copy illustrative stock dates onto authentic media. The current 12 JPEGs have no retained EXIF capture date and the two MP4s have no explicit capture-date tag, so all 14 currently use the upload-day fallback. Existing stock dates remain labelled demo. My Map initially seeds all 14 authentic media items at their assigned coordinates; supplemental stock remains gallery-only. The 14 fixtures restore on reload, while new session additions clear. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
+**Media is now present:** 12 authentic team photos and two videos in `assets/memories/` lead the creation gallery, with 32 stock photos and three stock clips afterward. Capture-date metadata supplies authentic dates where available; otherwise use the current local day with `dateSource: 'upload-day'`, without blocking Add. Never copy illustrative stock dates onto authentic media. The current 12 JPEGs have no retained EXIF capture date and the two MP4s have no explicit capture-date tag, so all 14 currently use the upload-day fallback. Existing stock dates remain labelled demo. My Map initially seeds all 14 authentic media items at their assigned coordinates plus eight supplemental demo annotations from `src/demo-annotations.js` (six notes, two synthetic voice memos). Those illustrative records have explicit demo dates/provenance; never assign them to Eshan or alter his unknown capture dates. Stock photos/videos remain gallery-only. All 22 seeded fixtures restore on reload, while new session additions clear. Confirmed session records use `experienceDate` separately from `addedAt`; adapt the conceptual `experiencedOn`/`createdAt` model below deliberately when persistent records are introduced.
 
 **Extend this. Don't rewrite it.** Keep the globe style, the glass controls and the wheel/zoom handling.
 
-The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact historical dates are verified only where capture metadata or the team supplies them. Upload-day fallbacks are not historical evidence. All 14 authentic media items remain visible at their geographic positions at every zoom. New session memories use the same tile treatment. Building-miniature icons and their city stacks are no longer part of the active map.
+The team demo covers **Toronto → Waterloo → Barcelona → New Delhi**; exact historical dates are verified only where capture metadata or the team supplies them. Upload-day fallbacks are not historical evidence. All 14 authentic media items remain available at their geographic positions at every zoom, subject to the exact-day timeline filter. New session memories use the same tile treatment. Building-miniature icons and their city stacks are no longer part of the active map.
 
-Memory details, an opt-in daily timeline and interruptible city-to-city plane flights remain planned. The old miniature-generation experiment is retained as legacy reference in §7, not an instruction to restore it. Underlying MapLibre 3D buildings, static windows, lampposts and crosswalks remain; tree generation, tree WebGL rendering and its continuous repaint loop are removed.
+A compact tap viewer and active-day timeline extend the existing map. City-to-city plane flights remain planned. The old miniature-generation experiment is retained as legacy reference in §7, not an instruction to restore it. Underlying MapLibre 3D buildings, static windows, lampposts and crosswalks remain; tree generation, tree WebGL rendering and its continuous repaint loop are removed.
 
 ---
 
@@ -37,9 +37,9 @@ Memory details, an opt-in daily timeline and interruptible city-to-city plane fl
 | Styles | **Day: `assets/map-style.json`** (natural green/blue). **Night: `assets/map-style-night.json`** (Raghav's dark style). Both derive from OpenFreeMap Liberty | Area names only, no street names. Plain 3D building boxes at street zoom. Allo Medium labels. Time-of-day switching is pending in `src/map.js`. Coordinate style edits with the map owner. The day style must pass `tests/camera.test.js`. |
 | Space backdrop | `src/sky.js` + the "Globe backdrop" section of `src/styles.css` | Twinkling stars and an atmospheric glow sized to the globe's real on-screen radius. Fades out by zoom ~5.5. Still under reduced motion. |
 | Live services | OpenFreeMap vectors, Mapzen relief and Photon public geocoding | No API keys. Photon receives queries/selected coordinates, not media. Internet required. |
-| Memory tiles | Authentic photo/video fixtures and new session memories via `src/memory-layer.js` | Visible at all zooms. Building icons/city stacks are removed; §7 is legacy. |
-| Plane arc | `greatCircle()` + `bearing()` helpers in `src/model.js`, a GeoJSON line source plus a plane `Marker` | No Turf dependency. Unit-tested in `tests/`. |
-| Animation | MapLibre `flyTo`/`fitBounds` + `requestAnimationFrame` for the plane | Interruptible. Respects `prefers-reduced-motion`. |
+| Memory tiles | Authentic photo/video fixtures, supplemental demo note/audio and new session memories via `src/memory-layer.js` | Available at all zooms, exact-day filtered, tappable for detail. Building icons/city stacks are removed; §7 is legacy. |
+| Plane arc (planned) | Cancellable great-circle path plus a plane marker | Not part of current timeline scrubbing. |
+| Animation | MapLibre camera fits after timeline settle, direct ruler dragging, restrained scope/placement motion | Interruptible. Respects `prefers-reduced-motion`; no queued plane flights. |
 | Data | Static City/Place registry in `src/places.js`; creation library in `src/demo-library.js`; Photon in `src/geocoder.js` | No backend; creation additions are session-only. |
 | Media | Active files under `assets/memories/` and `assets/demo/`; legacy unused `assets/renders/` | See §6. |
 | Hosting | **Vercel**, framework preset "Other", install `npm ci`, build `npm run build`, output `dist` | `prebuild` vendors MapLibre automatically. Auto-deploys from `main`. The QR code points at the production URL. |
@@ -57,17 +57,17 @@ Each person owns their files. Coordinate before editing someone else's. Shared: 
 | Person | Area | Owns |
 |---|---|---|
 | `TODO` | Map, geographic memories, globe, planned plane flight | `src/map.js`, `src/camera.js`, `src/memory-layer.js`, `src/flight.js` (planned), `assets/map-style.json` |
-| `TODO` | Timeline + app state wiring | `src/timeline.js` (new), state/wiring parts of `src/app.js`, timeline section of `src/styles.css` |
-| `TODO` | Planned memory detail tray + memory players | `src/tray.js` (new: reusable sheet), `src/detail.js` (new), tray styles |
+| `TODO` | Timeline + app state wiring | `src/timeline.js`, `src/timeline-model.js`, `src/timeline.css`, state/wiring parts of `src/app.js` |
+| `TODO` | Memory tap detail + explicit players | `src/memory-viewer.js`, `src/memory-viewer.css` |
 | `TODO` | Content, renderings, Figma, docs | `assets/renders/`, `assets/memories/`, `src/places.js`, `docs/`, `assets/README.md` |
 
-`src/app.js` stays the composition root. It creates the map controller once and passes it into active map/creation modules. Future `flight`, `timeline` and `detail` modules must reuse it. Do not install legacy `markers.js`, `footprints.js` or `trees.js`. No module creates a second map. Keep CSS for each module in its own commented section of `src/styles.css`, to avoid merge conflicts (or a separate stylesheet linked from `index.html` if the team prefers).
+`src/app.js` stays the composition root. It creates the map controller once and passes it into active map/creation modules. Timeline, memory viewer and any future flight module must reuse that instance. Do not install legacy `markers.js`, `footprints.js` or `trees.js`. No module creates a second map. Keep CSS for each module in its own commented section of `src/styles.css`, to avoid merge conflicts (or a separate stylesheet linked from `index.html` if the team prefers).
 
 ---
 
 ## 4. Data model (build against this)
 
-This is the proposed persistent/team memory schema, not proof of a populated timeline. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; use available capture metadata for experienceDate, else the current local day labelled upload-day; addedAt remains an independent addition timestamp. Dates in the example below illustrate shape only.
+This is the proposed persistent/team memory schema; the session timeline currently reads experienceDate from the prototype records. It follows `docs/ENGINEERING.md` and adds a Place entity. The current creation flow uses `experienceDate` and `addedAt`; use available capture metadata for experienceDate, else the current local day labelled upload-day; addedAt remains an independent addition timestamp. Dates in the example below illustrate shape only.
 
 ```js
 // Place = geographic context for memories; miniature renders are legacy
@@ -100,7 +100,7 @@ This is the proposed persistent/team memory schema, not proof of a populated tim
 { id: 'barcelona', name: 'Barcelona', latitude: 41.3874, longitude: 2.1686 }
 ```
 
-- Timeline days come from memories' `experiencedOn`. A place appears on a day if it has a memory that day.
+- Production timeline days will come from `experiencedOn`; the working prototype reads `experienceDate`. Only active days are selectable, and only matching memories are shown. Never filter by `addedAt`.
 - Use the existing `isCalendarDate`, `shiftDay` and `formatDate` from `src/model.js`. Validate fixtures in a test: ids unique, every `placeId` resolves, dates valid, media paths exist.
 - **City change** = the day's city differs from the city currently in view → plane flight.
 
@@ -234,32 +234,27 @@ OPENAI_API_KEY=… npm run render -- --variants day,night palm-green --force    
 
 ---
 
-## 8. Map contract and planned timeline/flight implementation
+## 8. Map and active-day timeline contract
 
-Follow `docs/INTERACTIONS.md` for timeline behaviour (opt-in, **individual days including empty days**, fixed centre indicator, arrows + date jump, exit restores all dates, **not** a cumulative filter). Implementation specifics:
+Follow `docs/INTERACTIONS.md` for the latest timeline behavior. Earlier requirements for individual empty-day stops, dimmed surrounding memories and a date jump are superseded by active dates separated by compact, nonselectable dots/short stems. Gap durations remain accessible without visible gap text.
 
-- **One map**, created once in `src/app.js` via `createMemoryMap()` and kept mounted. The globe projection is already set by the style.
-- **Camera contract (owned by the map/camera session):** pitch and bearing are driven by zoom. `pitchForZoom`/`bearingForZoom` in `src/camera.js` give 0° up to zoom 8, rising smoothly to a 40° pitch plus a 45° isometric turn at zoom 18. `cameraOptions()` returns those values, and `src/tilt.js` eases the camera onto the curve on `zoomend`. **Don't pass your own `pitch`/`bearing`** in fitPlaces, flight or marker code; it gets corrected when the move ends. If a move genuinely needs a different pitch, pass `{ autoTilt: true }` as the second (eventData) argument to `easeTo`/`flyTo`/`fitBounds`. Still to add: `controller.fitPlaces(places, { duration })` (fit-bounds with padding for the selector at the top and the timeline at the bottom, `maxZoom: 15.5`, no pitch) and `controller.stop()`.
-- **Resting view:** the globe framing all four cities (similar to `Home`), then the user zooms in. Keep the current `Home`/`End` shortcuts; `End` may become "frame the most recent city".
-- **Same-city day change:** `fitPlaces(dayPlaces)`, ~1.2 s, interruptible.
-- **City change (plane flight, `src/flight.js`):**
-  1. `flyTo` zoom ≈ 1.5 centred on the arc midpoint (~1.5 s); the zoom curve gives pitch 0 there.
-  2. A plane `Marker` (`rotationAlignment: 'map'`) moves along `greatCircle(from, to, 128)` for ~3 s, rotated by `bearing()`. The arc is a GeoJSON `line` layer (thin, dashed, `line-opacity` faded to 0 afterwards), added once on `load` and updated with `setData`. Insert it below the first symbol layer so labels stay on top; do not depend on removed tree layers.
-  3. `fitPlaces(newCityPlaces)` (~1.5 s).
-  Implement it as a cancellable async sequence using an `AbortController`. A new selection or user gesture (`movestart` with `originalEvent`) aborts it: stop the rAF loop, call `map.stop()`, hide the plane, then jump to the target. Never queue flights.
-- **Scrubbing:** debounce camera moves (~250 ms) until the ruler settles.
-- **Empty days:** keep the camera where it is and show a small "quiet day" message.
-- **Reduced motion:** no flight and no arc animation. Jump straight to the new bounds (`duration: 0`).
-- **Timeline + markers:** while the timeline is active, places without a memory on the selected day are dimmed (`opacity .25`, not removed), and markers for that day's places are emphasised. Exiting restores everything.
-- **Map selector:** My Map shows personal memories without people-location UI. The teammate’s labelled people-location fixtures belong only in Friends; they are not live sharing or backend accounts.
+- **One map**, created once in `src/app.js` via `createMemoryMap()` and kept mounted. Do not load a separate map or reintroduce retired building/tree layers.
+- **Timeline modules:** `src/timeline-model.js` handles unique active dates, compact gaps and exact-date filtering. `src/timeline.js`/`.css` render a fixed gold stem, date label, scrub rail over a darker backdrop, endpoint All and a larger white Go back to All button with black text and filled MingCute undo icon. Pointer dragging, wheel and keyboard paths must agree; respect reduced motion and phone CSS scaling.
+- **Selection:** default is All (`null` date). A leftward scrub from All moves into recent active dates; older dates are to the left in chronology. Show only records with the selected `experienceDate`; other days are hidden, not left dimmed. All restores every seeded/session memory. Empty gaps never become selectable dates.
+- **Camera:** change memory visibility while scrubbing, then fit the selected day’s points once the rail settles. Preserve the current globe-scale zoom when below 6, rather than diving into street detail. Stop the previous movement on new selection or a map gesture; never queue flights or call fitBounds every frame. Preserve padding for the top controls and bottom timeline.
+- **Globe light:** scrub position drives a reversible art-directed sunlight phase at globe zoom; All restores real-time sunlight. This is visual feedback, not reconstructed historical lighting or a fabricated memory time.
+- **Camera tilt:** pitch/bearing follow zoom through `src/camera.js` and `src/tilt.js`. Deliberate overrides must use `{ autoTilt: true }` eventData. Reduced motion jumps to selected bounds without travel.
+- **Scope:** Friends shows accented person pins, rounded continuous tails and horizontal avatar groups with +N overflow. My Map shows memory tiles and the fixed blue demo self dot, never friend/self avatar pins or people sheets. Scope changes animate marker children, preserving MapLibre’s geographic transforms.
+- **Data:** 14 authentic assets keep their metadata/upload-day dates. Eight supplemental note/audio fixtures demonstrate older dates and gaps with `provenance: 'demo'` and `dateSource: 'demo'`. No synthetic dates are applied to authentic photos.
+- **Deferred:** city-to-city plane arcs and tracked routes are not part of this implementation. Do not infer a route from sparse demo memories.
 
 ---
 
-## 9. Planned memory detail tray
+## 9. Memory tap detail
 
-The creation tray already exists. A full memory-detail tray is still planned; build **one reusable detail tray** in `src/tray.js`: a bottom sheet inside `#screen` using the existing glass tokens. It needs a title, a close button, Escape and backdrop dismiss, focus moved in on open, focus contained, focus returned to the opener, and `inert` on the background controls. Reuse the patterns in `setPanel()` in `src/app.js`. The map stays visible above it, and stays pannable when the sheet is at half height.
+`src/memory-viewer.js` and `.css` provide a compact bottom card separate from the creation tray. `initMemoryViewer(container, { onOpen, onClose })` returns `show(memory, trigger)`, `close({ restoreFocus })` and `destroy()`.
 
-A future `src/detail.js` should show selected memory media, place and date, with explicit photo/video/audio controls and readable journal text. Do not restore building icons as its entry point. Escape all fixture text with `escapeHTML` when building HTML strings.
+Tapping a geographic tile reveals its photo, readable note, audio player or video, followed by place/date and Demo provenance when applicable. Native media controls require explicit playback; never autoplay. Closing, changing scope/date, or starting creation stops playback and dismisses detail. Preserve Escape, accessible naming and focus return. Build text with DOM text content or escape it; do not restore building icons as entry points. Full editing, deletion, sharing and durable media management remain future work.
 
 ---
 
@@ -281,7 +276,7 @@ A future `src/detail.js` should show selected memory media, place and date, with
 4. Team names (§3), Vercel account owner.
 5. Figma link and final tokens (`src/styles.css` holds the current glass tokens).
 6. Legacy miniature generation is out of the active flow; no new API integration is needed for it.
-7. Who records the voice memos and writes the journal entries, and by when?
+7. Who supplies authentic voice memos and journal entries to replace the explicitly supplemental synthetic/demo fixtures?
 
 ---
 
@@ -290,9 +285,9 @@ A future `src/detail.js` should show selected memory media, place and date, with
 - [ ] Production URL works on iPhone Safari and Android Chrome **over mobile data**
 - [ ] QR code on the slide, pointing at the production URL
 - [ ] Authentic media loads at geographic positions at all zooms. No console 404s.
-- [ ] If timeline/flights are later implemented: both city flights are interruptible and respect reduced motion.
+- [ ] Timeline scrubs smoothly, filters exact days, skips compact gaps and restores All; camera updates only after settle and respects reduced motion.
 - [ ] Building icons, city-building stacks and decorative trees stay absent; actual 3D map buildings remain.
-- [ ] Authentic fixtures remain distinct from new session additions and supplemental stock.
+- [ ] Authentic fixtures remain distinct from new session additions, supplemental stock and the eight demo note/audio records. Tap details play media only on request.
 - [ ] No legacy miniature-generation entry point is exposed.
 - [ ] SCOPE AI disclosure and DECISIONS updated
 - [ ] Walk-through rehearsed twice (SCOPE.md has the demo outline)

@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="src/audio-recorder.css" />
   <link rel="stylesheet" href="src/memory-composer.css" />
   <link rel="stylesheet" href="src/location.css" />
+  <link rel="stylesheet" href="src/timeline.css" />
+  <link rel="stylesheet" href="src/memory-viewer.css" />
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
@@ -45,6 +47,8 @@
         <div class="map-loading" id="map-loading" aria-label="Loading map" role="status"><span></span></div>
         <div class="map-error glass" id="map-error" role="alert" hidden><p id="map-error-message">The map couldn’t load.</p><button id="retry-map">Try again</button></div>
         <section class="location-sheet" id="location-sheet" aria-labelledby="location-sheet-title" inert><button class="location-grabber" type="button" aria-label="Close location details"><span></span></button><div class="location-body"></div></section>
+        <div class="memory-timeline" id="memory-timeline"></div>
+        <section class="memory-viewer" id="memory-viewer" hidden></section>
         <button class="add-button glass" id="add-button" type="button" aria-label="Add a memory" aria-haspopup="dialog" aria-expanded="false" aria-controls="add-tray"><span class="icon icon-add" aria-hidden="true"></span></button>
         </div>
         <button class="add-dismiss" id="add-dismiss" type="button" aria-label="Close add menu" tabindex="-1" hidden></button>

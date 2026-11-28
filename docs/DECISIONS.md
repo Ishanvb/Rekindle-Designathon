@@ -236,29 +236,45 @@ Metadata extraction and the populated-map behavior require combined verification
 
 **Preserved:** all 14 authentic photo/video fixtures and new session memories remain geographic media tiles, visible at all zooms. Retain legacy source/render assets and provenance without describing them as loaded features. This change does not remove media or restore an empty personal map. No measured frame-rate improvement is claimed without profiling.
 
+## 2026-11-28 — Active-day timeline and memory detail
+
+**Confirmed latest user direction:** the timeline is visible beside a circular bottom-right plus button. A fixed long gold/yellow stem selects the current date, labelled above it. The rail fades and progressively blurs toward the plus button. All is the initial state and rightmost endpoint; scrubbing left from All enters recent active days. A larger white Go back to All button with black text and a filled MingCute undo icon appears while filtering; the timeline backdrop is darker for contrast.
+
+Select only dates containing memories. Represent missing spans as compact, nonselectable dots/short stems rather than individual empty-day stops. Remove visible gap wording and retain duration in accessible descriptions. Show exactly the chosen day’s records; do not accumulate earlier memories or leave other dates dimmed. This supersedes the earlier empty-day/quiet-day and dimming proposals, which remain historical above. Direct scrubbing, restrained momentum/snap, wheel and keyboard alternatives must agree. Update the camera once after settling; interrupt previous movement and never queue flights. Preserve globe-scale zoom below 6 instead of forcing street detail. Globe sunlight follows scrub position reversibly through an art-directed phase, and All restores real-time light; this does not reconstruct astronomical conditions at a memory’s capture time.
+
+Tap details expose photo, readable note, audio or video with place/date and explicit playback. Dismiss detail and stop playback on scope/date changes or creation. Full editing/deletion and durable storage remain deferred.
+
+**Demo content:** preserve all 14 authentic assets and their metadata/upload-day dates. Add eight visibly supplemental annotation fixtures: six authored sample notes and two synthetic system-voice memos. Their dates are scenario values (`dateSource: 'demo'`); they are not Eshan’s historical writing, recordings or travel evidence. Audio provenance/transcripts are retained in `assets/demo/audio/README.md`. Stock gallery photos/videos remain unseeded.
+
+## 2026-11-28 — Accented friend pins and personal blue location dot
+
+**Confirmed latest user direction:** animate memories out and people into Friends. Use dark filled person-icon avatars with individual accents, a smoothly rounded pointer tail, and horizontal avatar rows when people cluster. Large groups show an overflow count for remaining members instead of replacing everyone with one numeric circle.
+
+My Map now includes a blue self-location dot with a white border and gentle ripple, superseding the earlier absolute ban on location indicators there. Person-avatar pins, clusters, callouts and people sheets remain Friends-only. The self position remains the existing fixed simulated public location; this change does not request device geolocation or implement tracking/sharing. Reduced motion removes animated travel/ripples.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
 | --- | --- | --- |
 | Product name and branding | Rekindle project label only | Open — team direction |
 | Final palette and typography | Day: natural green/blue globe; night: Raghav's dark globe; dark glass UI; Allo Medium | Day/night split confirmed; switching rule (viewer vs place time) open |
-| Creation entry | Bottom glass plus pill opens lifted-map chooser | Confirmed direction; implementation subject to visual review |
+| Creation entry | Bottom-right circular glass plus button beside timeline opens lifted-map chooser | Confirmed latest direction; implementation subject to visual review |
 | Creation tray layout | Clear map above media → Location → final review/date; four types | Sequence confirmed; review map locks after location selection |
 | Media source and save behavior | 12 authentic photos/two videos, 32 stock photos/three clips, local audio; metadata date or upload-day fallback | Private authentic fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
-| Organization within Friends | Labelled demo people-location feature appears only in Friends; My Map hides it | Scope confirmed; real sharing/backend permissions remain open |
-| Surrounding memories during timeline | Dim (not hide) places without a memory on the selected day | Provisional — demo build |
-| Camera on distant same-day locations | Fit-bounds over the day's places (pitch from zoom curve); plane flight on city change | Provisional — demo build |
-| Empty-day timeline behaviour | Camera stays; quiet-day message | Provisional — demo build |
-| Fast month/year navigation | Demo uses arrows + date jump; momentum scrubbing untested | Open — compare momentum/acceleration |
-| Chronological connections | City-to-city plane arc during timeline only; no street routes | Confirmed for the real trip — see Demo build |
+| Organization within Friends | Labelled accented avatar pins/groups/sheets appear only in Friends; My Map has a blue demo self dot | Confirmed latest scope; real GPS/sharing/backend permissions remain open |
+| Surrounding memories during timeline | Hide all other days; exact experienceDate match only | Confirmed latest direction |
+| Camera on distant same-day locations | Fit the selected day after scrubbing settles; stop previous movement, no queue | Current contract; plane flights deferred |
+| Empty-day timeline behaviour | Compact nonselectable dots/short stems; accessible duration, no visible gap wording | Confirmed latest direction |
+| Fast month/year navigation | Pointer momentum/snap, wheel and keyboard; All endpoint/reset | Combined interaction verification separate; further acceleration open |
+| Chronological connections | No routes inferred from fixtures; city-to-city plane arc remains deferred | Future work after verified dates |
 | Clustering and zoom thresholds | Building icons/city stacks removed; geographic memory tiles visible at all zooms | Future memory stacking remains deferred |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |
-| Preloaded places vs empty starting map | All 14 authentic media fixtures at assigned coordinates, plus new session additions | Confirmed; no stock fixtures or invented collection seeded |
+| Preloaded places vs empty starting map | 14 authentic assets + eight explicit demo note/audio fixtures, plus session additions | Confirmed latest request; stock photos/videos remain gallery-only |
 | Shared backend/auth | No active persistence adapter | Open — evaluate cross-device needs |
 | Responsive desktop product | Phone only; no outside UI | Open — desktop product design |
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
-Suggested next order: verify the simplified map and creation flows, review geographic tile overlap and memory details, then develop daily timeline/flight behavior if requested. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
+Suggested next order: verify the timeline, memory detail, scope transitions and creation together; review geographic tile overlap and long-range scrubbing before considering plane flights. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.

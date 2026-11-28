@@ -90,41 +90,172 @@ export function nightFeatures(sun, steps = 180) {
   };
 }
 
-/** Keeps the atmosphere glow and night shade in step with the real sun (updates each minute). */
-export function installSunlight(map, { now = () => new Date(), intervalMs = 60000 } = {}) {
-  const night = () => nightFeatures(subsolarPoint(now()));
-  const update = () => {
-    const sun = subsolarPoint(now());
-    // Keep the active style's light colour/intensity (light vs dark mode); only aim it at the sun.
-    // Globe zoom: the atmosphere reads the light in a whole-earth frame. Street zoom:
-    // buildings read it locally, so aim it from the real sun's direction over the map centre.
+const DAY_MS = 86_400_000;
+export const TIMELINE_SUN_DEGREES_PER_STEP = 48;
+export const GLOBE_SUN_MAX_ZOOM = 7;
+
+function timeValue(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(`${value}T12:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date.getTime() : null;
+  }
+  const time = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : NaN;
+  return Number.isFinite(time) && Math.abs(time) <= 8.64e15 ? time : null;
+}
+
+/**
+ * An art-directed time-travel cue, not historical time-of-day reconstruction.
+ * Selected dates supply seasonal declination; the scrub phase turns the sun
+ * visibly around the globe. Null/invalid dates restore actual current sunlight.
+ */
+export function timelineSunPoint(date, { now = new Date(), phase } = {}) {
+  const real = subsolarPoint(now);
+  const time = timeValue(date);
+  if (time === null) return real;
+  const seasonal = subsolarPoint(new Date(time));
+  const todayNoon = Math.floor(now.getTime() / DAY_MS) * DAY_MS + DAY_MS / 2;
+  const degrees = Number.isFinite(phase)
+    ? Math.max(-100_000, Math.min(100_000, phase)) * TIMELINE_SUN_DEGREES_PER_STEP
+    : (time - todayNoon) / DAY_MS * 35;
+  return { latitude: Math.max(-23.5, Math.min(23.5, seasonal.latitude)), longitude: wrapLng(real.longitude + degrees) };
+}
+
+/** Smooth steps cross the dateline by the short route and never overshoot poles. */
+export function interpolateSunPoint(from, to, progress) {
+  const t = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  return {
+    latitude: from.latitude + (to.latitude - from.latitude) * t,
+    longitude: wrapLng(from.longitude + wrapLng(to.longitude - from.longitude) * t),
+  };
+}
+
+/** Real sun at rest; a finite, interruptible globe-light sweep during time travel. */
+export function installSunlight(map, {
+  now = () => new Date(), intervalMs = 60000,
+  requestFrame = callback => requestAnimationFrame(callback),
+  cancelFrame = id => cancelAnimationFrame(id),
+  reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+} = {}) {
+  let displayed = subsolarPoint(now());
+  let timeline = null;
+  let frame = 0;
+  let settleTimer = 0;
+  let disposed = false;
+  let styled = false;
+  let lastNightAt = -Infinity;
+  let lastNightPoint = null;
+  const container = map.getContainer?.();
+  const currentTarget = () => timeline ? timelineSunPoint(timeline.date, { now: now(), phase: timeline.phase }) : subsolarPoint(now());
+  const globeVisible = () => map.getZoom() < GLOBE_SUN_MAX_ZOOM;
+
+  function updateNight({ force = false, timestamp = Infinity } = {}) {
+    if (!styled || !globeVisible()) return;
+    // Source work is capped at 25fps while scrubbing. The shader's atmosphere
+    // direction still follows each input frame; the shade catches the final stop.
+    if (!force && timestamp - lastNightAt < 40) return;
+    if (lastNightPoint && Math.abs(wrapLng(displayed.longitude - lastNightPoint.longitude)) < .02 && Math.abs(displayed.latitude - lastNightPoint.latitude) < .02) return;
+    map.getSource('night')?.setData(nightFeatures(displayed));
+    lastNightPoint = { ...displayed };
+    lastNightAt = Number.isFinite(timestamp) ? timestamp : -Infinity;
+  }
+
+  function update({ force = false, timestamp = Infinity } = {}) {
+    if (disposed || !styled) return;
+    // Time travel only changes the distant globe. Nearby buildings keep real
+    // local sunlight and the night overlay still stays below all labels.
+    const sun = globeVisible() ? displayed : subsolarPoint(now());
     const position = map.getZoom() >= STREET_LIGHT_ZOOM
       ? localLightPositionFor(sun, { latitude: map.getCenter().lat, longitude: map.getCenter().lng })
       : lightPositionFor(sun);
-    map.setLight({ ...map.getLight(), anchor: 'map', position });
-  };
-  const updateNight = () => map.getSource('night')?.setData(night());
+    map.setLight({ ...map.getLight(), anchor: 'map', position, 'position-transition': { duration: 0, delay: 0 } });
+    if (container) {
+      container.dataset.sunlightMode = timeline ? 'timeline' : 'live';
+      container.dataset.sunLongitude = sun.longitude.toFixed(2);
+      container.dataset.sunLatitude = sun.latitude.toFixed(2);
+    }
+    updateNight({ force, timestamp });
+  }
+
+  function stopAnimation() {
+    if (frame) cancelFrame(frame);
+    frame = 0;
+    clearTimeout(settleTimer);
+    settleTimer = 0;
+  }
+
+  function setTimelineTime(date, { phase, animate = true } = {}) {
+    if (disposed) return;
+    const time = timeValue(date);
+    timeline = time === null ? null : { date: time, phase };
+    const target = currentTarget();
+    stopAnimation();
+    // At street zoom the input is merely remembered; scrubbing cannot rebuild
+    // polygons, repoint building light, or start a hidden animation loop.
+    if (!globeVisible() || !styled) { displayed = target; return; }
+    if (!animate || reducedMotion()) {
+      displayed = target;
+      update({ force: date === null || reducedMotion(), timestamp: performance.now() });
+      // One final bounded update ensures a rapid drag stop is not left stale.
+      settleTimer = setTimeout(() => {
+        settleTimer = 0;
+        if (!disposed) updateNight({ force: true });
+      }, 48);
+      return;
+    }
+    const from = displayed;
+    let started = null;
+    const tick = timestamp => {
+      frame = 0;
+      if (disposed) return;
+      if (started === null) started = timestamp;
+      const progress = Math.min(1, Math.max(0, (timestamp - started) / 420));
+      const eased = 1 - (1 - progress) ** 3;
+      displayed = interpolateSunPoint(from, target, eased);
+      update({ force: progress === 1, timestamp });
+      if (progress < 1 && globeVisible()) frame = requestFrame(tick);
+      else displayed = target;
+    };
+    frame = requestFrame(tick);
+  }
+
   const addLayers = () => {
+    if (disposed) return;
+    styled = true;
     if (!map.getSource('night')) {
-      map.addSource('night', { type: 'geojson', data: night(), tolerance: 0.5 });
-      // Above land, water and roads; below labels so names stay legible at night.
+      map.addSource('night', { type: 'geojson', data: nightFeatures(displayed), tolerance: 0.5 });
       const firstLabel = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
       map.addLayer({
-        id: 'night-shade', type: 'fill', source: 'night', maxzoom: 7,
+        id: 'night-shade', type: 'fill', source: 'night', maxzoom: GLOBE_SUN_MAX_ZOOM,
         paint: {
           'fill-color': '#020a1c',
           'fill-antialias': false,
-          // Six stacked bands compound to ~65% darkness; fades out as you zoom into a city.
           'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.16, 4.5, 0.1, 6.5, 0],
         },
       }, firstLabel);
     }
-    update();
+    lastNightPoint = null;
+    update({ force: true });
+  };
+  const onMoveEnd = () => {
+    if (!frame) displayed = currentTarget();
+    update({ force: true });
   };
   map.on('style.load', addLayers);
   if (map.isStyleLoaded()) addLayers();
-  // Re-aim after each move: crossing the street-light zoom, or panning to another city.
-  map.on('moveend', update);
-  const timer = setInterval(() => { update(); updateNight(); }, intervalMs);
-  return () => { clearInterval(timer); map.off('moveend', update); };
+  map.on('moveend', onMoveEnd);
+  const timer = setInterval(() => {
+    if (frame || disposed) return;
+    displayed = currentTarget();
+    update({ force: true });
+  }, intervalMs);
+  function destroy() {
+    if (disposed) return;
+    disposed = true;
+    stopAnimation();
+    clearInterval(timer);
+    map.off('moveend', onMoveEnd);
+    map.off('style.load', addLayers);
+  }
+  return { setTimelineTime, destroy };
 }

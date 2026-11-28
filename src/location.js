@@ -1,6 +1,6 @@
 import { Marker } from '../assets/vendor/maplibre-gl.mjs';
 import { DEMO_FRIENDS, SIMULATED_SELF } from './demo-friends.js';
-import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, initials, directionsUrl, prefersAppleMaps, clusterPoints } from './location-model.js';
+import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview } from './location-model.js';
 import { viewForZoom } from './tilt.js';
 
 // Live location sharing in the style of Find My / Life360: avatar markers on the
@@ -12,7 +12,7 @@ const TICK_MS = 3000;
 const DRIFT_DEGREES = .00008; // ~8 m per tick for live demo friends.
 const FOCUS_ZOOM = 15; // Street level: nearby buildings and streets stay visible around the person.
 const TOP_CLEARANCE = 150; // Status bar, switcher and profile button.
-const CLUSTER_RADIUS = 46; // px: icons closer than about one avatar collapse into a count.
+const CLUSTER_RADIUS = 46; // px: nearby icons gather into one horizontal avatar row.
 const APPLE_MAPS = prefersAppleMaps(navigator.userAgent, navigator.platform);
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -25,17 +25,31 @@ export function initLocationSharing({ controller, onOpen } = {}) {
   const body = sheet.querySelector('.location-body');
   const loaded = Date.now();
 
-  const self = { id: 'self', name: 'You', self: true, color: '#5aa2ff', ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: null };
+  const self = { id: 'self', name: 'You', self: true, demo: true, color: '#5aa2ff', ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: null };
   const friends = DEMO_FRIENDS.map(friend => ({ ...friend, updatedAt: loaded - friend.minutesAgo * 60_000 }));
   const people = [self, ...friends];
   const markers = new Map();
   let selected = null;
+  let selectedGroup = null;
+  let sheetOpener = null;
+  let destroyed = false;
+  const events = new AbortController();
+  const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: events.signal });
+
+  // This is the same explicit demo coordinate as the Friends self marker. A
+  // personal blue dot is not permission to start device or background tracking.
+  const selfDot = document.createElement('div');
+  selfDot.className = 'loc-self-dot';
+  selfDot.setAttribute('role', 'img');
+  selfDot.setAttribute('aria-label', 'Your location (demo)');
+  selfDot.innerHTML = '<span class="loc-self-ripple" aria-hidden="true"></span><span class="loc-self-core" aria-hidden="true"></span>';
+  const selfDotMarker = new Marker({ element: selfDot, anchor: 'center', opacityWhenCovered: 0 })
+    .setLngLat([self.longitude, self.latitude]).addTo(map);
 
   // ----- Markers -----
   function avatarHtml(person) {
     if (person.photo) return `<img src="${escapeHtml(person.photo)}" alt="" />`;
-    if (person.self) return '<span class="icon icon-user" aria-hidden="true"></span>';
-    return `<span aria-hidden="true">${escapeHtml(initials(person.name))}</span>`;
+    return '<span class="icon icon-user" aria-hidden="true"></span>';
   }
 
   function renderMarker(person) {
@@ -44,11 +58,13 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     const status = person.self && !person.sharing ? 'paused' : locationStatus(person, now);
     element.dataset.status = status;
     element.classList.toggle('selected', selected === person);
-    element.querySelector('.loc-avatar').innerHTML = avatarHtml(person);
+    const avatar = element.querySelector('.loc-avatar');
+    const html = avatarHtml(person);
+    if (avatar.innerHTML !== html) avatar.innerHTML = html;
     const label = person.self ? (person.sharing ? 'Sharing live' : 'Not sharing') : statusLabel(person, now);
     element.querySelector('.loc-callout-name').textContent = person.self ? 'You' : person.name;
     element.querySelector('.loc-callout-status').textContent = label;
-    element.setAttribute('aria-label', `${person.self ? 'Your location' : person.name}. ${label}.`);
+    element.setAttribute('aria-label', `${person.self ? 'Your location' : person.name}${person.demo ? ' (demo)' : ''}. ${label}.`);
   }
 
   for (const person of people) {
@@ -57,9 +73,11 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     element.className = `loc-marker${person.self ? ' is-self' : ''}`;
     element.style.setProperty('--tint', person.color);
     element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
-      + '<span class="loc-pin"><span class="loc-pulse" aria-hidden="true"></span><span class="loc-avatar"></span></span>';
+      + '<span class="loc-pin"><svg class="loc-pin-outline" viewBox="0 0 48 53" aria-hidden="true"><path d="M24 2C12.4 2 3 11.4 3 23c0 9.8 6.7 18 15.8 20.4 1.4.4 2.6 4.2 3.7 6 1 1.7 2 1.7 3 0 1.1-1.8 2.3-5.6 3.7-6C38.3 41 45 32.8 45 23 45 11.4 35.6 2 24 2Z"/></svg><span class="loc-avatar"></span></span>';
     element.addEventListener('click', event => { event.stopPropagation(); select(person); });
-    const marker = new Marker({ element, anchor: 'bottom' }).setLngLat([person.longitude, person.latitude]).addTo(map);
+    element.inert = !inFriendsScope();
+    element.classList.toggle('scope-visible', inFriendsScope());
+    const marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]).addTo(map);
     markers.set(person.id, marker);
     renderMarker(person);
   }
@@ -140,18 +158,49 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     map.easeTo({ center, zoom: FOCUS_ZOOM, ...view, duration: reduced ? 0 : 900, essential: false }, { autoTilt: true });
   }
 
-  // ----- Clusters: nearby icons collapse into one counted circle -----
+  // ----- Clusters: a row of recognizable avatars, with a bounded overflow -----
   const clusterMarkers = new Map();
   let clusterFrame = 0;
 
   function openCluster(members) {
     if (!inFriendsScope()) return;
-    const lngs = members.map(person => person.longitude), lats = members.map(person => person.latitude);
-    map.stop();
-    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
-      padding: { top: TOP_CLEARANCE + 40, bottom: 150, left: 70, right: 70 },
-      maxZoom: 16,
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900,
+    if (members.length === 1) { select(members[0]); return; }
+    if (!sheet.contains(document.activeElement)) sheetOpener = document.activeElement;
+    if (selected) {
+      const previous = selected;
+      selected = null;
+      renderMarker(previous);
+    }
+    selectedGroup = members;
+    onOpen?.();
+    sheet.inert = false;
+    sheet.classList.add('open');
+    sheet.style.removeProperty('--drag');
+    body.innerHTML = `<div class="loc-group-head"><h2 id="location-sheet-title">${members.length} people nearby</h2><button class="loc-close" type="button" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></div><div class="loc-group-list">${members.map(person => `<button type="button" class="loc-group-person" data-person="${escapeHtml(person.id)}"><span class="loc-head-avatar" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span><span>${escapeHtml(person.self ? 'You' : person.name)}</span><span class="loc-demo-tag">Demo</span></button>`).join('')}</div>`;
+    body.querySelector('.loc-close').addEventListener('click', () => close());
+    for (const button of body.querySelectorAll('[data-person]')) {
+      button.addEventListener('click', () => select(people.find(person => person.id === button.dataset.person)));
+    }
+    body.querySelector('.loc-close').focus({ preventScroll: true });
+    scheduleClusters();
+  }
+
+  function renderCluster(element, members) {
+    const { visible, overflow } = clusterPreview(members);
+    const signature = members.map(person => `${person.id}:${person.photo || ''}`).join('|');
+    // Do not recreate focused controls (or restart their animation) on map frames.
+    if (element.dataset.members === signature) return;
+    element.dataset.members = signature;
+    element.innerHTML = `<span class="loc-cluster-pin">${visible.map(person => `<button type="button" class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}" aria-label="${escapeHtml(person.self ? 'Your location (demo)' : person.name + ', demo location')}">${avatarHtml(person)}</button>`).join('')}${overflow.length ? `<button type="button" class="loc-cluster-more" aria-label="${overflow.length} more: ${escapeHtml(overflow.map(person => person.self ? 'you' : person.name).join(', '))}">+${overflow.length}</button>` : ''}</span>`;
+    for (const button of element.querySelectorAll('[data-person]')) {
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        select(people.find(person => person.id === button.dataset.person));
+      });
+    }
+    element.querySelector('.loc-cluster-more')?.addEventListener('click', event => {
+      event.stopPropagation();
+      openCluster(overflow);
     });
   }
 
@@ -180,18 +229,21 @@ export function initLocationSharing({ controller, onOpen } = {}) {
       }
       let marker = clusterMarkers.get(key);
       if (!marker) {
-        const element = document.createElement('button');
-        element.type = 'button';
+        const element = document.createElement('div');
         element.className = 'loc-cluster';
-        element.addEventListener('click', event => { event.stopPropagation(); openCluster(members); });
-        marker = new Marker({ element, anchor: 'bottom' }).setLngLat(map.unproject([cx, cy])).addTo(map);
+        element.setAttribute('role', 'group');
+        renderCluster(element, members);
+        marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat(map.unproject([cx, cy])).addTo(map);
         clusterMarkers.set(key, marker);
+        // Two frames let a new capsule start at its collapsed pose.
+        requestAnimationFrame(() => {
+          if (element.isConnected && !destroyed) element.classList.toggle('scope-visible', inFriendsScope());
+        });
       }
       const element = marker.getElement();
-      const anyLive = members.some(person => (person.self ? person.sharing : locationStatus(person) === 'live'));
-      element.dataset.live = String(anyLive);
-      element.innerHTML = `<span class="loc-cluster-pin"><span class="loc-cluster-count">${ids.length}</span></span>`;
-      element.setAttribute('aria-label', `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Show them.`);
+      renderCluster(element, members);
+      element.inert = false;
+      element.setAttribute('aria-label', `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}.`);
       marker.setLngLat(map.unproject([cx, cy]));
     }
     for (const [key, marker] of clusterMarkers) {
@@ -201,16 +253,19 @@ export function initLocationSharing({ controller, onOpen } = {}) {
       const element = markers.get(person.id).getElement();
       const hidden = element.classList.contains('clustered');
       element.tabIndex = hidden ? -1 : 0;
-      element.toggleAttribute('aria-hidden', hidden);
+      element.setAttribute('aria-hidden', String(hidden));
+      element.inert = hidden;
     }
   }
-  const scheduleClusters = () => { if (!clusterFrame) clusterFrame = requestAnimationFrame(updateClusters); };
+  const scheduleClusters = () => { if (!destroyed && inFriendsScope() && !clusterFrame) clusterFrame = requestAnimationFrame(updateClusters); };
   map.on('move', scheduleClusters);
   map.on('resize', scheduleClusters);
 
   function select(person) {
     if (!person || !inFriendsScope()) return;
+    if (!sheet.contains(document.activeElement)) sheetOpener = document.activeElement;
     const previous = selected;
+    selectedGroup = null;
     selected = person;
     if (previous) renderMarker(previous);
     renderMarker(person);
@@ -225,37 +280,56 @@ export function initLocationSharing({ controller, onOpen } = {}) {
   }
 
   function close({ restoreFocus = true } = {}) {
-    if (!selected) return;
+    if (!selected && !selectedGroup) return;
     const person = selected;
     selected = null;
-    renderMarker(person);
+    selectedGroup = null;
+    if (person) renderMarker(person);
     sheet.classList.remove('open');
     sheet.inert = true;
     scheduleClusters();
-    if (restoreFocus) markers.get(person.id).getElement().focus({ preventScroll: true });
+    if (restoreFocus && inFriendsScope()) {
+      updateClusters();
+      const direct = person && markers.get(person.id).getElement();
+      const target = direct && !direct.classList.contains('clustered') ? direct
+        : person ? container.querySelector(`.loc-cluster [data-person="${person.id}"]`) : null;
+      (target || (sheetOpener?.isConnected ? sheetOpener : null) || container.querySelector('.loc-cluster-more'))?.focus({ preventScroll: true });
+    }
+    sheetOpener = null;
   }
 
-  container.addEventListener('map-scope-change', () => {
-    if (!inFriendsScope()) close({ restoreFocus: false });
+  function syncScope() {
+    const friendsVisible = inFriendsScope();
+    if (!friendsVisible) close({ restoreFocus: false });
+    for (const marker of [...markers.values(), ...clusterMarkers.values()]) {
+      const element = marker.getElement();
+      element.classList.toggle('scope-visible', friendsVisible);
+      element.inert = !friendsVisible;
+    }
+    selfDot.classList.toggle('scope-visible', !friendsVisible);
+    selfDot.setAttribute('aria-hidden', String(friendsVisible));
     scheduleClusters();
-  });
+  }
+  listen(container, 'map-scope-change', syncScope);
+  syncScope();
   updateClusters();
 
   // Tapping empty map closes the sheet; markers handle their own taps.
-  map.on('click', event => { if (!event.originalEvent?.target?.closest?.('.loc-marker')) close({ restoreFocus: false }); });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && selected) { event.preventDefault(); close(); }
+  const onMapClick = event => { if (!event.originalEvent?.target?.closest?.('.loc-marker,.loc-cluster')) close({ restoreFocus: false }); };
+  map.on('click', onMapClick);
+  listen(document, 'keydown', event => {
+    if (event.key === 'Escape' && (selected || selectedGroup)) { event.preventDefault(); close(); }
   });
 
   // Drag the sheet down to dismiss.
   const grabber = sheet.querySelector('.location-grabber');
   let drag = null;
-  grabber.addEventListener('pointerdown', event => {
+  listen(grabber, 'pointerdown', event => {
     drag = { id: event.pointerId, y: event.clientY, scale: sheet.getBoundingClientRect().height / sheet.offsetHeight || 1 };
     try { grabber.setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
     sheet.classList.add('dragging');
   });
-  grabber.addEventListener('pointermove', event => {
+  listen(grabber, 'pointermove', event => {
     if (!drag || event.pointerId !== drag.id) return;
     sheet.style.setProperty('--drag', `${Math.max(0, (event.clientY - drag.y) / drag.scale)}px`);
   });
@@ -267,12 +341,14 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     sheet.style.removeProperty('--drag');
     if (moved > 80) close();
   };
-  grabber.addEventListener('pointerup', endDrag);
-  grabber.addEventListener('pointercancel', endDrag);
-  grabber.addEventListener('click', () => close());
+  listen(grabber, 'pointerup', endDrag);
+  listen(grabber, 'pointercancel', endDrag);
+  listen(grabber, 'click', () => close());
 
   // Live updates: live demo friends drift a little; your simulated position stays put.
-  setInterval(() => {
+  const liveTimer = setInterval(() => {
+    // Hidden friend fixtures do not need map updates or cluster work.
+    if (!inFriendsScope() || document.hidden) return;
     const now = Date.now();
     for (const friend of friends) {
       if (!friend.live || !friend.sharing) continue;
@@ -293,11 +369,28 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     }
   }, TICK_MS);
 
-  document.addEventListener('profile-photo-change', event => {
+  listen(document, 'profile-photo-change', event => {
     self.photo = event.detail.url;
     renderMarker(self);
+    scheduleClusters();
     if (selected === self) renderSheet();
   });
 
-  return { close, select: id => select(people.find(person => person.id === id)) };
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    events.abort();
+    clearInterval(liveTimer);
+    cancelAnimationFrame(clusterFrame);
+    map.off('move', scheduleClusters);
+    map.off('resize', scheduleClusters);
+    map.off('click', onMapClick);
+    for (const marker of [...markers.values(), ...clusterMarkers.values(), selfDotMarker]) marker.remove();
+    markers.clear();
+    clusterMarkers.clear();
+    sheet.classList.remove('open');
+    sheet.inert = true;
+  }
+
+  return { close, select: id => select(people.find(person => person.id === id)), destroy };
 }

@@ -38,7 +38,7 @@ export function createMemoryMap(container) {
   attribution.classList.remove('maplibregl-compact-show');
   attribution.removeAttribute('open');
   // Atmosphere glow and night shade follow the real sun.
-  const stopSunlight = installSunlight(map);
+  const sunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
   // Static street details; animated trees and miniature building markers are removed.
@@ -117,6 +117,7 @@ export function createMemoryMap(container) {
       map.stop();
       map.flyTo(options);
     },
-    destroy() { stopSunlight(); stopAutoTilt(); stopCityDetails(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+    setTimelineTime: (date, options) => sunlight.setTimelineTime(date, options),
+    destroy() { sunlight.destroy(); stopAutoTilt(); stopCityDetails(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
   };
 }
