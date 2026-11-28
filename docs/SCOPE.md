@@ -86,5 +86,6 @@ For the current build, show the north-up globe, plain 3D map buildings and geogr
 | 2026-11-28 | Claude Code built the static STC place-view design screen from the user's mockup: dark entry sheet, live tilted map framing on the team's shared STC place and miniature | AI-assisted UI implementation. Entry text is the user's mockup content used as a labelled design fixture, not authentic or persisted memories. There is no pin selection or navigation. |
 
 | 2026-11-28 | Claude Code wired the STC miniature tap to the place view and built the entry page from the user's mockup (header, framed photo, time, inactive play control, annotation) | AI-assisted UI implementation. Nov 28 uses the team's authentic STC photo and the user's own annotation text. Other entries remain text-only mockup fixtures, and no audio exists yet. |
+| 2026-11-28 | Claude replaced Friends pin markers with plain circles and redesigned clusters as one same-size circle of miniature faces (pair, triangle, square, +N) that expands on tap | AI-assisted code and documentation. People remain labelled demo data. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
