@@ -44,7 +44,7 @@
 /* Familiar location dot, using the fixed public demo location, never GPS. */
 .loc-self-dot{z-index:2;width:22px;height:22px;pointer-events:none;visibility:hidden;transition:visibility 0s .2s}
 .loc-self-dot.scope-visible{visibility:visible;transition:visibility 0s}
-[data-airborne-render="true"] .loc-self-dot{visibility:hidden;transition:none}
+[data-airborne-render="true"] .loc-self-dot,[data-trail-dot-render="true"] .loc-self-dot{visibility:hidden;transition:none}
 .loc-self-core{position:absolute;inset:2px;border:3px solid #fff;border-radius:50%;background:#1687ff;box-shadow:0 1px 6px #0005,0 0 0 1px #137ee322;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s cubic-bezier(.2,1.5,.4,1)}
 .loc-self-dot.scope-visible .loc-self-core{opacity:1;transform:scale(1)}
 .loc-self-ripple{position:absolute;inset:0;border-radius:50%;background:#268fff55;opacity:0;animation:loc-self-ripple 2.8s ease-out infinite;animation-play-state:paused}
@@ -100,12 +100,6 @@
 .loc-switch[aria-checked="true"]{background:#34c467}
 .loc-switch[aria-checked="true"]>span{transform:translateX(20px)}
 
-.loc-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 12px}
-.loc-group-head h2{margin:0;font-size:17px;font-weight:500}
-.loc-group-list{display:grid;gap:4px;max-height:280px;overflow-y:auto;overscroll-behavior:contain}
-.loc-group-person{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:7px 12px 7px 8px;background:#ffffff08;border-radius:22px}
-.loc-group-person .loc-head-avatar{width:40px;height:40px}
-.loc-group-person .loc-demo-tag{margin-left:auto}
 @media(prefers-reduced-motion:reduce){
   .loc-pin,.loc-cluster-pin,.loc-self-core{transform:none!important;transition:none!important}
   .loc-marker,.loc-cluster,.loc-self-dot{transition:none!important}

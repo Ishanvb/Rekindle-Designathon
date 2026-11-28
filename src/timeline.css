@@ -3,11 +3,11 @@
 .timeline-rail{position:absolute;left:0;right:0;top:24px;height:60px;touch-action:none;pointer-events:auto;cursor:ew-resize;outline:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
 .timeline-tape{position:absolute;left:0;top:0;height:100%;will-change:transform}
 .timeline-tick,.timeline-minor{position:absolute;top:30px;width:var(--tick-width,2.5px);height:var(--tick-height,10px);border-radius:2px;background:var(--tick-color,#f5f5f475);transform:translate(-50%,-50%)}
-.timeline-date{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:0 10px;height:27px;min-width:84px;white-space:nowrap;border-radius:14px;background:none;color:#f5f4f2;font-size:17px;line-height:24px;letter-spacing:-.25px;pointer-events:auto;text-shadow:0 1px 6px #0007}
+.timeline-date{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:0 10px;height:27px;min-width:84px;white-space:nowrap;border-radius:14px;background:none;color:#f5f4f2;font-size:17px;line-height:24px;letter-spacing:-.25px;pointer-events:auto;text-shadow:0 1px 6px #0007;transition:color .14s ease-out}
 .memory-timeline:not([data-selection="all"]) .timeline-date{color:var(--timeline-gold)}
 .timeline-date:disabled{opacity:1}
 .timeline-date-input{position:absolute;left:50%;top:3px;width:1px;height:1px;opacity:0;pointer-events:none}
 .timeline-edge{position:absolute;right:0;top:0;bottom:0;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000);-webkit-mask-image:linear-gradient(90deg,transparent,#000)}
 .timeline-edge--soft{width:60px;backdrop-filter:blur(1.6px);-webkit-backdrop-filter:blur(1.6px)}
 .timeline-edge--strong{width:30px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-@media(prefers-reduced-motion:reduce){.memory-timeline,.timeline-tick{transition:none}.timeline-tape{will-change:auto}}
+@media(prefers-reduced-motion:reduce){.memory-timeline,.timeline-tick,.timeline-date{transition:none}.timeline-tape{will-change:auto}}

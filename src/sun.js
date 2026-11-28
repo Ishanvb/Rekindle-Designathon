@@ -1,3 +1,4 @@
+import { createGlobeNight } from './globe-night.js';
 // Real-time sunlight on the globe: the atmosphere glows on the side the sun is
 // actually on, and the night hemisphere is shaded. Pure helpers are exported for tests.
 
@@ -55,9 +56,6 @@ export const STREET_LIGHT_ZOOM = 10;
 
 const TWILIGHT_CAP_COUNT = 48;
 const TWILIGHT_STEPS = Array.from({ length: TWILIGHT_CAP_COUNT }, (_, index) => -15 * index / (TWILIGHT_CAP_COUNT - 1));
-// Spread the original six caps' optical depth over finer bands. Deep night has
-// the same darkness, while individual twilight edges stay around 1–2% opacity.
-const twilightOpacity = opacity => 1 - (1 - opacity) ** (6 / TWILIGHT_CAP_COUNT);
 
 function clipLongitude(points, boundary, keepRight) {
   const output = [];
@@ -170,143 +168,106 @@ export function interpolateSunPoint(from, to, progress) {
   };
 }
 
-/** Real sun at rest; a finite, interruptible globe-light sweep during time travel. */
+/** The rendered ruler owns solar time; only discontinuous jumps need a brief blend. */
 export function installSunlight(map, {
   now = () => new Date(), intervalMs = 60000,
   requestFrame = callback => requestAnimationFrame(callback),
   cancelFrame = id => cancelAnimationFrame(id),
   reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+  createNight = createGlobeNight,
 } = {}) {
-  let displayed = subsolarPoint(now());
-  let timeline = null;
-  let frame = 0;
-  let target = { ...displayed };
-  let phaseOffset = 0;
-  let lastFrameAt = null;
-  let disposed = false;
-  let styled = false;
-  let lastNightAt = -Infinity;
-  let lastNightPoint = null;
-  const container = map.getContainer?.();
-  const currentTarget = () => {
-    const next = timelineSunState(timeline?.date ?? null, now());
-    return { ...next, longitude: timeline ? next.longitude + phaseOffset : displayed.longitude + wrapLng(next.longitude - displayed.longitude) };
-  };
+  let displayed = subsolarPoint(now()), target = { ...displayed };
+  let timelineTime = null, phaseOffset = 0, frame = 0, blend = null;
+  let disposed = false, styled = false, lastGlobeVisible = null;
+  const container = map.getContainer?.(), night = createNight(map);
   const globeVisible = () => map.getZoom() < GLOBE_SUN_MAX_ZOOM;
+  const currentTarget = () => {
+    const next = timelineSunState(timelineTime, now());
+    return { ...next, longitude: timelineTime !== null ? next.longitude + phaseOffset
+      : displayed.longitude + wrapLng(next.longitude - displayed.longitude) };
+  };
 
-  function updateNight({ force = false, timestamp = Infinity } = {}) {
-    if (!styled || !globeVisible()) return;
-    // Source work is capped at 25fps while scrubbing. The shader's atmosphere
-    // direction still follows each input frame; the shade catches the final stop.
-    if (!force && timestamp - lastNightAt < 40) return;
-    if (lastNightPoint && Math.abs(wrapLng(displayed.longitude - lastNightPoint.longitude)) < .02 && Math.abs(displayed.latitude - lastNightPoint.latitude) < .02) return;
-    map.getSource('night')?.setData(nightFeatures(displayed));
-    lastNightPoint = { ...displayed };
-    lastNightAt = Number.isFinite(timestamp) ? timestamp : -Infinity;
-  }
-
-  function update({ force = false, timestamp = Infinity } = {}) {
+  function update() {
     if (disposed || !styled) return;
-    // Time travel only changes the distant globe. Nearby buildings keep real
-    // local sunlight and the night overlay still stays below all labels.
-    const sun = globeVisible() ? displayed : subsolarPoint(now());
+    const isGlobe = globeVisible();
+    const sun = isGlobe ? displayed : subsolarPoint(now());
     const position = map.getZoom() >= STREET_LIGHT_ZOOM
       ? localLightPositionFor(sun, { latitude: map.getCenter().lat, longitude: map.getCenter().lng })
       : lightPositionFor(sun);
     map.setLight({ ...map.getLight(), anchor: 'map', position, 'position-transition': { duration: 0, delay: 0 } });
+    lastGlobeVisible = isGlobe;
     if (container) {
-      container.dataset.sunlightMode = timeline ? 'timeline' : 'live';
+      container.dataset.sunlightMode = timelineTime !== null ? 'timeline' : 'live';
       container.dataset.sunLongitude = wrapLng(sun.longitude).toFixed(2);
       container.dataset.sunUnwrappedLongitude = sun.longitude.toFixed(2);
       container.dataset.sunLatitude = sun.latitude.toFixed(2);
     }
-    updateNight({ force, timestamp });
+    if (isGlobe) night.setSun({ longitude: wrapLng(displayed.longitude), latitude: displayed.latitude });
   }
-
   function stopAnimation() {
     if (frame) cancelFrame(frame);
-    frame = 0;
-    lastFrameAt = null;
+    frame = 0; blend = null;
   }
-
   function tick(timestamp) {
     frame = 0;
-    if (disposed) return;
-    if (!globeVisible()) { displayed = { ...target }; lastFrameAt = null; return; }
-    const dt = lastFrameAt === null ? 1 / 60 : Math.max(1 / 240, Math.min(1 / 30, (timestamp - lastFrameAt) / 1000));
-    lastFrameAt = timestamp;
-    // A non-overshooting low-pass follows new input without cancelling an easing
-    // curve. Retargeting backwards immediately reverses direction; large date
-    // jumps cannot queue rotations or create an abrupt shader-direction jump.
-    const response = 1 - Math.exp(-dt / .14);
-    const longitudeStep = Math.max(-180 * dt, Math.min(180 * dt, (target.longitude - displayed.longitude) * response));
-    displayed = { longitude: displayed.longitude + longitudeStep,
-      latitude: displayed.latitude + (target.latitude - displayed.latitude) * response };
-    const settled = Math.abs(target.longitude - displayed.longitude) < .015 && Math.abs(target.latitude - displayed.latitude) < .001;
-    if (settled) displayed = { ...target };
-    update({ force: settled, timestamp });
-    if (!settled) frame = requestFrame(tick); else lastFrameAt = null;
+    if (disposed || !blend) return;
+    if (!globeVisible()) { displayed = { ...target }; blend = null; return; }
+    if (blend.started === null) blend.started = timestamp - 1000 / 60;
+    const t = Math.max(0, Math.min(1, (timestamp - blend.started) / blend.duration));
+    const eased = t * t * (3 - 2 * t);
+    displayed = { longitude: blend.from.longitude + (target.longitude - blend.from.longitude) * eased,
+      latitude: blend.from.latitude + (target.latitude - blend.from.latitude) * eased };
+    if (t === 1) { displayed = { ...target }; blend = null; }
+    update();
+    if (blend) frame = requestFrame(tick);
   }
 
-  function setTimelineTime(date, { animate = true } = {}) {
+  function setTimelineTime(date, { animate = true, continuous = false } = {}) {
     if (disposed) return;
-    const time = timeValue(date), previousTime = timeline?.date;
-    timeline = time === null ? null : { date: time };
+    const time = timeValue(date), previousTime = timelineTime;
+    if (time === previousTime) {
+      if ((!animate || reducedMotion()) && frame) { stopAnimation(); displayed = { ...target }; update(); }
+      return;
+    }
+    timelineTime = time;
     const raw = timelineSunState(time, now());
-    if (timeline && (previousTime === undefined || Math.abs(time - previousTime) >= DAY_MS / 2
-      || Math.abs(raw.longitude + phaseOffset - displayed.longitude) > 180)) {
-      // Preserve each visible partial rotation, but discard whole turns skipped
-      // by large/fast jumps. Noon-to-noon jumps share an orientation rather than
-      // queueing a full spin; traversing a day continuously still makes a turn.
-      phaseOffset = Math.round((displayed.longitude - raw.longitude) / 360) * 360;
-    }
+    const discontinuous = time === null || previousTime === null || Math.abs(time - previousTime) > 2 * DAY_MS;
+    if (time !== null && discontinuous) phaseOffset = Math.round((displayed.longitude - raw.longitude) / 360) * 360;
     target = currentTarget();
-    if (!globeVisible() || !styled) { stopAnimation(); displayed = { ...target }; return; }
-    if (!animate || reducedMotion()) {
-      stopAnimation(); displayed = { ...target }; update({ force: true }); return;
+    stopAnimation();
+    if (!globeVisible() || !styled) { displayed = { ...target }; return; }
+    if (!animate || reducedMotion() || (continuous && !discontinuous)) {
+      // The rail already smooths input. Applying its presented timestamp directly
+      // preserves a complete 360-degree day with zero secondary catch-up delay.
+      displayed = { ...target }; update(); return;
     }
-    if (!frame) { lastFrameAt = null; frame = requestFrame(tick); }
+    // Date-picker jumps and All take the short orientation path, never hundreds
+    // of skipped revolutions. A direct adjacent-day API call retains its turn.
+    blend = { from: { ...displayed }, duration: discontinuous ? 220 : 160, started: null };
+    frame = requestFrame(tick);
   }
-
   const addLayers = () => {
     if (disposed) return;
     styled = true;
-    if (!map.getSource('night')) {
-      map.addSource('night', { type: 'geojson', data: nightFeatures(displayed), tolerance: 0.5 });
-      const firstLabel = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
-      map.addLayer({
-        id: 'night-shade', type: 'fill', source: 'night', maxzoom: GLOBE_SUN_MAX_ZOOM,
-        paint: {
-          'fill-color': '#020a1c',
-          'fill-antialias': false,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, twilightOpacity(.16), 4.5, twilightOpacity(.1), 6.5, 0],
-        },
-      }, firstLabel);
-    }
-    lastNightPoint = null;
-    update({ force: true });
+    night.install(map.getStyle().layers.find(layer => layer.type === 'symbol')?.id);
+    update();
   };
   const onMoveEnd = event => {
-    if (event?.timelineFollow) return;
+    if (event?.timelineFollow && globeVisible() === lastGlobeVisible) return;
     if (!frame) { target = currentTarget(); displayed = { ...target }; }
-    update({ force: true });
+    update();
   };
   map.on('style.load', addLayers);
   if (map.isStyleLoaded()) addLayers();
   map.on('moveend', onMoveEnd);
   const timer = setInterval(() => {
     if (frame || disposed) return;
-    target = currentTarget();
-    displayed = { ...target };
-    update({ force: true });
+    target = currentTarget(); displayed = { ...target }; update();
   }, intervalMs);
   function destroy() {
     if (disposed) return;
-    disposed = true;
-    stopAnimation();
-    clearInterval(timer);
-    map.off('moveend', onMoveEnd);
-    map.off('style.load', addLayers);
+    disposed = true; stopAnimation(); clearInterval(timer);
+    map.off('moveend', onMoveEnd); map.off('style.load', addLayers); night.destroy();
   }
   return { setTimelineTime, destroy };
 }

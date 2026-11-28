@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locationStatus, formatUpdated, statusLabel, distanceMeters, formatDistance, initials, LIVE_WINDOW_MS, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview } from '../src/location-model.js';
+import { locationStatus, formatUpdated, statusLabel, distanceMeters, formatDistance, initials, LIVE_WINDOW_MS, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from '../src/location-model.js';
 
 const now = Date.UTC(2026, 10, 28, 17, 0);
 
@@ -59,13 +59,54 @@ test('nearby icons collapse into one cluster; distant ones stay separate', () =>
   assert.deepEqual(clusterPoints([], 46), []);
 });
 
-test('clusters lay out as a pair, triangle or square, with +N past four', () => {
+test('circle clusters use pairs, triangles and squares with a fourth overflow slot', () => {
+  assert.deepEqual(clusterPreview(['a']), { visible: ['a'], overflow: [], layout: 'single' });
   assert.deepEqual(clusterPreview(['a', 'b']), { visible: ['a', 'b'], overflow: [], layout: 'pair' });
-  assert.deepEqual(clusterPreview(['a', 'b', 'c']), { visible: ['a', 'b', 'c'], overflow: [], layout: 'triangle' });
+  const three = ['a', 'b', 'c'];
+  assert.deepEqual(clusterPreview(three), { visible: three, overflow: [], layout: 'triangle' });
   assert.deepEqual(clusterPreview(['a', 'b', 'c', 'd']), { visible: ['a', 'b', 'c', 'd'], overflow: [], layout: 'square' });
+  assert.deepEqual(clusterPreview(['a', 'b', 'c', 'd', 'e']), { visible: ['a', 'b', 'c'], overflow: ['d', 'e'], layout: 'square' });
   const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-  // Three faces plus a fourth +5 tile counting everyone not pictured.
   assert.deepEqual(clusterPreview(eight), { visible: ['a', 'b', 'c'], overflow: ['d', 'e', 'f', 'g', 'h'], layout: 'square' });
   assert.deepEqual(clusterPreview([]), { visible: [], overflow: [], layout: 'single' });
   assert.deepEqual(eight, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+});
+
+test('friend cluster framing includes every member, not just the tapped avatar', () => {
+  const members = [
+    { longitude: -79.4005, latitude: 43.6547 }, { longitude: -79.3596, latitude: 43.6503 },
+    { longitude: -79.4637, latitude: 43.6465 }, { longitude: -79.3787, latitude: 43.6205 },
+  ];
+  const original = structuredClone(members);
+  const [[west, south], [east, north]] = locationClusterBounds(members);
+  for (const point of members) {
+    assert.ok(point.longitude >= west - 1e-10 && point.longitude <= east + 1e-10);
+    assert.ok(point.latitude >= south && point.latitude <= north);
+  }
+  assert.ok(east - west < .11);
+  assert.deepEqual(members, original);
+});
+
+test('friend cluster bounds use the short date-line interval and ignore unusable coordinates', () => {
+  const result = locationClusterBounds([{ longitude: 179, latitude: 20 }, { longitude: -178, latitude: 22 }]);
+  assert.deepEqual(result, [[179, 20], [182, 22]]);
+  assert.deepEqual(locationClusterBounds([{ longitude: -80, latitude: 43 }, { longitude: NaN, latitude: 99 }]), [[-80, 43], [-80, 43]]);
+  assert.equal(locationClusterBounds([]), null);
+  assert.equal(locationClusterBounds([{ longitude: 200, latitude: 0 }]), null);
+});
+
+test('coincident friends fan into distinct touch targets inside the padded phone viewport', () => {
+  for (const count of [2, 3, 4, 5, 8]) {
+    const offsets = locationFanOffsets(count);
+    assert.equal(offsets.length, count);
+    for (let i = 0; i < offsets.length; i++) {
+      assert.ok(Math.abs(offsets[i][0]) <= 64);
+      assert.ok(Math.abs(offsets[i][1]) <= 66);
+      for (let j = i + 1; j < offsets.length; j++) {
+        assert.ok(Math.hypot(offsets[i][0] - offsets[j][0], offsets[i][1] - offsets[j][1]) >= 64);
+      }
+    }
+  }
+  assert.deepEqual(locationFanOffsets(0), []);
+  assert.deepEqual(locationFanOffsets(1), [[0, 0]]);
 });
