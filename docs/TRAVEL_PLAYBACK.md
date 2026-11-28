@@ -10,6 +10,9 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
   Minor subdivisions stay quiet, avoiding three highlight pulses per day. No fixed overlay.
 - All is the rightmost/default endpoint: a 4px white dot and white label. Dates use gold.
   Tap the ruler without dragging to return to All; there is no separate reset button.
+- All stays round even off-centre; every decorative future mark to its right is a 3px dot.
+  Earlier stems are brighter white. The tape follows the finger: drag right for earlier
+  dates and left for later dates; keyboard arrows keep their chronological direction.
 - Pointer and wheel targets feed a finite 50ms-response RAF chase. Release snaps for
   160ms without added inertia; the date label keeps its small fade/vertical transition.
 - `onScrub` emits `{ date, phase, scrubVelocity, interacting }`. Velocity is finite,
