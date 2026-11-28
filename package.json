@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "predev": "node scripts/vendor.mjs",
     "dev": "node scripts/serve.mjs",
-    "check": "node --check src/app.js && node --check src/map.js && node --check src/camera.js && node --check src/model.js && node --check scripts/serve.mjs && node --check scripts/build.mjs && node --check scripts/vendor.mjs",
+    "check": "node --check src/app.js && node --check src/sky.js && node --check src/places.js && node --check src/markers.js && node --check src/map.js && node --check src/sun.js && node --check src/tilt.js && node --check src/footprints.js && node --check src/city.js && node --check src/trees.js && node --check src/camera.js && node --check src/model.js && node --check scripts/serve.mjs && node --check scripts/build.mjs && node --check scripts/vendor.mjs && node --check scripts/render-miniatures.mjs",
     "test": "node --test",
     "prebuild": "node scripts/vendor.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "render": "node scripts/render-miniatures.mjs"
   },
   "dependencies": {
     "maplibre-gl": "6.20.0"

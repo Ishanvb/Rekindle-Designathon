@@ -2,13 +2,13 @@
 
 ## Current architecture
 
-The initial repository was empty. The first dependency-free illustrated screen study has been superseded by the user's explicit request for a real worldwide map and a phone-only presentation. The runtime remains native HTML/CSS/JavaScript modules, now with **MapLibre GL JS 6.20.0** as the pinned geographic renderer. No frontend framework or backend has been selected.
+The initial repository was empty. The first dependency-free illustrated screen study has been superseded by the user's explicit request for a real worldwide map and a phone-only presentation. The runtime remains native HTML/CSS/JavaScript modules, now with **MapLibre GL JS 6.20.0** as the pinned geographic renderer. Vanilla modules are now confirmed as the frontend approach (DECISIONS, "Demo build"). No backend. Build-level detail (ownership, data fixtures, miniature pipeline, flight sequence, media limits) lives in [CLAUDE.md](../CLAUDE.md).
 
 MapLibre was selected for real coordinate projection, continuous globe rendering, interruptible camera movement, custom styling and support for future geographic media layers. Mapbox was considered; the current MapLibre/OpenFreeMap/Mapzen combination works without an access token or account while providing both street-level geometry and a styled cartographic globe. Apple MapKit is not integrated; the vector style is Apple-inspired, not an exact reproduction of proprietary Apple data or rendering.
 
 ## Setup and commands
 
-Node 20+:
+Node 22+ (Vercel no longer builds on Node 20):
 
 ```sh
 npm ci
@@ -26,16 +26,25 @@ The worker is explicitly served from the same origin, with correct `.mjs` MIME t
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | Only phone hardware/status chrome, map container, Your Map / Friends switcher, profile and decorative blur layers |
-| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive bottom blur and accessibility |
-| `src/app.js` | Session map scope, profile state, fitting, cursor, map loading/error boundary |
+| `index.html` | Phone hardware/status chrome, map container, Your Map / Friends switcher, profile, decorative blur layers; mount points for tray and timeline |
+| `src/styles.css` | Phone fitting, dark glass materials, switcher, profile, progressive bottom blur, globe backdrop (stars, glow) and accessibility |
+| `src/app.js` | Composition root: session map scope, profile state, fitting, cursor, map loading/error boundary; creates the one map controller and passes it to the modules below |
 | `src/map.js` | Persistent MapLibre instance, source lifecycle, geographic camera controller |
-| `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options |
-| `src/model.js` | Calendar helpers retained for the future timeline; no sample data |
-| `assets/map-style.json` | Tracked dark vector style, elevation source, globe projection and atmospheric shader settings |
+| `src/camera.js` | Coordinate validation, world bounds, reduced-motion camera options (adding optional pitch/bearing) |
+| `src/places.js` | Static City/Place fixtures for the real trip; render lookup from `assets/renders/manifest.json` |
+| `src/markers.js` | Miniature place markers (camera-facing, base-anchored, sized by zoom) and city stacks below zoom 9; memory thumbnails pending |
+| `src/sky.js` | Space backdrop: twinkling stars and globe-sized atmospheric glow |
+| `src/sun.js`, `src/tilt.js` | Real-time sunlight/night shading on the globe; auto-tilt into 3D at street zoom (added by other sessions) |
+| `src/flight.js` *(planned)* | Cancellable city-to-city plane flight: globe pull-out, great-circle arc, settle |
+| `src/timeline.js` *(planned)* | Opt-in daily timeline ruler, date jump, day → camera/marker state |
+| `src/tray.js`, `src/detail.js` *(planned)* | Reusable accessible sheet; building detail contents and media players |
+| `src/model.js` | Calendar helpers, HTML escaping; adding `greatCircle()`/`bearing()` geo helpers |
+| `assets/map-style.json` | **Day** globe style: natural green/blue vector style, relief sources, globe projection, atmosphere |
+| `assets/map-style-night.json` | **Night** globe style (Raghav's dark style); time-of-day switching is pending in `src/map.js` |
+| `assets/renders/`, `assets/memories/` *(planned)* | Pre-rendered miniature WebP sprites; converted authentic team media |
 | `scripts/vendor.mjs` | Pinned SDK/worker distribution preparation |
 | `scripts/serve.mjs`, `scripts/build.mjs` | Local serving and static packaging |
-| `tests/` | Calendar semantics, geographic camera boundaries and SDK style validation |
+| `tests/` | Calendar semantics, geographic camera boundaries, SDK style validation; adding geo-helper and fixture-integrity tests |
 
 ## Map rendering, typography and gestures
 
@@ -51,17 +60,17 @@ The SDK handles pan, rotation, touch pinch and two-finger pitch. Right-drag/Cont
 
 Zoom range is 0.7–20, keeping the complete Earth readable rather than allowing a tiny distant globe. SDK globe latitude/zoom adjustments can affect reported values, so verify the actual geographic view. DOM `data-zoom`, `data-pitch`, `data-moving`, coordinates and state expose camera diagnostics for browser QA without global application objects.
 
-Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and sprites; `s3.amazonaws.com/elevation-tiles-prod` for elevation. Both require Internet. Provider attribution remains available, with terrain source credits in `assets/terrain-attribution.html`. MapLibre and Allo licenses are packaged. There are no API keys or user media uploads.
+Live services: `tiles.openfreemap.org` for vector metadata/tiles, glyphs and sprites; `s3.amazonaws.com/elevation-tiles-prod` for elevation. Both require Internet. Provider attribution remains available, with terrain source credits in `assets/terrain-attribution.html`. MapLibre and Allo licenses are packaged. There are no API keys or user media uploads. The optional live-generation stretch would add a server-side key in Vercel env only.
 
 ## UI scope and overlays
 
 The permanent Your Map / Friends segmented control changes local session scope without recreating the map or moving the camera. Both scopes currently have no memory layers. Friends has no seeded accounts, shared media or backend access; future data integration must use intentional permissions. The accessible radio group uses roving focus with arrow, Home and End keys. The profile is the only expandable popover; its personal-map entry selects Your Map and closes it.
 
-`#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Future media layers can read the initial attribute and subscribe to that event while retaining the existing controller.
+`#map` and `#screen` expose `data-map-scope="personal|friends"`. A changed selection dispatches a bubbling `map-scope-change` event from `#map`, with `event.detail.scope` set to the selected value. Media layers (markers) read the initial attribute and subscribe to that event while retaining the existing controller.
 
-Progressive bottom blur uses stacked backdrop-filter layers with graduated masks. These layers ignore pointer input, and attribution stays above them. The selected segment and profile transitions respect reduced motion.
+Progressive bottom blur uses stacked backdrop-filter layers with graduated masks. These layers ignore pointer input, and attribution stays above them. The selected segment and profile transitions respect reduced motion. The bottom blur sits under the future timeline; the timeline must stay above it and remain interactive.
 
-## Future teammate integration
+## Demo build integration
 
 ```js
 import { createMemoryMap } from './map.js';
@@ -71,9 +80,13 @@ await controller.flyTo({ longitude: 2.1734, latitude: 41.3851, zoom: 13 });
 // controller.map is the persistent SDK instance for GeoJSON sources/markers.
 ```
 
-The app already creates the instance; new modules should receive that controller rather than create a second map. `flyTo` validates finite coordinates, normalizes longitudes, bounds zoom/duration, honours reduced motion and interrupts previous flights. For timeline scrubbing, debounce or coalesce camera targets; do not queue long flights for every intermediate day. Keep memory objects in geographical coordinates and cap marker DOM work for large collections.
+`src/app.js` already creates the instance. New modules (`markers`, `flight`, `timeline`, `detail`) receive that controller and must not create a second map. `flyTo` validates finite coordinates, normalises longitudes, bounds zoom and duration, honours reduced motion and interrupts previous flights. Pitch and bearing follow zoom (`pitchForZoom`/`bearingForZoom` in `src/camera.js`, eased by `src/tilt.js`): flat to zoom 8, then up to a 40° pitch and 45° turn at zoom 18. Callers don't pass pitch; to opt out, pass `{ autoTilt: true }` as eventData. Planned controller additions: `fitPlaces(places)` (fit-bounds with UI padding) and `stop()`.
 
-No media layers or fake memories are mounted. Old prototype local-storage notes are no longer read or shown; existing storage was not erased. The user's teammate will supply photos, annotations, audio and videos later. Original/upload dates, mixed media, sharing and map association requirements still apply.
+**Miniatures:** pre-rendered transparent WebP sprites in MapLibre HTML `Marker`s (`anchor: 'bottom'`, viewport pitch/rotation alignment so they billboard toward the camera, `opacityWhenCovered: 0` on the globe's far side). Each marker is a named, focusable `<button>`. Size follows zoom through one CSS variable, updated once per frame. Below about zoom 9, a city-stack marker replaces that city's place markers by toggling classes, without remounting. Real-time 3D models (three.js/glTF) were rejected for dependency weight, globe camera sync and mobile cost (DECISIONS).
+
+**Flights:** a cancellable async sequence (`AbortController`) of globe pull-out, then a plane marker animated with `requestAnimationFrame` along a great-circle GeoJSON line, then `fitPlaces`. Any new selection or user gesture aborts it, and the camera jumps to the target. Flights are never queued. Reduced motion skips straight to the target bounds. Debounce timeline scrubbing before moving the camera.
+
+**Media:** static files only. `scripts/serve.mjs` serves `.webp`, `.mp4`, `.m4a`, `.mp3`, `.webm`. Video uses `playsinline muted` with explicit controls and posters. Audio never autoplays. Limits and conversion commands are in CLAUDE.md §6–7.
 
 ## Proposed production data model
 
@@ -85,7 +98,8 @@ This is conceptual; it is not a deployed database schema.
 | Map | `id`, `name`, `kind: personal/group`, `ownerId`, default visibility |
 | Membership | `mapId`, `userId`, `role`, invitation/access state |
 | Friendship | User pair, invitation state; friendship does not grant global access |
-| Memory | `id`, `creatorId`, `latitude`, `longitude`, optional `placeName`, `experiencedOn` (YYYY-MM-DD), optional original local time/timezone, `createdAt` (upload timestamp), `types[]`, optional `title`, `description`, `peopleIds[]`, visibility |
+| Place | `id`, `name`, `latitude`, `longitude`, `city`, `category`, optional miniature render; memories reference a place instead of duplicating coordinates |
+| Memory | `id`, `creatorId`, `placeId` (or `latitude`/`longitude`), optional `placeName`, `experiencedOn` (YYYY-MM-DD), optional original local time/timezone, `createdAt` (upload timestamp), `types[]`, optional `title`, `description`, `peopleIds[]`, visibility |
 | Attachment | `id`, `memoryId`, media kind, URI, ordering, alt/caption, optional duration/transcript |
 | MemoryMap | `memoryId`, `mapId`, intentional sharing/access state; supports many-to-many |
 
@@ -97,7 +111,7 @@ This map foundation has no persistence adapter, account system, invitation flow,
 
 ## Verification
 
-Run syntax checks, camera/calendar tests, SDK style validation and static build. Browser-check actual vector tiles, styled globe relief and atmosphere, continuous zoom styling, pan/rotation/tilt, building volumes, Allo glyph loading, both switcher scopes and keyboard selection, profile, Escape/Tab behaviour, bottom-blur gesture pass-through and attribution readability, narrow viewport and map readiness/errors. Check browser console for resource/shader failures. The map must remain one mounted canvas through these interactions.
+Run syntax checks, camera/calendar/geo/fixture tests, SDK style validation and static build. Browser-check actual vector tiles, day and night globe styles, relief and atmosphere, star twinkle (and its absence under reduced motion), pan/rotation/tilt, building boxes, Allo glyph loading, both switcher scopes and keyboard selection, profile, Escape/Tab behaviour, bottom-blur gesture pass-through and attribution readability, narrow viewport and map readiness/errors. For the demo build also check marker tap/focus, city-stack gathering, tray focus handling, timeline arrows/date jump, interrupted and reduced-motion flights, and media playback on iPhone Safari over mobile data. Check browser console for resource/shader failures. The map must remain one mounted canvas through these interactions.
 
 References: [MapLibre installation](https://maplibre.org/maplibre-gl-js/docs/), [globe atmosphere](https://maplibre.org/maplibre-gl-js/docs/examples/display-a-globe-with-an-atmosphere/), [OpenFreeMap quick start](https://openfreemap.org/quick_start/), [Mapzen elevation data](https://registry.opendata.aws/terrain-tiles/), [Allo](https://allo.joshpuckett.me/).
 

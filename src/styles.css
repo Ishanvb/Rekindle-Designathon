@@ -76,3 +76,39 @@ svg{display:block;pointer-events:none}
 @media(hover:hover) and (pointer:fine){.screen.cursor-inside,.screen.cursor-inside *{cursor:none!important}.screen.cursor-inside .touch-cursor{display:block}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Globe backdrop: twinkling stars + atmospheric glow (src/sky.js) ─────────────
+   Sits behind the transparent map canvas. The glow is a ring centred on the globe and
+   sized from its real radius (--glow-size = 2 × 1.6 × radius, so the rim is at 62.5%). */
+.screen.globe-view #map{background:none}
+.sky{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 80% at 50% 50%,#060b18 0%,#02040a 70%);--space:1;--glow:1}
+.sky-stars{position:absolute;inset:0;opacity:var(--space)}
+.star{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:#eef4ff;box-shadow:0 0 calc(var(--s) * 2.5) #cfe0ff99;opacity:var(--o);animation:star-breathe var(--d) ease-in-out var(--delay) infinite}
+.star.blink{animation-name:star-blink}
+.sky-off .star{animation-play-state:paused}
+@keyframes star-breathe{0%,100%{opacity:var(--o)}50%{opacity:calc(var(--o) * .35)}}
+@keyframes star-blink{0%,38%,62%,100%{opacity:var(--o)}46%,54%{opacity:0}}
+.sky-glow{position:absolute;left:var(--globe-x,50%);top:var(--globe-y,50%);width:var(--glow-size,0);height:var(--glow-size,0);transform:translate(-50%,-50%);border-radius:50%;opacity:var(--glow);background:radial-gradient(closest-side,transparent 60.5%,#a9d2ffcc 62.5%,#5f9cff66 66%,#3d74e033 73%,#2a4fb012 85%,transparent 100%)}
+.sky-off .sky-glow{display:none}
+
+/* ── Place miniatures (src/markers.js) ───────────────────────────────────────────
+   Billboards anchored at their base. --mini-size follows zoom; below zoom 9 a city's
+   places gather into one stack (.show-city-stacks on the map container). */
+.mini,.city-stack{display:block;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mini{width:var(--mini-size,64px);height:var(--mini-size,64px);transition:transform .18s var(--ease)}
+.mini-render{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 2px 2px #0000002e) drop-shadow(0 6px 10px #00000024)}
+.mini-placeholder{opacity:.85}
+.mini:hover,.mini:focus-visible{transform:translateY(-3px) scale(1.04)}
+.mini:active{transform:scale(.97)}
+.mini:focus-visible,.city-stack:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:10px}
+.city-stack{display:none;flex-direction:column;align-items:center;gap:4px}
+.show-city-stacks .mini{display:none}
+.show-city-stacks .city-stack{display:flex}
+.city-stack-renders{position:relative;width:62px;height:58px}
+.city-stack-render{position:absolute;bottom:0;left:50%;width:46px;height:46px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 2px 3px #00000040)}
+.city-stack-render:nth-child(1){transform:translateX(-82%) rotate(-8deg) scale(.86)}
+.city-stack-render:nth-child(2){transform:translateX(-18%) rotate(7deg) scale(.86)}
+.city-stack-render:last-child{transform:translateX(-50%);width:54px;height:54px}
+.city-stack-label{display:flex;align-items:center;gap:5px;padding:3px 4px 3px 9px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);color:#f4f6f8;font-size:12px;line-height:1;box-shadow:0 1px 0 #ffffff14 inset,0 4px 12px #0000003d}
+.city-stack-count{min-width:18px;padding:3px 5px;border-radius:999px;background:#ffffff26;font-size:11px;text-align:center}
+@media(prefers-reduced-motion:reduce){.mini{transition:none}}

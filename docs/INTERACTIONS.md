@@ -2,7 +2,7 @@
 
 ## Current implementation: map foundation
 
-The latest user direction is to reserve the design and work on the real dark map, Your Map / Friends switcher, profile and decorative bottom progressive blur. No presentation UI exists outside the phone. No memories, annotations, photos, creation controls, timeline or bottom navigation appear yet.
+Implemented on `main`: the real map, Your Map / Friends switcher, profile and decorative bottom progressive blur described below. No presentation UI exists outside the phone. The **demo build** (next section) adds places, memories, the detail tray, timeline and flights. Creation controls and bottom navigation remain absent.
 
 ### Real geography and globe
 
@@ -34,15 +34,31 @@ The graduated blur at the bottom is decorative and does not intercept clicks, dr
 
 A small spinner indicates initial map loading. Network/WebGL failures expose a concise retry surface inside the phone. Tile services require Internet access. A relief-tile failure leaves actual vector geography available rather than silently substituting a drawing.
 
+## Demo build: places, memories, timeline, flights
+
+These contracts drive the in-progress demo. Build specifics are in [CLAUDE.md](../CLAUDE.md) §7–9.
+
+### Places as miniatures
+Each visited place is shown on the map as an AI-made architectural miniature of its building, standing on its real coordinate and facing the camera, with up to three of its memory thumbnails peeking behind at slight rotations. Miniatures grow with zoom within a bounded range. Below about zoom 9, a city's places gather into one city stack (hero miniature in front, others fanned behind, a count). Zooming in separates them again with the same objects, not a swapped-in pin. Tapping a city stack flies to that city. Each miniature and stack is a keyboard-focusable button with the place name and memory count. Markers on the far side of the globe are hidden.
+
+### Building detail tray
+Tapping a miniature opens a tray from the bottom with the map still visible: the miniature large at the top, then name, city and date(s), then that place's memories in date order. Photos enlarge on tap, videos play inline with explicit controls and a poster, voice memos play only on tap and show progress and duration, and journal entries show as text. The tray has a title and close control. Escape and backdrop tap dismiss it, focus moves in and stays contained, and closing returns focus to the miniature.
+
+### Daily timeline
+Opt-in. It shows individual calendar days, including empty days, beneath a fixed centre indicator. Arrows step a day, and a date jump allows long moves. The selected date and memory count are announced. Places without a memory on the selected day dim, and that day's places are emphasised. On a same-city day the camera fits that day's places. On an empty day the camera stays and a quiet-day message appears. Exiting restores all dates and full opacity. Scrubbing is debounced, so the camera moves once the ruler settles.
+
+### City change flight
+When the selected day's city differs from the city in view, the camera pulls out to the globe, a small plane flies along a thin dashed great-circle arc between the two cities, the arc fades, and the camera settles on the new city's places (about 6 s total). It connects cities only, never street routes, because the trip is real (DECISIONS). Any new day selection, timeline exit or map gesture interrupts it and the camera jumps to the target; transitions never queue. With reduced motion the camera jumps directly with no plane or arc.
+
 ## Future product contracts — deliberately deferred
 
 These remain product requirements, not currently displayed or implemented screens:
 
-- Memories use original dates, places and optional people; photos, text, audio and videos are geographically anchored. The teammate will supply authentic content. Do not reinsert sample artefacts.
+- Memories use original dates, places and optional people; photos, text, audio and videos are geographically anchored. Use only authentic team content (CLAUDE.md §5). Do not reinsert stock or invented artefacts.
 - At close zoom show individual memories; at wider zoom let the same objects gather into tactile stacks. Evaluate overlap, representative imagery and thresholds with real data.
-- Memory details and lightweight creation preserve map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories.
+- Memory details and lightweight creation preserve map context in focused trays. Audio requires explicit playback. Never infer tracked travel routes from sparse memories; the only connection drawn is the city-to-city flight above.
 - Timeline is opt-in and operates on individual calendar days, including empty days, beneath a fixed ruler indicator. Default and exit show all dates. An annual cumulative filter is not a substitute.
-- Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. Multiple distant same-day memories need a fit-bounds policy; empty-day camera behaviour, surrounding-memory visibility and long-range date navigation remain open.
+- Date changes eventually drive interruptible geographic camera transitions, including intercontinental movement. The demo uses fit-bounds for same-day places, a still camera on empty days and dimmed surrounding places (provisional); long-range date navigation beyond the date jump remains open.
 - Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.
 - Real map switching updates the same canvas with intentional sharing permissions. The Your Map / Friends scope switcher is established; friend/group organization within Friends remains open, and accounts/shared access need a backend.
 

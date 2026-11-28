@@ -8,6 +8,12 @@
 - Renderer, projection and atmospheric scattering shader: [MapLibre GL JS](https://maplibre.org/), pinned through package-lock.json. Dev/build copies the renderer, shared module, worker, CSS and BSD license into ignored `assets/vendor/` and the static distribution.
 - `mark.svg` is the earlier AI-assisted project favicon. It is not displayed outside the phone.
 
-Stock demo photos and the illustrated Waterloo map have been removed. No sample photo, note, audio, video or memory fixtures are mounted. No user media is transmitted by this prototype.
+Stock demo photos and the illustrated Waterloo map have been removed. No user media is transmitted by this prototype.
+
+## Demo-build content (planned)
+
+- `memories/<place-id>/`: authentic team photos, videos, voice memos and journal text, converted per CLAUDE.md §6. Record the owner and consent status for each file here. Originals stay in gitignored `work/`.
+- `renders/<place-id>/<variant>-{240,480,720}.webp`: **AI-generated** architectural miniatures (CLAUDE.md §7), made by `npm run render` with OpenAI image edits from reference photos. `renders/manifest.json` records each one's model, date and reference type (own photo, Street View screenshot or text only). Reference photos are uploaded to OpenAI, so they must not show people. `renders/placeholder.svg` (hand-made) is the fallback.
 
 The globe, grey streets and simple 3D buildings share the same map projection/camera; the space backdrop is CSS. The map is not Apple MapKit and does not use Apple's proprietary assets. Styling and code were AI-assisted; provider imagery and geographic data are not AI-generated.
+- `renders/{pho-tien-thanh,biidaasige-park,basecamp-bloor-west,glen-baillie}/day.svg`: hand-built vector stand-ins drawn by Claude from Google Street View observation (no Google imagery is embedded), with Allo glyph outlines for the signage. Marked `standIn` in the manifest.

@@ -1,0 +1,33 @@
+{
+  "$comment": "One entry per place in CLAUDE.md §5. `subject` names what to model; the reference photo(s) in work/references/<id>/ decide what it actually looks like. `textOnly: true` = a well-known landmark that may be rendered without a reference. `reference` says what kind of photo to supply: own-photo = a team exterior photo; street-view = a storefront screenshot (the memory photo is an interior/food/people shot).",
+  "places": [
+    { "id": "pho-tien-thanh", "name": "Pho Tien Thanh", "city": "toronto", "kind": "storefront", "reference": "street-view",
+      "subject": "the small Vietnamese pho restaurant storefront Pho Tien Thanh on Ossington Avenue, Toronto, including the neon \"I LOVE PHO FOREVER\" sign in its front window" },
+    { "id": "biidaasige-park", "name": "Biidaasige Park", "city": "toronto", "kind": "park", "reference": "own-photo",
+      "subject": "the signature white slatted tower of Biidaasige Park on Toronto's Port Lands waterfront, standing on a small patch of the park's planting and paving" },
+    { "id": "basecamp-bloor-west", "name": "Basecamp Climbing Bloor West", "city": "toronto", "kind": "storefront", "reference": "street-view",
+      "subject": "the street front of Basecamp Climbing gym at 677 Bloor Street West, Toronto, with its signage" },
+    { "id": "glen-baillie", "name": "8 Glen Baillie Place", "city": "toronto", "kind": "home", "reference": "own-photo",
+      "subject": "the low-rise residential building at 8 Glen Baillie Place, a laneway in Toronto's Chinatown" },
+    { "id": "stc-waterloo", "name": "Science Teaching Complex", "city": "waterloo", "kind": "building", "reference": "street-view",
+      "subject": "the Science Teaching Complex (STC) academic building at the University of Waterloo" },
+    { "id": "kinton-ramen-waterloo", "name": "Kinton Ramen Waterloo", "city": "waterloo", "kind": "storefront", "reference": "street-view",
+      "subject": "the Kinton Ramen restaurant storefront at 31 King Street North, Waterloo, Ontario, with its signage" },
+    { "id": "princess-cinemas", "name": "Princess Cinemas", "city": "waterloo", "kind": "storefront", "reference": "street-view",
+      "subject": "the Princess Cinemas independent movie theatre in uptown Waterloo, Ontario, with its marquee and signage" },
+    { "id": "sagrada-familia", "name": "Sagrada Família", "city": "barcelona", "kind": "landmark", "reference": "own-photo", "textOnly": true,
+      "subject": "the Basílica de la Sagrada Família in Barcelona, with its spires, the Nativity façade and its stone colour; the construction cranes omitted" },
+    { "id": "nevermind-pub", "name": "Nevermind", "city": "barcelona", "kind": "storefront", "reference": "street-view",
+      "subject": "the street front of the Nevermind skate bar in Barcelona's Gothic Quarter, set in its narrow old stone building" },
+    { "id": "encants-flea-market", "name": "Mercat dels Encants", "city": "barcelona", "kind": "landmark", "reference": "own-photo", "textOnly": true,
+      "subject": "the Mercat dels Encants flea market in Barcelona: the tiered, open market platforms beneath its huge angled, mirrored canopy roof" },
+    { "id": "quadriga-aurora", "name": "Quadriga de l'Aurora", "city": "barcelona", "kind": "monument", "reference": "own-photo", "textOnly": true,
+      "subject": "the Cascada monumental fountain in Parc de la Ciutadella, Barcelona, crowned by the gilded Quadriga de l'Aurora (a chariot drawn by four horses)" },
+    { "id": "dlf-emporio", "name": "DLF Emporio", "city": "delhi", "kind": "building", "reference": "street-view",
+      "subject": "the DLF Emporio luxury shopping mall building in Vasant Kunj, New Delhi, with its entrance and signage" },
+    { "id": "palm-green", "name": "Palm Green Hotel & Resort", "city": "delhi", "kind": "building", "reference": "street-view",
+      "subject": "the Palm Green Hotel & Resort wedding venue on GT Karnal Road, Alipur, Delhi, with its entrance and signage" },
+    { "id": "gola-sizzlers", "name": "Gola Sizzlers", "city": "delhi", "kind": "storefront", "reference": "street-view",
+      "subject": "the Gola Sizzlers restaurant storefront in Rajouri Garden, New Delhi, with its signage" }
+  ]
+}
