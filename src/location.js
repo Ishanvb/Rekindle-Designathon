@@ -1,4 +1,5 @@
 import { Marker } from '../assets/vendor/maplibre-gl.mjs';
+import { avatarSvg, hairFor } from './avatar.js';
 import { DEMO_FRIENDS, SIMULATED_SELF } from './demo-friends.js';
 import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from './location-model.js';
 import { viewForZoom } from './tilt.js';
@@ -16,6 +17,17 @@ const CLUSTER_RADIUS = 46; // px: nearby icons gather into one circle of small a
 const APPLE_MAPS = prefersAppleMaps(navigator.userAgent, navigator.platform);
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+/** Shared person shell; onboarding keeps its compact pin while Friends uses the avatar body. */
+export function createLocationMarkerElement(person, { avatar = false } = {}) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = `loc-marker${person.self ? ' is-self' : ''}`;
+  element.style.setProperty('--tint', person.color);
+  element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
+    + `<span class="loc-pin${avatar ? ' has-avatar' : ''}"><span class="loc-avatar"></span></span>`;
+  return element;
+}
 
 export function initLocationSharing({ controller, onOpen, MarkerClass = Marker } = {}) {
   const map = controller.map;
@@ -60,9 +72,10 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     .setLngLat([self.longitude, self.latitude]).addTo(map);
 
   // ----- Markers -----
-  function avatarHtml(person) {
-    if (person.photo) return `<img src="${escapeHtml(person.photo)}" alt="" />`;
-    return '<span class="icon icon-user" aria-hidden="true"></span>';
+  // Everyone is a stick figure whose head is their profile picture (src/avatar.js).
+  // `variant: 'head'` fits round spaces: cluster bubbles and the person sheet.
+  function avatarHtml(person, variant = 'full') {
+    return avatarSvg({ hair: hairFor(person), variant });
   }
 
   function renderMarker(person) {
@@ -83,16 +96,11 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   }
 
   for (const person of people) {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.className = `loc-marker${person.self ? ' is-self' : ''}`;
-    element.style.setProperty('--tint', person.color);
-    element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
-      + '<span class="loc-pin"><span class="loc-avatar"></span></span>';
+    const element = createLocationMarkerElement(person, { avatar: true });
     element.addEventListener('click', event => { event.stopPropagation(); select(person); });
     element.inert = !inFriendsScope();
     element.classList.toggle('scope-visible', inFriendsScope());
-    const marker = new MarkerClass({ element, anchor: 'center', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]);
+    const marker = new MarkerClass({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]);
     if (friendsMounted) marker.addTo(map);
     markers.set(person.id, marker);
     renderMarker(person);
@@ -122,7 +130,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
       : `<a class="loc-map-to" href="${escapeHtml(directionsUrl(person, APPLE_MAPS))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M17.3 2.2a.6.6 0 0 1 .5.8l-5.2 13.6a.6.6 0 0 1-1.1 0L9.3 10.7 3.4 8.5a.6.6 0 0 1 0-1.1z"/></svg>Map to ${escapeHtml(person.self ? 'here' : person.name)}<span class="sr-only"> in ${APPLE_MAPS ? 'Apple' : 'Google'} Maps (opens in a new tab)</span></a>`;
     body.innerHTML = `
       <div class="loc-head">
-        <span class="loc-head-avatar" style="--tint:${escapeHtml(person.color)}" data-status="${status}">${avatarHtml(person)}</span>
+        <span class="loc-head-avatar" style="--tint:${escapeHtml(person.color)}" data-status="${status}">${avatarHtml(person, 'head')}</span>
         <div class="loc-head-text">
           <h2 id="location-sheet-title">${escapeHtml(person.self ? 'You' : person.name)}${person.demo ? '<span class="loc-demo-tag">Demo</span>' : ''}</h2>
           <p class="loc-meta">${meta.join('<span class="loc-sep" aria-hidden="true">·</span>')}</p>
@@ -211,7 +219,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     // The whole circle is a single button, including the overflow count.
     if (element.dataset.members === signature) return;
     element.dataset.members = signature;
-    element.innerHTML = `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
+    element.innerHTML = `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person, 'head')}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
   }
 
   function updateClusters() {

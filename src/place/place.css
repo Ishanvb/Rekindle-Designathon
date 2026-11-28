@@ -7,21 +7,36 @@
 .screen[data-view="place"] .memory-timeline,
 .screen[data-view="place"] .memory-viewer{display:none}
 
-.place-sheet{position:absolute;z-index:4;left:8px;right:8px;top:416px;bottom:8px;display:flex;flex-direction:column;padding:0 16px;border-radius:38px;background:linear-gradient(#ffffff09,transparent 120px),#101317f5;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff0b,0 -10px 36px #0008;overflow:hidden}
+/* Liquid-glass sheet: uses the project's shared .glass material (styles.css:
+   radial highlight, blur + saturation, inset edge highlights and masked rim),
+   with a lighter tint so the map shows through. Location-sheet shape/inset. */
+.place-sheet{--glass:rgba(16,19,24,.6);position:absolute;z-index:4;left:8px;right:8px;top:416px;bottom:8px;display:flex;flex-direction:column;padding:0 16px;border-radius:38px;overflow:hidden}
+
+/* Grabber: drag the sheet down (or tap/Enter) to collapse it and leave the place. */
+.place-grabber{display:flex;justify-content:center;flex-shrink:0;width:100%;height:24px;padding:10px 0 0;background:none;cursor:grab;touch-action:none}
+.place-grabber>span{width:38px;height:5px;border-radius:3px;background:#ffffff4d;pointer-events:none}
+.place-grabber:focus-visible{outline-offset:-4px;border-radius:12px}
+.place-sheet.is-dragging{transition:none;cursor:grabbing}
 
 /* Header inset 8px: midway between the row boxes' edge (0) and the row text
    (16px), on both sides. Location-sheet 18px heading and 13px muted meta. */
-.place-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:28px 8px 16px}
+.place-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 8px 16px;touch-action:none}
 .place-header h2{margin:0;font-size:18px;font-weight:500;letter-spacing:-.5px;color:#f2f4f6}
 .place-sort{flex-shrink:0;font-size:13px;color:var(--muted);letter-spacing:-.1px}
 
 .place-entries{list-style:none;margin:0;padding:0 0 40px;display:grid;gap:8px;align-content:start;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .place-entries::-webkit-scrollbar{display:none}
 
-.place-entry{border-radius:22px;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff08}
-.place-entry>button{display:grid;gap:5px;width:100%;min-height:68px;padding:13px 16px;border-radius:inherit;background:none;text-align:left;color:inherit}
+/* Rows use the same shared .glass material, tinted a little lighter so they
+   lift off the glass sheet. */
+.place-entry{--glass:rgba(44,50,58,.42);position:relative;border-radius:24px;transition:scale .18s var(--ease)}
+.place-entry:has(>button:active){scale:.985}
+.place-entry>button{position:relative;z-index:2;display:grid;gap:5px;width:100%;min-height:68px;padding:13px 16px;border-radius:inherit;background:none;text-align:left;color:inherit}
+.place-entry>button:active{filter:none}
 .place-entry>button:focus-visible{outline-offset:-2px}
-.place-entry time{font-size:13px;color:var(--muted);letter-spacing:-.1px}
+.place-entry-meta{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);letter-spacing:-.1px}
+/* Same as the location sheet's demo tag (.loc-demo-tag in location.css). */
+.place-entry-demo{padding:2px 7px;border-radius:8px;background:#ffffff14;color:#c3cbd2;font-size:10.5px;font-weight:500;letter-spacing:.2px;text-transform:uppercase}
 .place-entry p{margin:0;font-size:15px;letter-spacing:-.25px;color:#e8edf1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 85%,transparent);-webkit-mask-image:linear-gradient(to right,#000 85%,transparent)}
 
 /* Top-left back control, mirroring the profile button's size and glass. */
@@ -33,14 +48,23 @@
    entry page must never scroll it (overflow:hidden still allows that). */
 .screen[data-view="place"]{overflow:clip}
 
-/* Opening motion: the sheet rises while the tapped photo tile grows (place.js
-   eases the camera over the same .56s). Reduced motion removes both. */
+/* Opening motion: the sheet rises (.56s transition) while place.js grows the
+   tapped tile/stack and eases the camera on the same clock; the grown end
+   state is held inline by place.js. Reduced motion jumps straight to it. */
 .place-sheet{transition:transform .56s var(--ease)}
 .place-sheet--down{transform:translateY(calc(100% + 12px))}
 /* Grow the tile inside the marker (memory-layer.js: button > .memory-pin-motion >
    .media-tile). MapLibre positions the marker button with its own transform,
    which a scale on that element would also multiply. */
-.placed-memory-pin .media-tile{transition:scale .56s var(--ease)}
 .placed-memory-pin.place-tile-active{z-index:3}
-.placed-memory-pin.place-tile-active .media-tile{scale:2.4}
-@media(prefers-reduced-motion:reduce){.place-sheet,.placed-memory-pin .media-tile{transition:none}}
+/* A same-place stack grows the same way; its count badge steps aside. */
+/* place.js holds the grown scale/offset inline (front photo centred over the
+   place); here only stacking order, the badge and the pop-in are handled. */
+.memory-stack.place-tile-active{z-index:3}
+.memory-stack.place-tile-active .memory-stack__frames{animation:none}
+.memory-stack.place-tile-active .memory-stack__count{opacity:0;transition:opacity .2s}
+@media(prefers-reduced-motion:reduce){.place-sheet{transition:none}}
+
+/* Verified architecture remains geographic; photo markers do not cover its footprint. */
+.screen[data-view="place"][data-focused-building] .placed-memory-pin,
+.screen[data-view="place"][data-focused-building] .memory-stack{visibility:hidden}

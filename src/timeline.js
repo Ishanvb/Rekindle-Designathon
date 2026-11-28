@@ -3,26 +3,28 @@ import { formatDate } from './model.js';
 
 const TICK_HEIGHT = 10; // uniform day tick
 const MINOR_HEIGHT = 7; // uniform between-day tick
-const ENVELOPE_PEAK = 26; // height the swell would reach at the centre when active
+const ENVELOPE_PEAK = 26; // height the swell would reach at the centre
 const ENVELOPE_DECAY = 8; // px: exponential falloff; only the ~3-4 nearest marks rise noticeably
-const IDLE_CENTRE = 15; // deactivated centre: the sole slightly larger tick
-const ACTIVE_CENTRE = 34; // active centre: large and gold
-const BALLOON_MS = 380; // activation overshoots a little, then settles
-const RELAX_MS = 220;
+const CENTRE_HEIGHT = 34; // the centred tick: large and gold
+const ALL_DOT = 4; // All is a small white dot at the right end
+
+const ARROW_LEFT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3.5M7 4.5 3.5 8 7 11.5"/></svg>';
+const ARROW_RIGHT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9.5M9 4.5 12.5 8 9 11.5"/></svg>';
 
 /**
  * A continuous daily ruler whose own marks grow into the centered selection.
  *
- * All is a state, not a place on the ruler: the ruler rests on the latest day
- * with its centre tick deactivated and the label reading All. Tapping or
- * swiping activates the centre tick (it balloons, then settles large and gold)
- * and selects that day. Tapping again deactivates it and returns to All
- * without moving the ruler, so scroll progress is kept.
+ * All is a white dot at the right end. Tapping the ruler on a date jumps to All;
+ * tapping again at All jumps back to the date you were on. Small corner hints
+ * show where a tap goes: "All →" top-right on a date, "← date" top-left at All.
+ *
+ * Ticks are uniform; heights rise exponentially toward the centre, where any
+ * mark (day or subdivision) turns large and gold. Releasing snaps to the
+ * nearest day (or All).
  *
  * Motion: pointer and wheel targets feed one finite RAF chase; release snaps
  * without inertia; onScrub publishes presented phase velocity and whether the
- * user is interacting (for travel playback). The activation balloon shares that
- * same single animation loop.
+ * user is interacting (for travel playback).
  */
 export function initTimeline(container, { onChange = () => {}, onSettle = () => {}, onScrub = () => {},
   requestFrame = callback => requestAnimationFrame(callback), cancelFrame = id => cancelAnimationFrame(id),
@@ -30,30 +32,32 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
 } = {}) {
   container.classList.add('memory-timeline');
   container.innerHTML = `
+    <button class="timeline-hint timeline-hint--back" type="button" hidden>${ARROW_LEFT}<span class="timeline-hint-date"></span></button>
     <button class="timeline-date" type="button" aria-label="Choose a memory date">All</button>
+    <button class="timeline-hint timeline-hint--all" type="button" aria-label="Go to All memories" hidden><span>All</span>${ARROW_RIGHT}</button>
     <input class="timeline-date-input" type="date" aria-label="Jump to a memory date" tabindex="-1" />
     <div class="timeline-rail" role="slider" tabindex="0" aria-label="Memory timeline" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="All memories" aria-describedby="timeline-help">
       <div class="timeline-tape" aria-hidden="true"></div>
       <span class="timeline-edge timeline-edge--soft" aria-hidden="true"></span>
       <span class="timeline-edge timeline-edge--strong" aria-hidden="true"></span>
     </div>
-    <span class="sr-only" id="timeline-help">Showing all memories until you choose a day. Tap or drag the ruler to select the centred day; drag right for earlier days, left for later. Tap again to return to All without losing your place. Arrow keys change day, Enter toggles between the day and All, Escape returns to All. Choose the date above to jump.</span>
+    <span class="sr-only" id="timeline-help">Drag right for earlier days, left for later. All is at the right end. Tap the ruler on a date to jump to All; tap again at All to return to that date. Arrow keys change day, Enter toggles between the date and All, End goes to All. Choose the date above to jump.</span>
     <span class="sr-only timeline-announcement" role="status" aria-live="polite"></span>`;
   const rail = container.querySelector('.timeline-rail');
   const tape = container.querySelector('.timeline-tape');
   const dateLabel = container.querySelector('.timeline-date');
   const dateInput = container.querySelector('.timeline-date-input');
   const announcement = container.querySelector('.timeline-announcement');
+  const backHint = container.querySelector('.timeline-hint--back');
+  const backHintDate = container.querySelector('.timeline-hint-date');
+  const allHint = container.querySelector('.timeline-hint--all');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   const listen = (element, type, listener, options = {}) => element.addEventListener(type, listener, { ...options, signal: listeners.signal });
   let model = buildTimeline([]);
   let selected = 0;
   let position = 0;
-  let active = false; // false = All (centre tick deactivated)
-  let level = 0; // presented activation of the centre tick (may overshoot 1 while ballooning)
-  let levelAnimation = null;
-  let notified; // last selection reported through onChange
+  let returnDate = null; // the date a tap at All goes back to
   let frame = 0;
   let wheelTimer = 0;
   let hideTimer = 0;
@@ -75,20 +79,17 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   let presentationKey = '';
   let tapeTransform = '';
 
-  // The model keeps a trailing All stop; the ruler never scrolls onto it.
-  const dayCount = () => model.stops.length - 1;
-  const lastDay = () => Math.max(0, dayCount() - 1);
-  const maxX = () => (dayCount() > 0 ? model.stops[lastDay()].x : 0);
-  const limit = value => Math.max(0, Math.min(maxX(), value));
+  const allIndex = () => model.stops.length - 1;
+  const limit = value => Math.max(0, Math.min(model.width, value));
   const current = () => model.stops[selected];
-  const selection = () => (active && dayCount() > 0 ? current().date : null);
   const scale = () => rail.getBoundingClientRect().width / railWidth || 1;
+  // Where a tap at All goes: the last date you were on, else the latest day.
+  const backIndex = () => (allIndex() < 1 ? null
+    : returnDate ? nearestDateStop(model.stops, returnDate) : allIndex() - 1);
   const description = () => {
-    const date = selection();
-    if (date === null) return `All dates, ${model.stops.at(-1).count} ${model.stops.at(-1).count === 1 ? 'memory' : 'memories'}`;
     const stop = current();
-    const content = stop.count === 0 ? 'location history, no memories' : `${stop.count} ${stop.count === 1 ? 'memory' : 'memories'}`;
-    return `${formatDate(date)}, ${content}`;
+    const content = stop.date && stop.count === 0 ? 'location history, no memories' : `${stop.count} ${stop.count === 1 ? 'memory' : 'memories'}`;
+    return `${stop.date ? formatDate(stop.date) : 'All dates'}, ${content}`;
   };
 
   function renderTicks() {
@@ -100,31 +101,32 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const key = `${first}:${last}`;
     if (renderedWindow === key) return;
     renderedWindow = key;
-    const end = maxX();
     const needed = new Set();
-    function retain(key, { x, height, alpha, className, outside = false, minor = false, future = false }) {
+    function retain(key, { x, height, alpha, className, outside = false, all = false, minor = false, future = false }) {
       needed.add(key);
       if (tickElements.has(key)) return;
       const element = document.createElement('span');
       element.className = className;
       element.style.left = `${x}px`;
       tape.append(element);
-      tickElements.set(key, { element, x, height, alpha, outside, minor, future, focus: null });
+      tickElements.set(key, { element, x, height, alpha, outside, all, minor, future, focus: null });
     }
-    for (let index = Math.max(0, first); index <= Math.min(lastDay(), last); index++) {
+    for (let index = Math.max(0, first); index <= Math.min(allIndex(), last); index++) {
       const stop = model.stops[index];
-      if (stop.date === null) continue; // All has no tick of its own.
+      const all = stop.date === null;
       // Every day tick is the same; memory counts don't change its size.
-      retain(`day:${index}`, { x: stop.x, height: TICK_HEIGHT, alpha: .78, className: 'timeline-tick' });
+      retain(`day:${index}`, { x: stop.x, height: all ? ALL_DOT : TICK_HEIGHT, alpha: all ? 1 : .78, all,
+        className: `timeline-tick${all ? ' timeline-tick--all' : ''}` });
     }
     // Only the visible ruler neighborhood is mounted, even for decades of history.
     const minorSpacing = DAY_SPACING / 3;
     for (let index = first * 3; index <= last * 3; index++) {
       const x = index * minorSpacing;
-      // Decorative marks beyond the latest day are small round dots.
-      const future = x > end;
+      // Decorative marks beyond All are small round dots.
+      const future = x > model.width;
       const outside = x < 0 || future;
-      if (!outside && index % 3 === 0) continue;
+      // All sits on this grid, so only a mark exactly on the All dot is skipped.
+      if ((!outside && index % 3 === 0) || Math.abs(x - model.width) < minorSpacing / 2) continue;
       retain(`minor:${index}`, { x, height: future ? 3 : MINOR_HEIGHT, alpha: future ? .35 : outside ? .32 : .56,
         outside, minor: true, future,
         className: `timeline-minor${outside ? ' is-outside' : ''}${future ? ' is-future' : ''}` });
@@ -134,48 +136,49 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       mark.element.remove();
       tickElements.delete(key);
     }
-    // Only day ticks hand the centre to each other; subdivisions never turn gold.
-    const dayMarks = [...tickElements.values()].filter(mark => !mark.outside && !mark.minor).sort((a, b) => a.x - b.x);
-    for (let index = 0; index < dayMarks.length; index++) {
-      const mark = dayMarks[index];
-      mark.leftSpan = index ? mark.x - dayMarks[index - 1].x : DAY_SPACING;
-      mark.rightSpan = index < dayMarks.length - 1 ? dayMarks[index + 1].x - mark.x : DAY_SPACING;
+    // Every mark hands the centre to its neighbours while dragging.
+    const marks = [...tickElements.values()].filter(mark => !mark.outside).sort((a, b) => a.x - b.x);
+    for (let index = 0; index < marks.length; index++) {
+      const mark = marks[index];
+      mark.leftSpan = index ? mark.x - marks[index - 1].x : minorSpacing;
+      mark.rightSpan = index < marks.length - 1 ? marks[index + 1].x - mark.x : minorSpacing;
     }
   }
 
-  // Active: tick heights rise exponentially toward the centre and the centre
-  // tick is large and gold. Deactivated (All): every tick is uniform except the
-  // centre, which stays the sole slightly larger grey tick.
+  function centreFocus(mark) {
+    if (mark.outside) return 0;
+    const span = (position < mark.x ? mark.leftSpan : mark.rightSpan) * 1.15;
+    const proximity = Math.max(0, 1 - Math.abs(mark.x - position) / span);
+    return proximity * proximity * (3 - 2 * proximity);
+  }
+
+  // Heights rise exponentially toward the centre and the centred mark is large
+  // and gold. As the centre reaches All, the swell fades and All stays a dot.
   function morphTicks() {
-    const on = Math.max(0, Math.min(1, level)); // colour/envelope never overshoot
+    const allMark = tickElements.get(`day:${allIndex()}`);
+    const on = 1 - (allMark ? centreFocus(allMark) : 0);
     for (const mark of tickElements.values()) {
       if (mark.outside && mark.focus !== null) continue; // decorative ends never change during a gesture
-      let centre = 0;
-      if (!mark.outside && !mark.minor) {
-        // While active, adjacent day ticks share a broad handoff across the centre;
-        // in All only the centre tick itself is raised.
-        const span = (position < mark.x ? mark.leftSpan : mark.rightSpan) * (1 + .15 * on);
-        const proximity = Math.max(0, 1 - Math.abs(mark.x - position) / span);
-        centre = proximity * proximity * (3 - 2 * proximity);
+      let values;
+      if (mark.all) {
+        values = [`${ALL_DOT.toFixed(3)}px`, `${ALL_DOT.toFixed(3)}px`, 'rgba(255.00,255.00,255.00,1.0000)'];
+      } else {
+        const centre = centreFocus(mark) * on;
+        const distance = Math.abs(mark.x - position);
+        // Exponential: flat until the last few marks, then a sharp spike into the centre.
+        const envelope = mark.outside ? 0 : Math.exp(-distance / ENVELOPE_DECAY) * on;
+        const swell = mark.height + (ENVELOPE_PEAK - mark.height) * envelope;
+        const height = swell + (CENTRE_HEIGHT - swell) * centre;
+        const width = mark.future ? 3 : 2.5 + centre * 1.5;
+        // Bright white stems; only the centred mark turns gold.
+        const red = 255 + (246 - 255) * centre;
+        const green = 255 + (184 - 255) * centre;
+        const blue = 255 + (67 - 255) * centre;
+        const alpha = mark.alpha + (1 - mark.alpha) * Math.max(envelope * .5, centre);
+        values = [`${height.toFixed(3)}px`, `${width.toFixed(3)}px`,
+          `rgba(${red.toFixed(2)},${green.toFixed(2)},${blue.toFixed(2)},${alpha.toFixed(4)})`];
       }
-      const distance = Math.abs(mark.x - position);
-      // Exponential: flat until the last few marks, then a sharp spike into the centre.
-      const envelope = mark.outside ? 0 : Math.exp(-distance / ENVELOPE_DECAY) * on;
-      const swell = mark.height + (ENVELOPE_PEAK - mark.height) * envelope;
-      // `level` may briefly exceed 1 while activating, so the centre balloons.
-      const centreHeight = IDLE_CENTRE + (ACTIVE_CENTRE - IDLE_CENTRE) * level;
-      const height = swell + (centreHeight - swell) * centre;
-      const width = mark.future ? 3 : 2.5 + centre * (.5 + level);
-      // Bright white stems; only the active centre turns gold.
-      const gold = centre * on;
-      const red = 255 + (246 - 255) * gold;
-      const green = 255 + (184 - 255) * gold;
-      const blue = 255 + (67 - 255) * gold;
-      const lift = Math.max(envelope * .5, centre * (.4 + .6 * on));
-      const alpha = mark.alpha + (1 - mark.alpha) * lift;
       // Compare exactly what is written, so a tiny final step is never skipped.
-      const values = [`${height.toFixed(3)}px`, `${width.toFixed(3)}px`,
-        `rgba(${red.toFixed(2)},${green.toFixed(2)},${blue.toFixed(2)},${alpha.toFixed(4)})`];
       const key = values.join('|');
       if (mark.focus === key) continue;
       mark.focus = key;
@@ -185,94 +188,69 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     }
   }
 
-  function updateLevel() {
-    if (!levelAnimation) return;
-    const { from, target, started, duration, ease } = levelAnimation;
-    const t = Math.min(1, (now() - started) / duration);
-    level = from + (target - from) * ease(t);
-    if (t >= 1) { level = target; levelAnimation = null; }
-  }
-
-  function paint() {
-    updateLevel();
+  // `publishAt` reports a different presented position (a glide's destination)
+  // while the tape is still drawn mid-glide.
+  function paint({ publish = true, publishAt = pointer && !pointer.moved ? pointer.publishAt
+    : animationKind === 'glide' ? inputTarget : position } = {}) {
     renderTicks();
     morphTicks();
     const transform = `translate3d(${railWidth / 2 - position}px,0,0)`;
     if (transform !== tapeTransform) { tape.style.transform = transform; tapeTransform = transform; }
-    if (!visible || destroyed) return;
-    const interacting = Boolean(pointer || wheelActive);
-    const scrub = active
-      ? { ...timelineScrubState(model, position), scrubVelocity, interacting }
-      : { date: null, phase: 0, scrubVelocity: 0, interacting };
+    if (!visible || destroyed || !publish) return;
+    const scrub = { ...timelineScrubState(model, publishAt),
+      scrubVelocity, interacting: Boolean(pointer || wheelActive) };
     if (previousScrub?.date === scrub.date && previousScrub?.phase === scrub.phase
       && previousScrub?.scrubVelocity === scrub.scrubVelocity && previousScrub?.interacting === scrub.interacting) return;
     previousScrub = scrub;
     onScrub(scrub);
   }
 
-  // The balloon/relax runs in the ruler's one animation loop. When no chase or
-  // snap is running, a light frame keeps it going until it finishes.
-  function levelTick() {
-    frame = 0;
-    animationKind = null;
-    paint();
-    kick();
-  }
-  function kick() {
-    if (!frame && levelAnimation && !destroyed) { animationKind = 'level'; frame = requestFrame(levelTick); }
-  }
-
   function announce() {
     announcement.textContent = description();
-    onSettle(selection());
+    onSettle(current().date);
+  }
+
+  // Corner hints show where a tap goes: All from a date, back to the date from All.
+  function updateHints() {
+    const date = current().date;
+    const back = backIndex();
+    allHint.hidden = date === null;
+    backHint.hidden = date !== null || back === null;
+    if (back !== null) {
+      const backDate = model.stops[back].date;
+      backHintDate.textContent = timelineDateLabel(backDate);
+      backHint.setAttribute('aria-label', `Back to ${formatDate(backDate)}`);
+    }
   }
 
   function select(index, { notify = true } = {}) {
-    const previous = selection();
-    selected = Math.max(0, Math.min(lastDay(), index));
-    const date = selection();
-    const key = `${selected}|${date}|${current()?.count}|${dayCount()}|${model.stops.at(-1).count}`;
-    // Sub-day frames only move marks. Labels, input values and accessibility
-    // attributes change at a day/mode boundary, not at the animation frame rate.
+    index = Math.max(0, Math.min(allIndex(), index));
+    const previous = current()?.date;
+    selected = index;
+    const stop = current();
+    if (stop.date) returnDate = stop.date;
+    const key = `${selected}|${stop.date}|${stop.count}|${allIndex()}|${returnDate}|${model.stops.at(-2)?.date}`;
+    // Sub-day frames only move marks; labels and accessibility change at a
+    // selected-day boundary or when the model / return hint actually changes.
     if (presentationKey !== key) {
       presentationKey = key;
-      dateLabel.textContent = timelineDateLabel(date);
-      if (previous !== date && !motion.matches) {
+      dateLabel.textContent = timelineDateLabel(stop.date);
+      if (previous !== stop.date && !motion.matches) {
         dateAnimation?.cancel();
         dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
           { duration: 140, easing: 'ease-out' });
       }
-      dateLabel.setAttribute('aria-label', `${date ? formatDate(date) : 'All memories'}. Choose a date`);
-      dateInput.value = current()?.date || '';
-      dateInput.disabled = dayCount() < 1;
+      dateLabel.setAttribute('aria-label', `${stop.date ? formatDate(stop.date) : 'All memories'}. Choose a date`);
+      dateInput.value = stop.date || model.stops.at(-2)?.date || '';
+      dateInput.disabled = model.stops.length < 2;
       dateLabel.disabled = dateInput.disabled;
-      container.dataset.selection = date || 'all';
-      rail.setAttribute('aria-valuenow', String(selected));
-      rail.setAttribute('aria-valuemax', String(lastDay()));
+      container.dataset.selection = stop.date || 'all';
+      rail.setAttribute('aria-valuenow', String(index));
+      rail.setAttribute('aria-valuemax', String(allIndex()));
       rail.setAttribute('aria-valuetext', description());
+      updateHints();
     }
-    if (notify && notified !== date) { notified = date; onChange(date); }
-  }
-
-  /**
-   * Activate (balloon) or deactivate (relax) the centre tick without moving
-   * the ruler. `quiet` defers painting to the caller's next paint/frame, so a
-   * gesture's first raw event doesn't publish a jump.
-   */
-  function setActive(on, { animate = true, quiet = false } = {}) {
-    on = Boolean(on) && dayCount() > 0;
-    if (active === on) return;
-    active = on;
-    previousScrub = null;
-    const target = on ? 1 : 0;
-    if (!animate || motion.matches) { level = target; levelAnimation = null; }
-    else {
-      updateLevel();
-      levelAnimation = { from: level, target, started: now(), duration: on ? BALLOON_MS : RELAX_MS,
-        ease: on ? t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2 : t => 1 - (1 - t) ** 3 };
-    }
-    if (!quiet) paint();
-    kick();
+    if (notify && previous !== stop.date) onChange(stop.date);
   }
 
   function cancelMotion() {
@@ -288,7 +266,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
 
   function snap(index, { animate = true, notify = true } = {}) {
     cancelMotion();
-    index = Math.max(0, Math.min(lastDay(), index));
+    index = Math.max(0, Math.min(allIndex(), index));
     const from = position;
     const target = model.stops[index].x;
     select(index, { notify });
@@ -296,7 +274,6 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       position = inputTarget = target;
       paint();
       if (notify) announce();
-      kick();
       return;
     }
     const started = now();
@@ -309,22 +286,48 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       presentPosition(from + (target - from) * eased, (timestamp - previousAt) / 1000, t === 1);
       previousAt = timestamp;
       if (t < 1) frame = requestFrame(tick);
-      else { frame = 0; animationKind = null; inputTarget = position; if (notify) announce(); kick(); }
+      else { frame = 0; animationKind = null; inputTarget = position; if (notify) announce(); }
     }
     frame = requestFrame(tick);
   }
 
-  // Toggle between the centred day and All, keeping the ruler where it is.
-  function toggle() {
+  // A tap on a date jumps to All; a tap at All jumps back to that date.
+  // Jumps publish only their destination (no intervening days).
+  // A glide scrolls the tape visibly to the destination, but travel playback
+  // hears only the destination (published once, at the start), never the days
+  // passed over on the way.
+  function glide(index, { notify = true } = {}) {
     cancelMotion();
-    if (!active) {
-      setActive(true, { quiet: true });
-      snap(nearestTimelineStop(model.stops, limit(position)), { animate: false });
-    } else {
-      setActive(false);
-      select(selected);
-      announce();
+    index = Math.max(0, Math.min(allIndex(), index));
+    const from = position;
+    const target = model.stops[index].x;
+    select(index, { notify });
+    if (motion.matches || Math.abs(from - target) < .2) {
+      position = inputTarget = target;
+      paint();
+      if (notify) announce();
+      return;
     }
+    inputTarget = target;
+    paint({ publishAt: target });
+    const started = now();
+    const duration = Math.max(300, Math.min(650, 260 + Math.abs(target - from) * .12));
+    animationKind = 'glide';
+    function tick(timestamp) {
+      const t = Math.min(1, (timestamp - started) / duration);
+      const eased = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      position = from + (target - from) * eased;
+      paint({ publish: false });
+      if (t < 1) frame = requestFrame(tick);
+      else { frame = 0; animationKind = null; position = target; paint(); if (notify) announce(); }
+    }
+    frame = requestFrame(tick);
+  }
+
+  function toggle() {
+    if (current().date !== null) { glide(allIndex()); return; }
+    const back = backIndex();
+    if (back !== null) glide(back);
   }
 
   function presentPosition(value, dt, settled = false, selectNearest = false) {
@@ -346,7 +349,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const settled = Math.abs(delta - step) < .025;
     presentPosition(settled ? inputTarget : position + step, dt, settled, true);
     if (!settled) frame = requestFrame(chaseInput);
-    else { inputFrameAt = null; animationKind = null; kick(); }
+    else { inputFrameAt = null; animationKind = null; }
   }
 
   function targetInput(value, dt = 1 / 60) {
@@ -356,22 +359,20 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       presentPosition(inputTarget, dt, false, true);
       return;
     }
-    // A running balloon frame hands over to the chase, which keeps painting it.
-    if (animationKind === 'level') { cancelFrame(frame); frame = 0; animationKind = null; }
     if (!frame) { animationKind = 'input'; inputFrameAt = null; frame = requestFrame(chaseInput); }
   }
 
   listen(rail, 'pointerdown', event => {
     if (!visible || pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const interruptedGlide = animationKind === 'glide';
     cancelMotion();
     rail.setPointerCapture(event.pointerId);
     rail.focus({ preventScroll: true });
     pointer = { id: event.pointerId, startedX: event.clientX, position, scale: scale(),
-      lastTime: now(), moved: false };
+      lastTime: now(), moved: false, publishAt: interruptedGlide ? current().x : position };
     inputTarget = position;
     container.classList.add('is-scrubbing');
     paint();
-    kick();
     event.preventDefault();
   });
 
@@ -380,10 +381,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const timestamp = now();
     const elapsed = Math.max(8, timestamp - pointer.lastTime);
     pointer.lastTime = timestamp;
-    if (!pointer.moved && Math.abs(event.clientX - pointer.startedX) > 3) {
-      pointer.moved = true;
-      setActive(true, { quiet: true }); // Starting to swipe brings the centre tick alive.
-    }
+    pointer.moved ||= Math.abs(event.clientX - pointer.startedX) > 3;
     if (!pointer.moved) return;
     // Pull the tape with the finger: moving it right brings earlier marks to centre.
     targetInput(pointer.position - (event.clientX - pointer.startedX) / pointer.scale * .72, elapsed / 1000);
@@ -396,13 +394,12 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     pointer = null;
     if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
     container.classList.remove('is-scrubbing');
-    if (!gesture.moved) {
-      if (!cancelled) toggle();
-      else paint();
+    if (!gesture.moved && !cancelled) {
+      toggle();
       return;
     }
-    // Settle only to the finger's final intent; release adds no extra days of
-    // momentum for the route playback to chase after the gesture has stopped.
+    // Settle only to the finger's final intent (the nearest day, or All);
+    // release adds no momentum for the route playback to chase.
     snap(nearestTimelineStop(model.stops, limit(cancelled ? position : inputTarget)));
   }
   listen(rail, 'pointerup', event => release(event));
@@ -416,7 +413,6 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     if (animationKind !== 'input') { cancelMotion(); inputTarget = position; }
     clearTimeout(wheelTimer);
     wheelActive = true;
-    setActive(true, { quiet: true });
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : -event.deltaY;
     const unit = event.deltaMode === 1 ? 12 : event.deltaMode === 2 ? 120 : 1;
     targetInput(inputTarget + Math.max(-56, Math.min(56, delta * unit * .32)));
@@ -430,27 +426,22 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     event.preventDefault();
     event.stopPropagation();
     if (event.key === 'Enter' || event.key === ' ') { toggle(); return; }
-    if (event.key === 'Escape') { if (active) toggle(); return; }
-    // The first key press activates the centred day; later ones move from it.
-    // Jumps publish only their destination (no balloon frames for long jumps).
-    const wasActive = active;
-    const single = event.key in moves && Math.abs(moves[event.key]) === 1;
-    setActive(true, { quiet: true, animate: single });
-    if (event.key === 'Home') snap(0, { animate: false });
-    else if (event.key === 'End') snap(lastDay(), { animate: false });
-    else snap(wasActive ? selected + moves[event.key] : selected, { animate: single });
+    if (event.key === 'Escape' || event.key === 'End') { snap(allIndex(), { animate: false }); return; }
+    if (event.key === 'Home') { snap(0, { animate: false }); return; }
+    snap(selected + moves[event.key], { animate: Math.abs(moves[event.key]) === 1 });
   });
   listen(rail, 'click', event => {
     // Assistive activation has no pointer sequence; real taps toggle on release.
     if (event.detail === 0 && visible) toggle();
   });
+  listen(allHint, 'click', () => { toggle(); rail.focus({ preventScroll: true }); });
+  listen(backHint, 'click', () => { toggle(); rail.focus({ preventScroll: true }); });
   listen(dateLabel, 'click', () => {
     try { dateInput.showPicker(); }
     catch { dateInput.focus({ preventScroll: true }); dateInput.click(); }
   });
   listen(dateInput, 'change', () => {
     if (!dateInput.value) return;
-    setActive(true, { quiet: true, animate: false });
     snap(nearestDateStop(model.stops, dateInput.value), { animate: false });
     rail.focus({ preventScroll: true });
   });
@@ -464,8 +455,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   function rebuild(nextMemories = memories, nextRange = range) {
     if (destroyed) return;
     const nextModel = buildTimeline(nextMemories, nextRange);
-    const previousDate = model.stops.length > 1 ? current()?.date : null;
-    const previousSelection = selection();
+    const previous = current().date;
     cancelMotion();
     const captured = pointer?.id;
     pointer = null;
@@ -479,34 +469,26 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     renderedWindow = '';
     previousScrub = null;
     dateInput.min = model.stops[0]?.date || '';
-    dateInput.max = model.stops[lastDay()]?.date || '';
-    if (dayCount() < 1) { active = false; level = 0; levelAnimation = null; }
-    // Keep the ruler on the same day; a fresh ruler rests on the latest day.
-    selected = previousDate ? nearestDateStop(model.stops, previousDate) : lastDay();
-    selected = Math.min(selected, lastDay());
+    dateInput.max = model.stops.at(-2)?.date || '';
+    const match = model.stops.findIndex(stop => stop.date === previous);
+    selected = match < 0 ? nearestDateStop(model.stops, previous) : match;
     select(selected, { notify: false });
     announcement.textContent = description();
-    position = inputTarget = model.stops[selected].x;
+    position = inputTarget = current().x;
     paint();
-    kick();
-    const nowSelected = selection();
-    if (nowSelected !== previousSelection) { notified = nowSelected; onChange(nowSelected); announce(); }
-    else notified = nowSelected;
+    if (current().date !== previous) { onChange(current().date); announce(); }
   }
 
   rebuild();
   return {
     setMemories: values => rebuild(values),
     setRange: (startDate, endDate) => rebuild(memories, { startDate, endDate }),
-    /** Return to All. The ruler keeps its place unless `latest` is requested. */
-    reset({ animate = false, notify = true, latest = false } = {}) {
-      cancelMotion();
-      setActive(false, { animate });
-      if (latest) snap(lastDay(), { animate, notify });
-      else { select(selected, { notify }); if (notify) announce(); }
+    /** Go to All (the right-end dot). The date you were on stays as the way back. */
+    reset({ animate = false, notify = true } = {}) {
+      snap(allIndex(), { animate, notify });
       if (!notify) announcement.textContent = description();
     },
-    getSelection: () => selection(),
+    getSelection: () => current().date,
     setVisible(value) {
       visible = Boolean(value);
       previousScrub = null;
@@ -527,7 +509,6 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     destroy() {
       destroyed = true;
       cancelMotion();
-      levelAnimation = null;
       dateAnimation?.cancel();
       clearTimeout(hideTimer);
       listeners.abort();

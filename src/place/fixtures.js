@@ -12,6 +12,7 @@ export const PLACE_ENTRIES = Object.freeze({
       id: 'stc-2026-11-28', experiencedOn: '2026-11-28', title: 'Designing @ Rekindle',
       // Time and annotation from the user's entry mockup. The photo is the team's
       // own STC photo already in the repo (assets/memories/stc-waterloo/).
+      memoryId: 'team-photo-stc-waterloo', // the STC map tile shows this photo
       time: '13:35',
       annotation: 'Rekindle with The Redeem Team.',
       photo: { src: 'assets/memories/stc-waterloo/team.jpg', alt: 'The team gathered with laptops in the Science Teaching Complex' },

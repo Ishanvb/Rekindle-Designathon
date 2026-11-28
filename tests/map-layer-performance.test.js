@@ -72,7 +72,7 @@ function harness(t) {
     fire(name, event = {}) { for (const callback of handlers.get(name) || []) callback(event); },
   };
   class Marker {
-    constructor({ element }) { this.element = element; }
+    constructor({ element, anchor }) { this.element = element; this.anchor = anchor; }
     getElement() { return this.element; }
     setLngLat(value) { work.positions++; this.position = value; return this; }
     setOffset(value) { work.offsets++; this.offset = value; return this; }
@@ -114,6 +114,10 @@ test('Friends markers do no personal-map projection work and unchanged historica
   const h = harness(t), sharing = initLocationSharing({ controller: { map: h.map }, MarkerClass: h.Marker });
   try {
     assert.equal(h.activeMarkers.size, 1, 'only the personal dot is mounted outside Friends');
+    const personal = [...h.activeMarkers][0];
+    assert.equal(personal.anchor, 'center', 'the personal dot stays aligned with the GPU travel point');
+    assert.doesNotMatch(personal.element.innerHTML, /stick-avatar/);
+    assert.match(personal.element.innerHTML, /loc-self-core/);
     assert.equal(h.timers.size, 0, 'no live-fixture interval wakes while Friends is hidden');
     const position = { longitude: -79, latitude: 43, historical: true, mode: 'stay', placeName: 'Demo place' };
     sharing.setSelfPosition(position); h.clearWork();
@@ -121,6 +125,10 @@ test('Friends markers do no personal-map projection work and unchanged historica
     assert.deepEqual(h.work, { writes: 0, projects: 0, offsets: 0, positions: 0 });
     h.container.dataset.mapScope = 'friends'; h.container.dispatchEvent(new Event('map-scope-change')); h.flush(); h.flush();
     assert.ok(h.activeMarkers.size > 1);
+    for (const marker of h.activeMarkers) if (marker.element.classList.contains('loc-marker')) {
+      assert.equal(marker.anchor, 'bottom');
+      assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
+    }
     h.clearWork();
     for (let index = 0; index < 20; index++) { h.map.fire('move'); h.flush(); }
     assert.deepEqual(h.work, { writes: 0, projects: 0, offsets: 0, positions: 0 });
@@ -168,4 +176,26 @@ test('composer reset destroys its note editor instead of retaining detached sele
     h.document.dispatchEvent(new Event('selectionchange'));
     assert.equal(h.frames.size, 0, 'reset removes the document selection listener');
   }
+});
+
+
+test('same-place stack callbacks can open a place without losing clustering caches', async t => {
+  const h = harness(t), opened = [];
+  const layer = createMemoryLayer({ screen: h.screen,
+    getMapController: () => ({ map: h.map, ready: Promise.resolve() }),
+    loadMarker: async () => ({ Marker: h.Marker }),
+    onStackSelect: (memories, element) => { opened.push({ memories, element }); return true; },
+  });
+  try {
+    await layer.seed(['one', 'two'].map(id => ({ id, type: 'photo', src: 'sample.jpg',
+      experienceDate: '2026-11-28', location: { longitude: -79, latitude: 43 } })));
+    const stack = [...h.activeMarkers].find(marker => marker.element.className === 'memory-stack');
+    assert.ok(stack);
+    stack.element.dispatchEvent(new Event('click'));
+    assert.equal(opened.length, 1);
+    assert.deepEqual(opened[0].memories.map(memory => memory.id), ['one', 'two']);
+    assert.equal(opened[0].element, stack.element);
+    h.clearWork(); h.map.fire('move'); h.flush();
+    assert.deepEqual(h.work, { writes: 0, projects: 0, offsets: 0, positions: 0 });
+  } finally { layer.destroy(); }
 });

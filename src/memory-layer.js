@@ -21,32 +21,41 @@ export function memoryPlaybackTimestamp(memory) {
   return start + DAY_MS / 2;
 }
 
-/** Reveal only the selected day's memories as the presented journey reaches them. */
+/** Reveal the visible journey day in motion; the selected day is authoritative at rest. */
 export function createMemoryPlaybackFilter() {
-  let date = null, start = NaN, timestamp = null, previousTimestamp = null, position = null, settled = false;
+  let date = null, presentedDate = null, start = NaN, timestamp = null, previousTimestamp = null, position = null, settled = false;
   const revealed = new Set();
+  function syncDay() {
+    const next = date && (!settled && timestamp !== null ? new Date(timestamp).toISOString().slice(0, 10) : date);
+    if (presentedDate === next) return;
+    presentedDate = next;
+    start = Date.parse(`${presentedDate}T00:00:00Z`);
+    revealed.clear();
+  }
   return {
     setDate(value) {
       const next = value || null;
       if (date === next) return;
       date = next;
-      start = Date.parse(`${date}T00:00:00Z`);
-      previousTimestamp = timestamp;
       settled = false;
-      revealed.clear();
+      // Rapid target changes must not erase cards beside the still-presented
+      // head. Only crossing the visible day boundary resets the reveal latch.
+      syncDay();
     },
     setPlaybackTime(value, options = {}) {
       previousTimestamp = timestamp;
       timestamp = validTime(value) ? value : null;
       position = options.position || null;
       settled = Boolean(options.settled);
+      syncDay();
     },
     includes(memory) {
       if (!date) return true;
-      if (memory.experienceDate !== date) return false;
+      if (memory.experienceDate !== presentedDate) return false;
       if (revealed.has(memory)) return true;
       if (timestamp === null) return false;
       const sameDay = timestamp >= start && timestamp < start + DAY_MS;
+      if (!sameDay) return false;
       const eventTime = memoryPlaybackTimestamp(memory);
       // Test the traversed interval in either direction: moving backwards must
       // not reveal the whole previous day before the blue head reaches it.
@@ -107,7 +116,7 @@ export function createMediaTile(memory, { size = 56 } = {}) {
 }
 
 /** Session-only memories. The map owns position; a child tile owns visual motion. */
-export function createMemoryLayer({ getMapController, screen, onSelect,
+export function createMemoryLayer({ getMapController, screen, onSelect, onStackSelect,
   loadMarker = () => import('../assets/vendor/maplibre-gl.mjs') }) {
   const records = [];
   const recordIds = new Set();
@@ -172,6 +181,11 @@ export function createMemoryLayer({ getMapController, screen, onSelect,
     record.element.dataset.visible = String(visible);
   }
 
+  function stackPreview(members) {
+    const rank = record => ({ photo: 0, video: 1 }[record.memory.type] ?? 2);
+    return [...members].sort((a, b) => rank(a) - rank(b));
+  }
+
   function openStack(members) {
     if (!interactive || !mapContext) return;
     const map = mapContext.controller.map;
@@ -231,11 +245,15 @@ export function createMemoryLayer({ getMapController, screen, onSelect,
         element.type = 'button';
         element.className = 'memory-stack';
         element.dataset.memoryCount = String(members.length);
+        element.dataset.memoryIds = members.map(record => record.memory.id).join(' ');
         element.setAttribute('aria-label', `${members.length} memories. Zoom in to explore`);
         const fan = document.createElement('span');
         fan.className = 'memory-stack__frames';
-        members.slice(0, 3).reverse().forEach((record, index) => {
+        // A photo makes the best preview: put photos on top, then video
+        // posters, then notes and voice memos (stable within each kind).
+        stackPreview(members).slice(0, 3).reverse().forEach((record, index) => {
           const tile = createMediaTile(record.memory);
+          tile.dataset.memoryId = record.memory.id;
           tile.style.setProperty('--stack-layer', String(index));
           fan.append(tile);
         });
@@ -244,7 +262,13 @@ export function createMemoryLayer({ getMapController, screen, onSelect,
         count.textContent = String(members.length);
         count.setAttribute('aria-hidden', 'true');
         element.append(fan, count);
-        element.addEventListener('click', event => { event.stopPropagation(); openStack(members); });
+        element.addEventListener('click', event => {
+          event.stopPropagation();
+          // An app hook may take the tap instead (the place view opens a
+          // same-place stack directly); otherwise fan the stack out.
+          if (onStackSelect?.(members.map(record => record.memory), element)) return;
+          openStack(members);
+        });
         const marker = new Marker({ element, anchor: 'bottom', offset: [0, -14],
           pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
           .setLngLat([members[0].memory.location.longitude, members[0].memory.location.latitude]).addTo(map);

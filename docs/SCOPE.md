@@ -90,6 +90,8 @@ For the current build, show the north-up globe, plain 3D map buildings and geogr
 | 2026-11-28 | Claude replaced Friends pin markers with plain circles and redesigned clusters as one same-size circle of miniature faces (pair, triangle, square, +N) that expands on tap | AI-assisted code and documentation. People remain labelled demo data. |
 | 2026-11-28 | Claude changed the timeline so All is a deactivated state: no All tick, tap/swipe activates a gold centre tick, tap again returns to All without losing the ruler position | AI-assisted code and documentation. |
 | 2026-11-28 | Claude made timeline ticks uniform with an active centre swell and balloon, a sole larger grey centre when deactivated, and stopped the camera moving on return to All | AI-assisted code and documentation. |
+| 2026-11-28 | Claude let every timeline mark take the gold centre while dragging, with release snapping subdivisions to the nearest day | AI-assisted code, tests and documentation. |
+| 2026-11-28 | Claude restored All as the right-end dot, with tap jumping between a date and All, and top-corner arrow hints | AI-assisted code, tests and documentation. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
 
@@ -116,3 +118,12 @@ Rebuild with `npm run models`; refresh source geometry explicitly with `node scr
 ### AI-assisted performance refinement
 
 Codex reviewed and optimized the map/globe/trail pipeline, marker/timeline work, chooser cancellation, note/audio cleanup, lazy building loading and edge-filter bounds; integrated the team’s chooser and geographic model changes. Verification includes deterministic regression tests, static build and localhost gesture checks. This is still a network-backed browser prototype, not a native-device performance certification.
+
+## Demo onboarding — 2026-11-28
+
+AI-assisted contribution: Codex added reloadable phone onboarding and local Google/email flows, then revised it at the user's direction to use the actual persistent application globe. The separate illustrative globe and its custom people/photo designs were removed. The intro now reuses the MapLibre night geography/sky/sunlight, actual media-frame helper and shared Friends-marker shell, with existing authentic photos and fictional presentation positions/travel. Copy is limited to the heading, two sign-in buttons and Skip. No generated photos, real friend locations, real authentication or persistence are added. Six-digit demo verification uses 123456 and green success borders. Completion restores the existing app viewport/camera and removes presentation markers.
+
+Corrected-entrance verification: browser checks confirm the real app globe and shared marker appearance, working credits, Skip/email verification, restoration of the existing 22-memory map, one map canvas and complete removal of temporary intro markers. The build and 256 application tests pass; broad test auto-discovery also reaches unrelated broken scratch snapshots under work/.
+
+
+AI-assisted refinement: trimmed sign-in copy, removed the Google account and success screens, added automatic six-digit verification/entry, reused shared glass button materials, increased action height and temporarily brightened/saturated the real onboarding map. Browser verification covered both entry routes and incorrect/correct code handling. Account services remain simulated.

@@ -150,19 +150,10 @@ svg{display:block;pointer-events:none}
 .creation-option{position:relative;display:flex;align-items:center;gap:15px;min-height:var(--creation-row-height,62px);width:100%;padding:7px 10px;border-radius:0;text-align:left;background:none;color:#f5f5f7;font-size:21px;font-weight:500;letter-spacing:-.45px;transition:background .18s,min-height var(--sheet-time) var(--sheet-ease)}
 .creation-option[aria-pressed="true"]{background:none}
 /* Chooser rows (user, 2026-11-28): no grey row pills; a thin divider that fades out
-   toward both ends; a coloured pill with a black icon per type. */
+   toward both ends. Icons are the original image tiles (media-tiles.css). */
 .creation-option+.creation-option:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2) 50%,transparent);pointer-events:none}
-.creation-option:active .creation-pill{transform:scale(.94)}
 .creation-option:focus-visible{outline:2px solid rgba(148,182,239,.7);outline-offset:-2px;border-radius:16px}
-.creation-pill{position:relative;display:grid;place-items:center;flex-shrink:0;width:56px;height:36px;border-radius:18px;overflow:hidden;color:#000;transition:transform .15s}
-.creation-pill .icon{width:21px;height:21px}
-.creation-pill__svg{width:21px;height:21px;fill:currentColor}
-.creation-pill--photo{background:#94b6ef}
-.creation-pill--note{background:#e6e279}
-.creation-pill--audio{background:#990808}
-.creation-pill--video{background:#f4f2ef}
-/* A black shape growing out of the tapped pill into its editor (creation.js expandFrom). */
-.creation-expand{position:absolute;inset:0;z-index:4;background:#000;pointer-events:none}
+
 .selection-dot{height:5px;width:5px;margin-left:auto;margin-right:5px;border-radius:50%;background:currentColor;opacity:0;transition:opacity .2s}
 .creation-option[aria-pressed="true"] .selection-dot{opacity:1}
 .creation-dragging .map-surface,.creation-dragging .map-surface:before,.creation-dragging .map-surface:after,.creation-dragging #map,.creation-dragging .add-tray,.creation-dragging .creation-options,.creation-dragging .creation-option{transition:none}

@@ -14,8 +14,10 @@ import { createDemoLocationHistory } from './demo-location-history.js';
 import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
 import { createTravelCamera } from './travel-camera.js';
+import { initOnboarding } from './onboarding.js';
 
 const $ = selector => document.querySelector(selector);
+const onboarding = initOnboarding({ root: $('#onboarding'), screen: $('#screen'), onComplete: () => memoryMap?.map.resize() });
 let openPanel = null;
 let memoryMap;
 let mapScope = 'personal';
@@ -241,8 +243,12 @@ let lastLookupAt = 0;
 const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen'),
   onSelect(memory, element) {
     if ($('#screen').classList.contains('creation-open')) return;
-    if (placeView?.selectMemory(memory)) return;
+    if (placeView?.selectMemory(memory, element)) return;
     memoryViewer.show(memory, element);
+  },
+  onStackSelect(memories, element) {
+    if ($('#screen').classList.contains('creation-open')) return false;
+    return Boolean(placeView?.selectStack(memories, element));
   } });
 
 memoryViewer = initMemoryViewer($('#memory-viewer'), {
@@ -537,6 +543,7 @@ $('#retry-map').addEventListener('click', () => window.location.reload());
 try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
+  onboarding.attachMap(memoryMap);
   travelCamera = createTravelCamera(memoryMap.map);
   if (new URLSearchParams(location.search).get('perf') === '1') {
     const { monitorPerformance } = await import('./performance-monitor.js');
