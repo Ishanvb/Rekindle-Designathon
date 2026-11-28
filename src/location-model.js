@@ -83,8 +83,11 @@ export function clusterPoints(points, radius) {
   return groups.map(group => group.ids);
 }
 
-/** A compact row keeps people recognizable and counts only those not pictured. */
+/** Faces shown for a cluster: pair side by side, triangle of three, 2×2 square; past four, the fourth slot is +N. */
 export function clusterPreview(members, limit = 4) {
-  const count = Math.max(1, Math.floor(limit));
-  return { visible: members.slice(0, count), overflow: members.slice(count) };
+  // Up to `limit` faces fit the grid; beyond that the last slot becomes +N.
+  const slots = Math.max(2, Math.floor(limit));
+  const layout = members.length <= 1 ? 'single' : members.length === 2 ? 'pair' : members.length === 3 ? 'triangle' : 'square';
+  if (members.length <= slots) return { visible: members.slice(), overflow: [], layout };
+  return { visible: members.slice(0, slots - 1), overflow: members.slice(slots - 1), layout };
 }

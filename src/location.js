@@ -73,11 +73,12 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     element.className = `loc-marker${person.self ? ' is-self' : ''}`;
     element.style.setProperty('--tint', person.color);
     element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
-      + '<span class="loc-pin"><svg class="loc-pin-outline" viewBox="0 0 48 53" aria-hidden="true"><path d="M24 2C12.4 2 3 11.4 3 23c0 9.8 6.7 18 15.8 20.4 1.4.4 2.6 4.2 3.7 6 1 1.7 2 1.7 3 0 1.1-1.8 2.3-5.6 3.7-6C38.3 41 45 32.8 45 23 45 11.4 35.6 2 24 2Z"/></svg><span class="loc-avatar"></span></span>';
+      + '<span class="loc-pin"><span class="loc-avatar"></span></span>';
     element.addEventListener('click', event => { event.stopPropagation(); select(person); });
     element.inert = !inFriendsScope();
     element.classList.toggle('scope-visible', inFriendsScope());
-    const marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]).addTo(map);
+    // A plain circle centred on the exact spot (no pin tail).
+    const marker = new Marker({ element, anchor: 'center', opacityWhenCovered: 0 }).setLngLat([person.longitude, person.latitude]).addTo(map);
     markers.set(person.id, marker);
     renderMarker(person);
   }
@@ -138,8 +139,8 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     const view = viewForZoom({ zoom: FOCUS_ZOOM, fromZoom: map.getZoom(), bearing: map.getBearing() });
     const height = map.getContainer().clientHeight;
     const sheetTop = height - 8 - sheet.offsetHeight;
-    // The coordinate is the pin's tip; the avatar and callout sit ~90px above it.
-    const targetY = TOP_CLEARANCE + (sheetTop - TOP_CLEARANCE) * .5 + 45;
+    // The coordinate is the circle's centre; the callout sits ~60px above it.
+    const targetY = TOP_CLEARANCE + (sheetTop - TOP_CLEARANCE) * .5 + 30;
     const spot = [person.longitude, person.latitude];
     const before = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
     const tag = { autoTilt: true, locationPreview: true };
@@ -158,7 +159,8 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     map.easeTo({ center, zoom: FOCUS_ZOOM, ...view, duration: reduced ? 0 : 900, essential: false }, { autoTilt: true });
   }
 
-  // ----- Clusters: a row of recognizable avatars, with a bounded overflow -----
+  // ----- Clusters: one circle the size of a single person, holding tiny faces —
+  // two side by side, three in a triangle, four in a square, +N past four -----
   const clusterMarkers = new Map();
   let clusterFrame = 0;
 
@@ -185,22 +187,30 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     scheduleClusters();
   }
 
+  // The cluster is one circle the same size as a single person. Faces inside
+  // are miniatures (not separate targets); tapping the circle expands the group.
   function renderCluster(element, members) {
-    const { visible, overflow } = clusterPreview(members);
+    const { visible, overflow, layout } = clusterPreview(members);
     const signature = members.map(person => `${person.id}:${person.photo || ''}`).join('|');
-    // Do not recreate focused controls (or restart their animation) on map frames.
+    // Do not recreate the control (or restart its animation) on map frames.
     if (element.dataset.members === signature) return;
     element.dataset.members = signature;
-    element.innerHTML = `<span class="loc-cluster-pin">${visible.map(person => `<button type="button" class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}" aria-label="${escapeHtml(person.self ? 'Your location (demo)' : person.name + ', demo location')}">${avatarHtml(person)}</button>`).join('')}${overflow.length ? `<button type="button" class="loc-cluster-more" aria-label="${overflow.length} more: ${escapeHtml(overflow.map(person => person.self ? 'you' : person.name).join(', '))}">+${overflow.length}</button>` : ''}</span>`;
-    for (const button of element.querySelectorAll('[data-person]')) {
-      button.addEventListener('click', event => {
-        event.stopPropagation();
-        select(people.find(person => person.id === button.dataset.person));
-      });
-    }
-    element.querySelector('.loc-cluster-more')?.addEventListener('click', event => {
-      event.stopPropagation();
-      openCluster(overflow);
+    element.innerHTML = `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
+    element.onclick = event => { event.stopPropagation(); expandCluster(members); };
+  }
+
+  // Zoom until the members separate; if they share a spot (or we're already at
+  // street level), list them so each one can still be chosen.
+  function expandCluster(members) {
+    if (!inFriendsScope()) return;
+    const lngs = members.map(person => person.longitude), lats = members.map(person => person.latitude);
+    const spread = Math.max(Math.max(...lngs) - Math.min(...lngs), Math.max(...lats) - Math.min(...lats));
+    if (spread < 1e-5 || map.getZoom() >= 16.5) { openCluster(members); return; }
+    map.stop();
+    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
+      padding: { top: TOP_CLEARANCE, bottom: 190, left: 70, right: 70 },
+      maxZoom: 17,
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900,
     });
   }
 
@@ -229,11 +239,11 @@ export function initLocationSharing({ controller, onOpen } = {}) {
       }
       let marker = clusterMarkers.get(key);
       if (!marker) {
-        const element = document.createElement('div');
+        const element = document.createElement('button');
+        element.type = 'button';
         element.className = 'loc-cluster';
-        element.setAttribute('role', 'group');
         renderCluster(element, members);
-        marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat(map.unproject([cx, cy])).addTo(map);
+        marker = new Marker({ element, anchor: 'center', opacityWhenCovered: 0 }).setLngLat(map.unproject([cx, cy])).addTo(map);
         clusterMarkers.set(key, marker);
         // Two frames let a new capsule start at its collapsed pose.
         requestAnimationFrame(() => {
@@ -243,7 +253,7 @@ export function initLocationSharing({ controller, onOpen } = {}) {
       const element = marker.getElement();
       renderCluster(element, members);
       element.inert = false;
-      element.setAttribute('aria-label', `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}.`);
+      element.setAttribute('aria-label', `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Show them.`);
       marker.setLngLat(map.unproject([cx, cy]));
     }
     for (const [key, marker] of clusterMarkers) {
@@ -292,8 +302,8 @@ export function initLocationSharing({ controller, onOpen } = {}) {
       updateClusters();
       const direct = person && markers.get(person.id).getElement();
       const target = direct && !direct.classList.contains('clustered') ? direct
-        : person ? container.querySelector(`.loc-cluster [data-person="${person.id}"]`) : null;
-      (target || (sheetOpener?.isConnected ? sheetOpener : null) || container.querySelector('.loc-cluster-more'))?.focus({ preventScroll: true });
+        : person ? [...container.querySelectorAll('.loc-cluster')].find(cluster => cluster.dataset.members?.split('|').some(entry => entry.startsWith(`${person.id}:`))) : null;
+      (target || (sheetOpener?.isConnected ? sheetOpener : null) || container.querySelector('.loc-cluster'))?.focus({ preventScroll: true });
     }
     sheetOpener = null;
   }

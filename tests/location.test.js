@@ -59,11 +59,13 @@ test('nearby icons collapse into one cluster; distant ones stay separate', () =>
   assert.deepEqual(clusterPoints([], 46), []);
 });
 
-test('cluster rows retain everyone and overflow counts only unpictured people', () => {
-  const three = ['a', 'b', 'c'];
-  assert.deepEqual(clusterPreview(three), { visible: three, overflow: [] });
+test('clusters lay out as a pair, triangle or square, with +N past four', () => {
+  assert.deepEqual(clusterPreview(['a', 'b']), { visible: ['a', 'b'], overflow: [], layout: 'pair' });
+  assert.deepEqual(clusterPreview(['a', 'b', 'c']), { visible: ['a', 'b', 'c'], overflow: [], layout: 'triangle' });
+  assert.deepEqual(clusterPreview(['a', 'b', 'c', 'd']), { visible: ['a', 'b', 'c', 'd'], overflow: [], layout: 'square' });
   const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-  assert.deepEqual(clusterPreview(eight), { visible: ['a', 'b', 'c', 'd'], overflow: ['e', 'f', 'g', 'h'] });
-  assert.deepEqual(clusterPreview([]), { visible: [], overflow: [] });
+  // Three faces plus a fourth +5 tile counting everyone not pictured.
+  assert.deepEqual(clusterPreview(eight), { visible: ['a', 'b', 'c'], overflow: ['d', 'e', 'f', 'g', 'h'], layout: 'square' });
+  assert.deepEqual(clusterPreview([]), { visible: [], overflow: [], layout: 'single' });
   assert.deepEqual(eight, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
 });
