@@ -1,3 +1,5 @@
+import { initCreationTray } from './creation.js';
+
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
 let memoryMap;
@@ -172,6 +174,13 @@ $('#screen').addEventListener('focusout', event => {
   if (!openPanel || !event.relatedTarget) return;
   const allowed = ['#profile-panel', '#profile-button'];
   if (!allowed.some(selector => $(selector).contains(event.relatedTarget))) setPanel(null, { restoreFocus: false });
+});
+
+initCreationTray({
+  onOpen() {
+    setPanel(null, { restoreFocus: false });
+    memoryMap?.map.stop();
+  },
 });
 
 function fitPhone() {

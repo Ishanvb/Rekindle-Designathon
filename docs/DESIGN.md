@@ -8,7 +8,7 @@ Our application of that philosophy: expose the current task, keep the map in vie
 
 ## Composition and hierarchy
 
-The structural reference supplied in text describes an expansive map, a compact top-centre switcher, top-right profile and optional bottom timeline. No wireframe image was attached or available to inspect. Reconcile actual wireframe details when it arrives.
+The structural reference supplied in text describes an expansive map, a compact top-centre switcher, top-right profile and optional bottom timeline. No complete product wireframe was supplied. The later add-tray screenshot is a focused reference: the existing app rises into a dimmed rounded card, revealing a black lower surface with colored icon pills and simple labels.
 
 Understate geography: muted land, restrained water and parks, quiet labels, little commercial detail. Personal content must be the strongest visual layer. Compact floating controls should sit above the map rather than partition it into sections. Avoid generic red pins as the primary content representation.
 
@@ -26,13 +26,25 @@ The page contains **only a centred phone** on a plain dark neutral background. R
 
 The real map fills the entire screen. Start over downtown Toronto, with actual street geometry, parks, water, neighbourhood labels and building footprints. At world scale show stylized vector geography, elevation-based color relief and hillshade on the same globe, with MapLibre's atmospheric scattering shader, a dark space backdrop and subtle stars. Keep one map style throughout: color at world scale gradually desaturates into muted charcoal greys at street scale across zoom 3–13. The UI and map stay in dark mode at every zoom. No satellite-to-map crossfade. This is custom styling of OpenFreeMap data, not Apple MapKit or Apple's proprietary imagery.
 
-Only the top-centre **My Map / Friends** segmented switcher and top-right profile remain as product controls. Both map choices are always visible; there is no dropdown, chevron or expanding map card. A rounded selection surface slides between the segments. Use dark translucent glass, subtle edge highlights and soft shadows, with clear selected and unselected text. Switching scope preserves the same map and camera.
+The top-centre **My Map / Friends** segmented switcher, top-right profile and bottom-centre plus pill are the persistent product controls. Both map choices are always visible; there is no dropdown, chevron or expanding map card. A rounded selection surface slides between the segments. Use dark translucent glass, subtle edge highlights and soft shadows, with clear selected and unselected text. Switching scope preserves the same map and camera.
 
-The profile uses the same dark glass materials in a compact top-anchored panel. Do not invent names, friends or memory collections. The Friends scope is an empty foundation awaiting authentic shared data, not a working social backend. The user supplied an Apple Maps globe reference: deep blue oceans, teal land, subtle relief and a blue atmospheric rim. Use its cartographic feel rather than photographic realism. No sample memories or bottom product controls are displayed; required map attribution remains available.
+The profile uses the same dark glass materials in a compact top-anchored panel. Do not invent names, friends or memory collections. The Friends scope is an empty foundation awaiting authentic shared data, not a working social backend. The user supplied an Apple Maps globe reference: deep blue oceans, teal land, subtle relief and a blue atmospheric rim. Use its cartographic feel rather than photographic realism. No sample memories or bottom navigation are displayed; required map attribution remains available.
 
-A progressive backdrop blur softens roughly the bottom 186px of the map, increasing toward the home indicator. Use graduated masks and blur strengths rather than a hard-edged blurred panel. This layer is decorative, passes pointer gestures through, and leaves attribution readable above it. It adds no bottom toolbar or other product controls.
+A progressive backdrop blur softens roughly the bottom 186px of the map, increasing toward the home indicator. Use graduated masks and blur strengths rather than a hard-edged blurred panel. This layer is decorative, passes pointer gestures through, and leaves attribution readable above it. The blur provides a soft backdrop for the separate plus pill and adds no bottom navigation.
 
-Scale the phone to fit the available viewport without surrounding UI or page scroll. Keep the status bar and home indicator pale against the dark map, with a subtle top wash for contrast. Honour reduced motion for the camera, selected segment and profile panel.
+A mirrored six-layer progressive blur covers the fixed top 76px, fading out at the switcher’s upper edge so controls stay sharp. The simulated system status bar uses a system/SF font stack at 17px/600, a 59px status region, refined signal/Wi-Fi/battery geometry and a 124×36px island. Allo remains the font for product controls and map labels. These proportions belong to the existing 390×844 browser phone study; they are not a claim of exact native chrome for a specified iPhone model.
+
+Scale the phone to fit the available viewport without surrounding UI or page scroll. Keep the status bar and home indicator pale against the dark map. Honour reduced motion for the camera, selected segment, profile panel and add-tray transition.
+
+## Add chooser — current design pass
+
+Use filled MingCute icons for product actions; simulated system status icons use their own refined iPhone-like geometry. Use a small horizontal pill with a centered filled MingCute plus icon. Match the switcher’s dark glass material, rounded edges and subtle highlights. Keep it separate from map attribution and the home indicator.
+
+On opening, lift and slightly scale the existing map UI into a rounded upper card, dimming it while a black chooser is revealed below. The physical phone frame stays fixed; the same map remains mounted and retains its geographic camera. The exposed area around the lifted card’s rounded corners must remain pure black; clip the map and its effects explicitly. A subtle 10%-white border follows the card’s lower edge. The supplied reference establishes this spatial relationship. Keep the transition interruptible and remove travel/scale animation under reduced motion.
+
+Present four full-width option rows inset 16px from the screen edges, with 44px corner radii that echo the lifted surface and 4px vertical gaps. Each row has a 5%-white fill at rest and 10% when selected. Do not add hover styling; feedback comes from taps, presses and dragging. Inside, use colored rounded icon pills, filled MingCute artwork and Allo Medium labels. **Photos, Note, Audio and Video are confirmed by the user.** The reference supplies the layout and opening motion; its Camera/Photo library/Link/Music labels are not the product choices. Selection has a visible highlight, but the individual creation screens are deliberately left for the next design pass. No invented media, placeholder editor or permission prompt is needed.
+
+The handle follows the card continuously: dragging up expands the choice area and grows the option rows; dragging down returns the map while its dimming and subtle blur ease off. The options desaturate and fade as they retreat. Keep 8px of visual separation above the 4px handle mark and 8px below, plus 4px between option rows. Release snaps to closed, standard or expanded based on position and recent velocity, with mild resistance above the maximum.
 
 ## Accessibility acceptance
 
@@ -53,6 +65,6 @@ Zoom must feel easy: deliberate wheel/trackpad swipes can move several zoom leve
 
 ## Contrast and road hierarchy
 
-Labels use opaque, high-contrast foregrounds and crisp opposing halos, with zero halo blur. Use pale text and dark halos at every zoom. Do not invert the label palette or interpolate text and halos into similar mid-tones. Geographic text has a readable minimum size, and the map backing canvas uses 2×–3× resolution with antialiasing. System chrome uses a subtle safe-area wash for contrast.
+Labels use opaque, high-contrast foregrounds and crisp opposing halos, with zero halo blur. Use pale text and dark halos at every zoom. Do not invert the label palette or interpolate text and halos into similar mid-tones. Geographic text has a readable minimum size, and the map backing canvas uses 2×–3× resolution with antialiasing. System chrome uses the graduated top blur and tint for contrast.
 
 Roads are geographic context, not navigation emphasis. No numbered highway shields, yellow motorway treatment or oversized trunk-road strokes. Keep roads in the same quiet neutral family; city/place labels and future personal memories have priority.
