@@ -87,5 +87,7 @@ For the current build, show the north-up globe, plain 3D map buildings and geogr
 
 | 2026-11-28 | Claude Code wired the STC miniature tap to the place view and built the entry page from the user's mockup (header, framed photo, time, inactive play control, annotation) | AI-assisted UI implementation. Nov 28 uses the team's authentic STC photo and the user's own annotation text. Other entries remain text-only mockup fixtures, and no audio exists yet. |
 | 2026-11-28 | Claude replaced Friends pin markers with plain circles and redesigned clusters as one same-size circle of miniature faces (pair, triangle, square, +N) that expands on tap | AI-assisted code and documentation. People remain labelled demo data. |
+| 2026-11-28 | Claude changed the timeline so All is a deactivated state: no All tick, tap/swipe activates a gold centre tick, tap again returns to All without losing the ruler position | AI-assisted code and documentation. |
+| 2026-11-28 | Claude made timeline ticks uniform with an active centre swell and balloon, a sole larger grey centre when deactivated, and stopped the camera moving on return to All | AI-assisted code and documentation. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.

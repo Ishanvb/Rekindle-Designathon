@@ -369,6 +369,10 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 
 **Verification boundary:** pure solar/geometry tests cover actual selected timestamps, seasons, 24-hour continuity, large jumps, reversals, reduced motion and twilight opacity. Combined browser checks remain separately recorded in SCOPE.
 
+## 2026-11-28 — All as a deactivated state
+
+**User direction:** All is the default, but it should not be a tick or a place on the ruler. The ruler rests with its centre tick deactivated and the label reading All. Tapping the timeline or starting to swipe activates the centre tick (it grows slightly and turns gold). Tapping again deactivates it and returns to All instead of snapping back to the start, so scroll progress is not lost. This supersedes "All is the rightmost endpoint / 4px white dot / tap returns to All". Follow-up the same day: returning to All must not move the map camera; ticks are uniform (no memory-count heights); when active they swell toward a large gold centre that balloons on activation, and when deactivated only the centre is slightly larger. The model still carries a trailing All stop internally; the ruler never scrolls onto it.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

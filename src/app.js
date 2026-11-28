@@ -267,6 +267,8 @@ function timelineCamera() {
 
 timeline = initTimeline($('#memory-timeline'), {
   onScrub({ date, phase }) {
+    // Returning to All keeps the current view: the dot updates, the camera stays.
+    if (date === null) timelineCameraPending = false;
     if (mapScope === 'personal') {
       // The final interval travels from today's noon to the latest recorded
       // sample, so returning to All never teleports the location dot.
@@ -277,12 +279,12 @@ timeline = initTimeline($('#memory-timeline'), {
     }
   },
   onChange(date) {
-    timelineCameraPending = true;
+    timelineCameraPending = date !== null;
     clearTimeout(restoreCameraTimer);
     memoryViewer.close();
     memoryLayer.setDate(date);
   },
-  onSettle: timelineCamera,
+  onSettle: date => { if (date !== null) timelineCamera(); },
 });
 timeline.setRange(locationHistory.startDate, locationHistory.endDate);
 for (const eventName of ['pointerdown', 'wheel', 'keydown', 'change']) {
