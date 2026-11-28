@@ -51,6 +51,7 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
     <div class="note-field">
       <div class="note-backdrop" aria-hidden="true"></div>
       <textarea class="note-editor" aria-label="Your note" placeholder="What do you want to remember?" maxlength="5000"
+        data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="note-mentions"></textarea>
       <div class="note-mentions" id="note-mentions" role="listbox" aria-label="Mention a friend" hidden></div>
     </div>
@@ -69,18 +70,45 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
 
   function renderBackdrop() {
     const text = field.value;
+    const mentions = findMentions(text, friends);
+    // The textarea's own selection is invisible; the backdrop draws it as rounded pills.
+    const selStart = field.selectionStart;
+    const selEnd = field.selectionEnd;
+    const selecting = document.activeElement === field && selEnd > selStart;
+    const cuts = new Set([0, text.length]);
+    for (const range of mentions) { cuts.add(range.start); cuts.add(range.end); }
+    if (selecting) { cuts.add(selStart); cuts.add(selEnd); }
+    const points = [...cuts].sort((a, b) => a - b);
     let html = '';
-    let cursor = 0;
-    for (const range of findMentions(text, friends)) {
-      html += escapeHTML(text.slice(cursor, range.start));
-      html += `<mark class="note-mention" style="color:${MENTION_COLOR}">${escapeHTML(text.slice(range.start, range.end))}</mark>`;
-      cursor = range.end;
+    for (let i = 0; i < points.length - 1; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      if (a === b) continue;
+      let piece = escapeHTML(text.slice(a, b));
+      if (mentions.some(range => a >= range.start && b <= range.end)) piece = `<mark class="note-mention" style="color:${MENTION_COLOR}">${piece}</mark>`;
+      if (selecting && a >= selStart && b <= selEnd) {
+        piece = `<span class="note-selection${a === selStart ? ' is-start' : ''}${b === selEnd ? ' is-end' : ''}">${piece}</span>`;
+      }
+      html += piece;
     }
     // A trailing newline needs a character after it to keep the backdrop's height in step.
-    html += `${escapeHTML(text.slice(cursor))}​`;
+    html += '\u200b';
     backdrop.innerHTML = html;
     backdrop.scrollTop = field.scrollTop;
   }
+
+  // Redraw the rounded selection whenever it changes (drag, shift-arrows, select all).
+  let selectionFrame = 0;
+  let lastSelection = '';
+  const onSelectionChange = () => {
+    if (selectionFrame) return;
+    selectionFrame = requestAnimationFrame(() => {
+      selectionFrame = 0;
+      const key = document.activeElement === field ? `${field.selectionStart}:${field.selectionEnd}` : '';
+      if (key !== lastSelection) { lastSelection = key; renderBackdrop(); }
+    });
+  };
+  document.addEventListener('selectionchange', onSelectionChange);
+  for (const type of ['select', 'pointermove', 'keyup', 'focus', 'blur']) field.addEventListener(type, onSelectionChange);
 
   function renderGauge() {
     const words = countWords(field.value);
