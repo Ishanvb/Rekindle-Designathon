@@ -49,3 +49,106 @@ test('street-zoom light follows the local sun but keeps roofs lit from above', a
   const raw = localLightPositionFor(sun, { latitude: 43.65, longitude: -79.38 }, { maxPolar: 180 });
   near(raw[2], 65, 3);
 });
+
+test('timeline sunlight visibly advances with scrub phase and retains seasonal latitude', async () => {
+  const { timelineSunPoint, TIMELINE_SUN_DEGREES_PER_STEP } = await import('../src/sun.js');
+  const now = new Date('2026-11-28T17:35:00Z');
+  const first = timelineSunPoint('2026-06-21', { now, phase: -1 });
+  const middle = timelineSunPoint(Date.parse('2026-06-21T12:00:00Z'), { now, phase: -.5 });
+  const wrap = n => ((n + 180) % 360 + 360) % 360 - 180;
+  near(wrap(middle.longitude - first.longitude), TIMELINE_SUN_DEGREES_PER_STEP / 2, .00001);
+  near(first.latitude, 23.44, .1);
+  const dayOne = timelineSunPoint('2026-11-27', { now });
+  const dayTwo = timelineSunPoint('2026-11-28', { now });
+  near(wrap(dayTwo.longitude - dayOne.longitude), 35, .00001);
+});
+
+test('All and malformed dates restore the actual sun; extreme phase stays finite', async () => {
+  const { timelineSunPoint } = await import('../src/sun.js');
+  const now = new Date('2026-11-28T17:35:00Z');
+  const actual = subsolarPoint(now);
+  for (const date of [null, undefined, 'not a date', '2026-02-30', NaN, Infinity]) {
+    assert.deepEqual(timelineSunPoint(date, { now, phase: -20 }), actual);
+  }
+  const extreme = timelineSunPoint('2026-06-21', { now, phase: 1e20 });
+  assert.ok(Number.isFinite(extreme.longitude) && extreme.longitude >= -180 && extreme.longitude < 180);
+  assert.ok(Math.abs(extreme.latitude) <= 23.5);
+});
+
+test('sun interpolation crosses the dateline without a full reversal and clamps progress', async () => {
+  const { interpolateSunPoint } = await import('../src/sun.js');
+  const from = { latitude: -20, longitude: 170 }, to = { latitude: 20, longitude: -170 };
+  assert.deepEqual(interpolateSunPoint(from, to, .5), { latitude: 0, longitude: -180 });
+  assert.deepEqual(interpolateSunPoint(from, to, -10), from);
+  assert.deepEqual(interpolateSunPoint(from, to, 10), to);
+  assert.deepEqual(interpolateSunPoint(from, to, NaN), from);
+});
+
+function sunlightHarness(zoom = 2) {
+  const handlers = new Map(), frames = new Map(), sources = new Map();
+  const container = { dataset: {} };
+  let nextFrame = 0, light = { color: '#fff', intensity: .4 }, writes = 0, lightWrites = 0;
+  const map = {
+    getContainer: () => container,
+    getZoom: () => zoom,
+    getCenter: () => ({ lat: 43.65, lng: -79.38 }),
+    getLight: () => light,
+    setLight: value => { light = value; lightWrites++; },
+    getSource: key => sources.get(key),
+    addSource: (key, value) => sources.set(key, { data: value.data, setData(data) { this.data = data; writes++; } }),
+    addLayer() {},
+    getStyle: () => ({ layers: [{ type: 'symbol', id: 'labels' }] }),
+    isStyleLoaded: () => true,
+    on: (event, handler) => handlers.set(event, handler),
+    off: (event, handler) => { if (handlers.get(event) === handler) handlers.delete(event); },
+  };
+  return {
+    map, container, handlers, frames,
+    options: { now: () => new Date('2026-11-28T17:35:00Z'),
+      requestFrame: callback => { frames.set(++nextFrame, callback); return nextFrame; },
+      cancelFrame: id => frames.delete(id), reducedMotion: () => false },
+    state: () => ({ light, writes, lightWrites }),
+    setZoom: value => { zoom = value; handlers.get('moveend')?.(); },
+    step(timestamp) { const callbacks = [...frames.values()]; frames.clear(); for (const callback of callbacks) callback(timestamp); },
+  };
+}
+
+test('street scrubbing only stores time; globe entry applies it and All resets the live sun', async () => {
+  const { installSunlight } = await import('../src/sun.js');
+  const h = sunlightHarness(15), sun = installSunlight(h.map, h.options);
+  try {
+    const baseline = h.state();
+    sun.setTimelineTime('2026-06-21', { phase: -3, animate: false });
+    sun.setTimelineTime('2026-06-22', { phase: -2.8, animate: false });
+    assert.equal(h.state().writes, baseline.writes);
+    assert.equal(h.state().lightWrites, baseline.lightWrites);
+    assert.equal(h.frames.size, 0);
+    h.setZoom(2);
+    assert.equal(h.container.dataset.sunlightMode, 'timeline');
+    assert.ok(h.state().writes > baseline.writes);
+    sun.setTimelineTime(null, { animate: false });
+    const actual = subsolarPoint(h.options.now());
+    near(Number(h.container.dataset.sunLongitude), actual.longitude, .01);
+    assert.equal(h.container.dataset.sunlightMode, 'live');
+  } finally { sun.destroy(); }
+  assert.equal(h.handlers.size, 0);
+  assert.equal(h.frames.size, 0);
+});
+
+test('sun step animations finish, reverse without queuing, and tear down cleanly', async () => {
+  const { installSunlight } = await import('../src/sun.js');
+  const h = sunlightHarness(), sun = installSunlight(h.map, h.options);
+  try {
+    sun.setTimelineTime('2026-06-21', { phase: -1 });
+    assert.equal(h.frames.size, 1);
+    h.step(0); h.step(200);
+    sun.setTimelineTime('2026-06-20', { phase: -2 });
+    assert.equal(h.frames.size, 1);
+    h.step(201); h.step(500); h.step(700);
+    assert.equal(h.frames.size, 0);
+    sun.setTimelineTime(null);
+    assert.equal(h.frames.size, 1);
+  } finally { sun.destroy(); }
+  assert.equal(h.frames.size, 0);
+  assert.equal(h.handlers.size, 0);
+});

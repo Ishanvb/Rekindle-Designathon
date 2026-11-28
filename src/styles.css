@@ -16,7 +16,7 @@ svg{display:block;pointer-events:none}
 .phone:after{content:"";position:absolute;inset:6px;border:1px solid #33382e;border-radius:59px;box-shadow:inset 0 0 0 4px #10130f;pointer-events:none}
 .hardware{position:absolute;background:linear-gradient(90deg,#5f665b,#9ea694 50%,#59634f);border:1px solid #747c68;border-radius:2px;width:4px;z-index:-1}
 .mute{left:-3px;top:112px;height:29px}.volume-up{left:-3px;top:166px;height:58px}.volume-down{left:-3px;top:238px;height:58px}.power{right:-3px;top:184px;height:91px}
-.screen{position:relative;isolation:isolate;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+.screen{position:relative;isolation:isolate;width:390px;height:844px;border-radius:52px;overflow:clip;background:#000;user-select:none;-webkit-user-select:none}
 .map-surface{position:absolute;inset:0;border-radius:var(--creation-radius,52px);clip-path:inset(0 round var(--creation-radius,52px));overflow:hidden;isolation:isolate;background:#20262b;transform:translateY(calc(-1 * var(--creation-lift,0px))) scale(var(--creation-scale,1));transform-origin:50% 0;transition:transform .55s var(--ease),border-radius .55s var(--ease),clip-path .55s var(--ease)}
 .map-surface:before{content:"";position:absolute;inset:0;z-index:9;border:1px solid rgba(255,255,255,.1);border-radius:inherit;mask-image:linear-gradient(to bottom,transparent 55%,#000 85%);-webkit-mask-image:linear-gradient(to bottom,transparent 55%,#000 85%);opacity:var(--creation-progress,0);pointer-events:none;transition:opacity .55s var(--ease)}
 .map-surface:after{content:"";position:absolute;inset:0;z-index:8;background:#000;opacity:var(--creation-dim,0);backdrop-filter:blur(var(--creation-blur,0px));-webkit-backdrop-filter:blur(var(--creation-blur,0px));pointer-events:none;transition:opacity .55s var(--ease),backdrop-filter .55s var(--ease)}
@@ -32,7 +32,7 @@ svg{display:block;pointer-events:none}
    The whole treatment is decorative: pan, pinch and wheel pass through it. */
 .bottom-blur{position:absolute;inset:auto 0 0;height:186px;z-index:1;pointer-events:none}
 .bottom-blur>span{position:absolute;inset:0;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end));-webkit-mask-image:linear-gradient(to bottom,transparent var(--start),#000 var(--end))}
-.bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent,#10151c33 45%,#0a0e15b3)}
+.bottom-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent,#080b124a 24%,#080b12d9 72%,#080b12f2)}
 /* Subtle liquid glass: dark translucent body, a faint sheen from the top-left,
    a soft gradient rim (::before) and gentle inner edge light. Keep highlights low. */
 .glass{background:radial-gradient(120% 90% at 30% -15%,#ffffff12,transparent 58%),var(--glass);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:0;box-shadow:inset 0 1px .5px #ffffff2e,inset 0 -1px .5px #ffffff0f,0 8px 24px -6px #0007,0 2px 6px #0004}
@@ -132,7 +132,7 @@ svg{display:block;pointer-events:none}
 .icon-user{--icon:url('../assets/icons/mingcute/user-3-fill.svg')}
 .icon-edit{--icon:url('../assets/icons/mingcute/pencil-fill.svg')}
 .icon-camera{--icon:url('../assets/icons/mingcute/camera-fill.svg')}
-.add-button{position:absolute;z-index:5;bottom:74px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:100px;height:52px;border-radius:28px;color:#f6f8fa;transition:background .2s,box-shadow .2s}
+.add-button{position:absolute;z-index:5;bottom:74px;right:22px;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;color:#f6f8fa;transition:background .2s,box-shadow .2s}
 .add-button .icon{width:27px;height:27px}
 .add-dismiss{position:absolute;inset:0;z-index:2;background:none}
 .add-tray{position:absolute;z-index:3;left:16px;right:16px;top:var(--creation-tray-top,864px);bottom:36px;visibility:hidden;opacity:0;transition:top .55s var(--ease),opacity .2s,visibility 0s .55s}

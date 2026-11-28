@@ -193,30 +193,11 @@ export function createPlaceView(screen, map) {
     restore = null;
   }
 
-  // Make the photo tiles of places with entries tappable. Tiles are seeded
-  // asynchronously, so watch the map for them rather than editing memory-layer.js.
-  function linkTiles() {
-    for (const place of PLACES) {
-      if (!PLACE_ENTRIES[place.id]) continue;
-      const tile = tileFor(place.id);
-      if (!tile || tile.classList.contains('place-tile-link')) continue;
-      tile.classList.add('place-tile-link');
-      tile.setAttribute('role', 'button');
-      tile.tabIndex = 0;
-      tile.setAttribute('aria-label', `Open ${place.name}`);
-      const activate = event => {
-        event.stopPropagation();
-        if (!current && screen.dataset.mapScope === 'personal') open(place);
-      };
-      tile.addEventListener('click', activate);
-      tile.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(event); }
-      });
-      if (current?.id === place.id) setActiveTile(tile);
-    }
-  }
-  new MutationObserver(linkTiles).observe(map.getContainer(), { childList: true, subtree: true });
-  linkTiles();
+  // Tiles are seeded asynchronously: if a place is already open (e.g. the
+  // ?screen=place preview), enlarge its tile once memory-layer.js mounts it.
+  new MutationObserver(() => {
+    if (current && !activeTile?.isConnected) setActiveTile(tileFor(current.id));
+  }).observe(map.getContainer(), { childList: true, subtree: true });
 
   back.addEventListener('click', close);
   document.addEventListener('keydown', event => {
@@ -244,6 +225,16 @@ export function createPlaceView(screen, map) {
   return {
     open,
     close,
+    /**
+     * Tile tap hook for memory-layer.js's onSelect: a team tile at a place with
+     * entries opens the place view (on My Map) instead of the memory viewer.
+     */
+    selectMemory(memory) {
+      const place = PLACES.find(item => item.id === memory?.placeId);
+      if (!place || !PLACE_ENTRIES[place.id] || screen.dataset.mapScope !== 'personal') return false;
+      if (!current) open(place);
+      return true;
+    },
     get isOpen() { return Boolean(current); },
   };
 }

@@ -1,7 +1,7 @@
 // Visited places as miniature buildings on the map (CLAUDE.md §7). Each place is a camera-facing
 // billboard anchored at its base; below CITY_STACK_ZOOM a city's places gather into one stack.
 import { Marker, LngLatBounds } from '../assets/vendor/maplibre-gl.mjs';
-import { CITIES, PLACES, renderFor } from './places.js';
+import { CITIES, PLACES as ALL_PLACES, PLACEHOLDER_RENDER, RENDER_SIZE, renderAlt } from './places.js';
 import { escapeHTML } from './model.js';
 import { installVisitedFootprints, metresPerPixel } from './footprints.js';
 
@@ -25,24 +25,44 @@ export function placeMiniatureSize(zoom, latitude, footprintMetres) {
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function image({ src, srcset }, alt, className) {
-  return `<img class="${className}" src="${escapeHTML(src)}"${srcset ? ` srcset="${escapeHTML(srcset)}"` : ''} alt="${escapeHTML(alt)}" draggable="false" decoding="async">`;
+/**
+ * A place's pre-generated render (place.render). If it is missing or fails to load,
+ * the neutral placeholder takes its place, so a broken image never shows.
+ */
+export function renderImage(place, className, { alt = renderAlt(place) } = {}) {
+  const img = document.createElement('img');
+  img.className = className;
+  img.width = img.height = RENDER_SIZE;
+  img.alt = alt;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.draggable = false;
+  img.addEventListener('error', () => {
+    if (img.dataset.fallback) return;
+    img.dataset.fallback = 'placeholder';
+    img.closest('.mini')?.classList.add('mini-placeholder');
+    img.src = new URL(`../${PLACEHOLDER_RENDER}`, import.meta.url).href;
+  });
+  img.src = new URL(`../${place.render || PLACEHOLDER_RENDER}`, import.meta.url).href;
+  return img;
 }
 
 export async function createPlaceMarkers(map, { onSelect } = {}) {
+  // Only places with a committed AI render (provenance in the manifest) get a marker and
+  // replace their grey box; until renders exist the map shows no building icons.
   const manifest = await fetch(new URL('../assets/renders/manifest.json', import.meta.url)).then(r => (r.ok ? r.json() : {}), () => ({}));
+  const PLACES = ALL_PLACES.filter(place => manifest[place.id]?.render?.path === place.render);
   const container = map.getContainer();
   const markers = [];
   const placeElements = [];
   const footprints = installVisitedFootprints(map, PLACES);
 
   for (const place of PLACES) {
-    const render = renderFor(manifest, place.id);
     const element = document.createElement('button');
     element.type = 'button';
-    element.className = `mini${render.placeholder ? ' mini-placeholder' : ''}${place.hero ? ' mini-hero' : ''}`;
+    element.className = `mini${place.hero ? ' mini-hero' : ''}`;
     element.setAttribute('aria-label', `${place.name}, ${place.category}`);
-    element.innerHTML = image(render, '', 'mini-render');
+    element.append(renderImage(place, 'mini-render'));
     element.addEventListener('click', event => {
       event.stopPropagation();
       if (onSelect) onSelect(place);
@@ -62,9 +82,9 @@ export async function createPlaceMarkers(map, { onSelect } = {}) {
     element.type = 'button';
     element.className = 'city-stack';
     element.setAttribute('aria-label', `${city.name}: ${places.length} places. Zoom in`);
-    element.innerHTML = `<span class="city-stack-renders">${ordered.slice(0, 3).reverse()
-      .map(p => image(renderFor(manifest, p.id), '', 'city-stack-render')).join('')}</span>
+    element.innerHTML = `<span class="city-stack-renders"></span>
       <span class="city-stack-label">${escapeHTML(city.name)}<span class="city-stack-count">${places.length}</span></span>`;
+    element.querySelector('.city-stack-renders').append(...ordered.slice(0, 3).reverse().map(p => renderImage(p, 'city-stack-render')));
     element.addEventListener('click', event => {
       event.stopPropagation();
       const bounds = new LngLatBounds();

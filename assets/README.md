@@ -47,3 +47,9 @@ Authentic team photos and videos from the user's "Rekindle Prop Photos" upload, 
 | `77-mutual-street/dinner.jpg` | `77 Mutual Street.JPG` | Not yet a place in `src/places.js` or CLAUDE.md §5 |
 
 `Rekindle Designathon JAM.jpg` (an isometric-city design reference, likely third-party artwork) stays in `work/originals/` and is not published.
+
+### AI-generated renders (`renders/<place-id>.webp`)
+
+Each place's miniature is **AI-generated ahead of time** by `npm run render` (`scripts/render.mjs`) and committed; the site only loads these static files and never calls an AI API. Generation uses OpenAI's image edit endpoint (`gpt-image-2.5-sunburst`, transparent WebP, compression 80) with one shared, versioned prompt template (isometric 3/4 view, matte hand-built miniature in soft pastel colours with smooth Blender-like shading, small square base, soft studio light). Inputs: the place's reference photo `work/sources/<id>.jpg` (gitignored, never committed; exterior shots only, no people, because the photo is uploaded to OpenAI), plus the approved hero render as a style reference once it exists. Well-known landmarks may be generated from their text details alone.
+
+`renders/manifest.json` → `<id>.render` is the provenance record for each file: source image, style reference, prompt template version, model, size, bytes, timestamp and whether it is the approved style reference. Missing or failed renders fall back to `renders/placeholder.svg`.

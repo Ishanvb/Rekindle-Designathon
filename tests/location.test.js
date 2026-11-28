@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locationStatus, formatUpdated, statusLabel, distanceMeters, formatDistance, initials, LIVE_WINDOW_MS, directionsUrl, prefersAppleMaps, clusterPoints } from '../src/location-model.js';
+import { locationStatus, formatUpdated, statusLabel, distanceMeters, formatDistance, initials, LIVE_WINDOW_MS, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview } from '../src/location-model.js';
 
 const now = Date.UTC(2026, 10, 28, 17, 0);
 
@@ -57,4 +57,13 @@ test('nearby icons collapse into one cluster; distant ones stay separate', () =>
   assert.deepEqual(clusterPoints(points, 46), [['a', 'b', 'd'], ['c']]);
   assert.deepEqual(clusterPoints(points, 10), [['a'], ['b'], ['c'], ['d']]);
   assert.deepEqual(clusterPoints([], 46), []);
+});
+
+test('cluster rows retain everyone and overflow counts only unpictured people', () => {
+  const three = ['a', 'b', 'c'];
+  assert.deepEqual(clusterPreview(three), { visible: three, overflow: [] });
+  const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  assert.deepEqual(clusterPreview(eight), { visible: ['a', 'b', 'c', 'd'], overflow: ['e', 'f', 'g', 'h'] });
+  assert.deepEqual(clusterPreview([]), { visible: [], overflow: [] });
+  assert.deepEqual(eight, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
 });

@@ -2,7 +2,6 @@ import { Map, AttributionControl, setWorkerUrl } from '../assets/vendor/maplibre
 import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
 import { installSunlight } from './sun.js';
 import { installAutoTilt, viewForZoom } from './tilt.js';
-import { installCityDetails } from './city.js';
 
 setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
@@ -38,11 +37,9 @@ export function createMemoryMap(container) {
   attribution.classList.remove('maplibregl-compact-show');
   attribution.removeAttribute('open');
   // Atmosphere glow and night shade follow the real sun.
-  const stopSunlight = installSunlight(map);
+  const sunlight = installSunlight(map);
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
-  // Static street details; animated trees and miniature building markers are removed.
-  const stopCityDetails = installCityDetails(map);
   // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
   // an explicit target so a deliberate swipe can traverse several levels smoothly.
   map.scrollZoom.disable();
@@ -117,6 +114,7 @@ export function createMemoryMap(container) {
       map.stop();
       map.flyTo(options);
     },
-    destroy() { stopSunlight(); stopAutoTilt(); stopCityDetails(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+    setTimelineTime: (date, options) => sunlight.setTimelineTime(date, options),
+    destroy() { sunlight.destroy(); stopAutoTilt(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
   };
 }

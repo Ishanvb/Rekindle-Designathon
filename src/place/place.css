@@ -3,7 +3,9 @@
 .screen[data-view="place"] .map-switcher,
 .screen[data-view="place"] .profile-button,
 .screen[data-view="place"] .add-button,
-.screen[data-view="place"] .bottom-blur{display:none}
+.screen[data-view="place"] .bottom-blur,
+.screen[data-view="place"] .memory-timeline,
+.screen[data-view="place"] .memory-viewer{display:none}
 
 .place-sheet{position:absolute;z-index:4;left:8px;right:8px;top:416px;bottom:8px;display:flex;flex-direction:column;padding:0 16px;border-radius:38px;background:linear-gradient(#ffffff09,transparent 120px),#101317f5;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff0b,0 -10px 36px #0008;overflow:hidden}
 
@@ -35,11 +37,10 @@
    eases the camera over the same .56s). Reduced motion removes both. */
 .place-sheet{transition:transform .56s var(--ease)}
 .place-sheet--down{transform:translateY(calc(100% + 12px))}
-/* Scale the tile inside the marker: MapLibre positions the marker element with
-   its own transform, which a scale on that element would also multiply. */
-.placed-memory-pin.place-tile-link{pointer-events:auto!important;cursor:pointer}
-.placed-memory-pin.place-tile-link>.media-tile{scale:1;transition:scale .56s var(--ease)}
+/* Grow the tile inside the marker (memory-layer.js: button > .memory-pin-motion >
+   .media-tile). MapLibre positions the marker button with its own transform,
+   which a scale on that element would also multiply. */
+.placed-memory-pin .media-tile{transition:scale .56s var(--ease)}
 .placed-memory-pin.place-tile-active{z-index:3}
-.placed-memory-pin.place-tile-active>.media-tile{scale:2.4}
-.placed-memory-pin.place-tile-link:focus-visible{outline:2px solid #b5d9f8;outline-offset:6px;border-radius:14px}
-@media(prefers-reduced-motion:reduce){.place-sheet,.placed-memory-pin.place-tile-link>.media-tile{transition:none}}
+.placed-memory-pin.place-tile-active .media-tile{scale:2.4}
+@media(prefers-reduced-motion:reduce){.place-sheet,.placed-memory-pin .media-tile{transition:none}}

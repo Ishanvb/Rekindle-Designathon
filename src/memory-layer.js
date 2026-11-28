@@ -43,7 +43,7 @@ export function createMediaTile(memory, { size = 56 } = {}) {
 }
 
 /** Session-only memories. The map owns position; a child tile owns visual motion. */
-export function createMemoryLayer({ getMapController, screen }) {
+export function createMemoryLayer({ getMapController, screen, onSelect }) {
   const records = [];
   const recordIds = new Set();
   const ownedBlobURLs = new Set();
@@ -51,15 +51,32 @@ export function createMemoryLayer({ getMapController, screen }) {
   let draft = null;
   let draftLabel = null;
   let destroyed = false;
+  let selectedDate = null;
+  let interactive = true;
   let resolveDestroyed;
   const destroyedSignal = new Promise(resolve => { resolveDestroyed = resolve; });
   const mapContainer = screen.querySelector('#map');
 
   function syncScope() {
     const scope = screen.dataset.mapScope || 'personal';
-    for (const record of records) record.element.hidden = record.scope !== scope;
+    for (const record of records) {
+      const visible = record.scope === scope && (!selectedDate || record.memory.experienceDate === selectedDate);
+      record.element.inert = !visible || !interactive;
+      if (record.visible === visible) continue;
+      record.visible = visible;
+      record.element.setAttribute('aria-hidden', String(!visible));
+      record.element.dataset.visible = String(visible);
+    }
   }
   mapContainer?.addEventListener('map-scope-change', syncScope);
+
+  function setDate(date) {
+    selectedDate = date || null;
+    syncScope();
+  }
+  function setInteractive(value) { interactive = Boolean(value); syncScope(); }
+
+  const getMemories = () => records.map(record => record.memory);
 
   function clearDraft() {
     draft?.remove();
@@ -115,15 +132,23 @@ export function createMemoryLayer({ getMapController, screen }) {
     if (![longitude, latitude].every(Number.isFinite) || Math.abs(latitude) > 90) {
       throw new TypeError('A memory needs a valid geographic location.');
     }
-    const element = document.createElement('div');
+    const element = document.createElement('button');
+    element.type = 'button';
     element.className = 'placed-memory-pin';
-    element.hidden = (memory.scope || 'personal') !== (screen.dataset.mapScope || 'personal');
+    element.dataset.memoryType = memory.type;
+    element.dataset.experienceDate = memory.experienceDate || '';
     if (memory.id) element.dataset.memoryId = memory.id;
-    element.setAttribute('role', 'img');
     const label = `${memory.type === 'photo' ? 'Photo' : memory.type[0].toUpperCase() + memory.type.slice(1)} memory`;
     element.setAttribute('aria-label', `${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
+    element.addEventListener('click', event => {
+      event.stopPropagation();
+      if (element.dataset.visible === 'true') onSelect?.(memory, element);
+    });
     if (hidden) element.style.visibility = 'hidden';
-    element.append(createMediaTile(memory));
+    const motion = document.createElement('span');
+    motion.className = 'memory-pin-motion';
+    motion.append(createMediaTile(memory));
+    element.append(motion);
     const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
       .setLngLat([longitude, latitude]).addTo(controller.map);
     const record = { memory, element, marker, scope: memory.scope || 'personal' };
@@ -296,5 +321,5 @@ export function createMemoryLayer({ getMapController, screen }) {
     ownedBlobURLs.clear();
   }
 
-  return { seed, showDraft, updateDraftLocation, clearDraft, place, destroy };
+  return { seed, setDate, setInteractive, getMemories, showDraft, updateDraftLocation, clearDraft, place, destroy };
 }

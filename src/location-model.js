@@ -82,3 +82,9 @@ export function clusterPoints(points, radius) {
   }
   return groups.map(group => group.ids);
 }
+
+/** A compact row keeps people recognizable and counts only those not pictured. */
+export function clusterPreview(members, limit = 4) {
+  const count = Math.max(1, Math.floor(limit));
+  return { visible: members.slice(0, count), overflow: members.slice(count) };
+}

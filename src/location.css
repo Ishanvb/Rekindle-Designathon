@@ -1,44 +1,46 @@
-/* Live location sharing: avatar markers, tap callout and the bottom sheet. */
+/* People remain exclusive to Friends. The personal map gets a demo blue dot. */
+.screen:not([data-map-scope="friends"]) .location-sheet{display:none}
 
-/* People belong to Friends, including their clusters and any open detail sheet. */
-.screen:not([data-map-scope="friends"]) :is(.loc-marker,.loc-cluster,.location-sheet){display:none}
-
-/* ----- Markers ----- */
+/* MapLibre owns each marker's outer transform. Scope and cluster motion always
+   run on children so dragging the globe never fights a spring animation. */
+.loc-marker,.loc-cluster{visibility:hidden;pointer-events:none;transition:visibility 0s .24s}
+.loc-marker.scope-visible,.loc-cluster.scope-visible{visibility:visible;pointer-events:auto;transition:visibility 0s}
 .loc-marker{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .loc-marker:focus-visible{outline:none}
-.loc-marker:focus-visible .loc-avatar{outline:2px solid #b5d9f8;outline-offset:3px}
-.loc-pin{position:relative;display:flex;flex-direction:column;align-items:center}
-/* White-ringed avatar with a small tail pointing at the exact spot. */
-.loc-avatar{position:relative;z-index:1;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--tint);border:3px solid #f4f6f8;box-shadow:0 4px 12px #0007,0 1px 3px #0005;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.3px}
+.loc-marker:focus-visible .loc-avatar{outline:2px solid #d7eaff;outline-offset:4px}
+.loc-pin{position:relative;width:48px;height:53px;display:flex;justify-content:center;opacity:0;transform:translateY(9px) scale(.65);transform-origin:50% 100%;transition:transform .3s var(--ease),opacity .2s;filter:drop-shadow(0 4px 7px #0007)}
+.loc-marker.scope-visible .loc-pin{opacity:1;transform:translateY(0) scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.loc-pin-outline{position:absolute;inset:0;width:48px;height:53px;overflow:visible}
+.loc-pin-outline path{fill:color-mix(in srgb,var(--tint) 19%,#151b24);stroke:var(--tint);stroke-width:2.5;stroke-linejoin:round}
+.loc-avatar{position:absolute;top:5px;left:6px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:color-mix(in srgb,var(--tint) 19%,#151b24);color:color-mix(in srgb,var(--tint) 70%,#fff)}
 .loc-avatar img{width:100%;height:100%;object-fit:cover}
-.loc-avatar .icon{width:22px;height:22px}
-.loc-pin:after{content:"";width:10px;height:10px;margin-top:-6px;background:#f4f6f8;clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 2px #0005)}
-.loc-marker.is-self .loc-avatar{border-color:#5aa2ff;background:#2a3a52;color:#dce9ff}
-.loc-marker.is-self .loc-pin:after{background:#5aa2ff}
-.loc-marker.selected .loc-pin{transform:scale(1.12)}
-/* Paused (not sharing): last known spot, greyed out. */
-.loc-marker[data-status="paused"] .loc-avatar{filter:grayscale(1) brightness(.75);border-color:#9aa3ab}
-.loc-marker[data-status="paused"] .loc-pin:after{background:#9aa3ab}
-/* Subtle pulse while live. */
-.loc-pulse{position:absolute;top:0;left:50%;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:var(--tint);opacity:0;pointer-events:none}
-.loc-marker[data-status="live"] .loc-pulse{animation:loc-pulse 2.4s ease-out infinite}
-@keyframes loc-pulse{0%{transform:scale(1);opacity:.45}80%,100%{transform:scale(1.9);opacity:0}}
-
-/* Collapsed into a cluster: shrink toward the cluster point; un-collapsing flies back out. */
-.loc-pin{transition:transform .38s var(--ease),opacity .28s}
+.loc-avatar .icon{width:23px;height:23px}
+.loc-marker.scope-visible.selected .loc-pin{transform:translateY(-2px) scale(1.09)}
+.loc-marker[data-status="paused"] .loc-pin{filter:saturate(.5) brightness(.8) drop-shadow(0 4px 7px #0007)}
 .loc-marker.clustered{pointer-events:none}
-.loc-marker.clustered .loc-pin{transform:translate(var(--cx,0),var(--cy,0)) scale(.35);opacity:0}
+.loc-marker.scope-visible.clustered .loc-pin{transform:translate(var(--cx,0),var(--cy,0)) scale(.4);opacity:0}
 .loc-marker.clustered .loc-callout{display:none}
-/* Cluster: one white-ringed circle with how many people it holds. */
-.loc-cluster{display:flex;flex-direction:column;align-items:center;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.loc-cluster:focus-visible{outline:none}
-.loc-cluster:focus-visible .loc-cluster-pin{outline:2px solid #b5d9f8;outline-offset:3px}
-.loc-cluster-pin{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#262c33;border:3px solid #f4f6f8;box-shadow:0 4px 12px #0007,0 1px 3px #0005;animation:loc-cluster-in .32s var(--ease)}
-.loc-cluster-pin:after{content:"";position:absolute;bottom:-9px;left:50%;width:10px;height:10px;margin-left:-5px;background:#f4f6f8;clip-path:polygon(0 0,100% 0,50% 100%)}
-.loc-cluster-count{font-size:16px;font-weight:600;color:#f4f6f8;letter-spacing:-.3px}
-.loc-cluster[data-live="true"] .loc-cluster-pin:before{content:"";position:absolute;inset:-3px;border-radius:50%;background:#4cd486;opacity:0;animation:loc-pulse 2.4s ease-out infinite;z-index:-1}
-.loc-cluster:active .loc-cluster-pin{scale:.94}
-@keyframes loc-cluster-in{from{transform:scale(.6);opacity:0}}
+
+/* Cluster capsules preserve individual identity; tapping any face opens it. */
+.loc-cluster{display:flex;align-items:center;padding:0;background:none;border:0;-webkit-tap-highlight-color:transparent}
+.loc-cluster-pin{position:relative;display:flex;align-items:center;gap:3px;padding:5px;border-radius:30px;background:#171c24f5;box-shadow:inset 0 1px 0 #ffffff20,inset 0 0 0 1px #ffffff17,0 6px 14px #0006;opacity:0;transform:translateY(9px) scale(.65);transform-origin:50% 100%;transition:transform .26s var(--ease),opacity .2s}
+.loc-cluster.scope-visible .loc-cluster-pin{opacity:1;transform:translateY(0) scale(1);transition:transform .48s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.loc-cluster-person,.loc-cluster-more{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:50%;overflow:hidden;border:2.5px solid var(--tint,#b7c0ca);background:color-mix(in srgb,var(--tint,#b7c0ca) 19%,#151b24);color:color-mix(in srgb,var(--tint,#b7c0ca) 70%,#fff);transition:scale .16s var(--ease)}
+.loc-cluster-person .icon{width:23px;height:23px}
+.loc-cluster-person img{width:100%;height:100%;object-fit:cover}
+.loc-cluster-more{border-color:#ffffff14;background:#ffffff0a;color:#e8edf3;font-size:14px;font-variant-numeric:tabular-nums}
+.loc-cluster-person:active,.loc-cluster-more:active{scale:.9}
+.loc-cluster-person:focus-visible,.loc-cluster-more:focus-visible{outline:2px solid #d7eaff;outline-offset:2px}
+
+/* Familiar location dot, using the fixed public demo location, never GPS. */
+.loc-self-dot{width:22px;height:22px;pointer-events:none;visibility:hidden;transition:visibility 0s .2s}
+.loc-self-dot.scope-visible{visibility:visible;transition:visibility 0s}
+.loc-self-core{position:absolute;inset:2px;border:3px solid #fff;border-radius:50%;background:#1687ff;box-shadow:0 1px 6px #0005,0 0 0 1px #137ee322;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s cubic-bezier(.2,1.5,.4,1)}
+.loc-self-dot.scope-visible .loc-self-core{opacity:1;transform:scale(1)}
+.loc-self-ripple{position:absolute;inset:0;border-radius:50%;background:#268fff55;opacity:0;animation:loc-self-ripple 2.8s ease-out infinite;animation-play-state:paused}
+.loc-self-dot.scope-visible .loc-self-ripple{animation-play-state:running}
+@keyframes loc-self-ripple{0%{transform:scale(.8);opacity:.5}75%,100%{transform:scale(2.6);opacity:0}}
+.screen[data-map-scope="friends"] .loc-self-ripple{display:none}
 
 /* Tap callout above the marker. */
 .loc-callout{position:absolute;bottom:calc(100% + 8px);left:50%;display:flex;align-items:center;gap:7px;padding:6px 11px 6px 9px;border-radius:14px;background:#14181dee;box-shadow:0 6px 18px #0007,inset 0 0 0 1px #ffffff14;white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,4px) scale(.94);transition:opacity .18s,visibility 0s .2s,transform .25s var(--ease);pointer-events:none}
@@ -57,7 +59,7 @@
 .location-grabber{display:flex;justify-content:center;width:100%;padding:4px 0 10px;background:none;cursor:grab;touch-action:none}
 .location-grabber>span{width:38px;height:5px;border-radius:3px;background:#ffffff38}
 .loc-head{display:flex;align-items:center;gap:12px;padding:0 2px}
-.loc-head-avatar{flex-shrink:0;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--tint);color:#fff;font-size:17px;font-weight:600;box-shadow:inset 0 0 0 1px #ffffff26}
+.loc-head-avatar{flex-shrink:0;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:color-mix(in srgb,var(--tint) 19%,#151b24);color:color-mix(in srgb,var(--tint) 70%,#fff);font-size:17px;font-weight:600;border:2px solid var(--tint);box-shadow:inset 0 1px 0 #ffffff15}
 .loc-head-avatar img{width:100%;height:100%;object-fit:cover}
 .loc-head-avatar .icon{width:24px;height:24px}
 .loc-head-avatar[data-status="paused"]{filter:grayscale(1) brightness(.8)}
@@ -87,3 +89,15 @@
 .loc-switch>span{position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0004;transition:transform .25s var(--ease)}
 .loc-switch[aria-checked="true"]{background:#34c467}
 .loc-switch[aria-checked="true"]>span{transform:translateX(20px)}
+
+.loc-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 12px}
+.loc-group-head h2{margin:0;font-size:17px;font-weight:500}
+.loc-group-list{display:grid;gap:4px;max-height:280px;overflow-y:auto;overscroll-behavior:contain}
+.loc-group-person{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:7px 12px 7px 8px;background:#ffffff08;border-radius:22px}
+.loc-group-person .loc-head-avatar{width:40px;height:40px}
+.loc-group-person .loc-demo-tag{margin-left:auto}
+@media(prefers-reduced-motion:reduce){
+  .loc-pin,.loc-cluster-pin,.loc-self-core{transform:none!important;transition:none!important}
+  .loc-marker,.loc-cluster,.loc-self-dot{transition:none!important}
+  .loc-self-ripple{animation:none!important}
+}
