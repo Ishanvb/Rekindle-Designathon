@@ -73,7 +73,42 @@
 }
 
 .composer-note-body .note-editor::placeholder { color: #77777e; }
-.composer-note-body .note-editor::selection { background: rgb(10 132 255 / 35%); color: transparent; }
+.composer-note-body .note-editor::selection { background: transparent; color: transparent; }
+
+/* Selected text: a rounded light-blue pill per line (like iOS Notes), drawn in the
+   backdrop, with thin handles + dots at the start and end of the selection. */
+.note-selection {
+  position: relative;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 10px;
+  background: #a6dcf7;
+  color: #111114;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.note-selection.is-start::before,
+.note-selection.is-end::after {
+  content: "";
+  position: absolute;
+  width: 2px;
+  height: 1.35em;
+  background: #f5f5f7;
+  border-radius: 1px;
+}
+.note-selection.is-start::before { left: 2px; top: -1px; }
+.note-selection.is-end::after { right: 2px; bottom: -1px; }
+.note-selection.is-start::after,
+.note-selection.is-end::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f5f5f7;
+}
+.note-selection.is-start::after { left: -0.5px; top: -6px; }
+.note-selection.is-end::before { right: -0.5px; bottom: -6px; }
 
 .note-mention {
   background: none;
@@ -140,3 +175,7 @@
   .note-gauge__fill { transition: none; }
   .note-mentions { animation: none; }
 }
+
+/* The word-limit gauge line down the left edge is removed (user, 2026-11-28); the
+   250-word limit itself still applies via WORD_LIMIT. */
+.note-gauge { display: none; }
