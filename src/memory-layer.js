@@ -123,43 +123,102 @@ export function createMemoryLayer({ getMapController, screen }) {
     screen.append(flight);
     const currentDraft = draft;
     if (currentDraft) currentDraft.style.visibility = 'hidden';
+    const originalVisibility = originElement?.style.visibility;
+    if (originElement) originElement.style.visibility = 'hidden';
 
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reducedMotion ? 160 : 2400;
     const deltaX = target.x - start.x;
     const deltaY = target.y - start.y;
+    // The pause is centered on the phone display, independent of the split-map
+    // viewport. The landing target still comes from the real geographic marker.
+    const centerX = screen.clientWidth / 2 - start.x;
+    const centerY = screen.clientHeight / 2 - start.y;
     const finalScale = target.width / 56 || 1;
     const startScale = Math.max(1, Math.min(2.1, Math.min(start.width, start.height) / 56));
-    const flightTransform = (x, y, size, turn = 0, tilt = 0) =>
-      `perspective(650px) translate3d(${x}px,${y}px,0) rotateY(${turn}deg) rotateZ(${tilt}deg) scale(${size})`;
+    const nearScale = Math.min(3.3, screen.clientWidth * .48 / 56);
+    const flightTransform = (x, y, size, turn = 0, tilt = 0, pitch = 0) =>
+      `perspective(850px) translate3d(${x}px,${y}px,0) rotateY(${turn}deg) rotateX(${pitch}deg) rotateZ(${tilt}deg) scale(${size})`;
+    const softEase = 'cubic-bezier(.22,.7,.24,1)';
+    const floatEase = 'cubic-bezier(.4,0,.6,1)';
     const frames = reducedMotion ? [
       { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 0 },
       { transform: flightTransform(deltaX, deltaY, finalScale), opacity: 1 },
     ] : [
-      { offset: 0, transform: flightTransform(0, 0, startScale), opacity: 1, filter: 'drop-shadow(0 12px 12px #0005)' },
-      { offset: .38, transform: flightTransform(deltaX * .35, deltaY * .38 - 58, Math.max(1.4, startScale), 155, -13), filter: 'drop-shadow(0 24px 18px #0003)' },
-      { offset: .78, transform: flightTransform(deltaX, deltaY - 16, finalScale * 1.12, 355, 5), filter: 'drop-shadow(0 13px 8px #0004)' },
-      { offset: .92, transform: flightTransform(deltaX, deltaY + 2, finalScale * .97, 360, -2), filter: 'drop-shadow(0 3px 3px #0002)' },
+      { offset: 0, transform: flightTransform(0, 0, startScale), opacity: 1, filter: 'drop-shadow(0 12px 12px #0005)', easing: softEase },
+      { offset: .25, transform: flightTransform(centerX, centerY, nearScale, -20, -7, 8), filter: 'drop-shadow(0 28px 22px #0008)', easing: floatEase },
+      { offset: .43, transform: flightTransform(centerX, centerY - 8, nearScale * 1.025, 18, 4, -5), filter: 'drop-shadow(0 32px 26px #0008)', easing: floatEase },
+      { offset: .65, transform: flightTransform(centerX, centerY - 3, nearScale, 345, -5, 5), filter: 'drop-shadow(0 28px 22px #0007)', easing: 'cubic-bezier(.36,0,.5,1)' },
+      { offset: .82, transform: flightTransform(deltaX, deltaY - 58, finalScale * 1.3, 360, 4), filter: 'drop-shadow(0 19px 12px #0004)', easing: 'cubic-bezier(.5,0,.8,.6)' },
+      { offset: .9, transform: flightTransform(deltaX, deltaY + 2, finalScale * .96, 360, -2), filter: 'drop-shadow(0 2px 2px #0003)', easing: softEase },
+      { offset: .96, transform: flightTransform(deltaX, deltaY - 3, finalScale * 1.025, 360, 1), filter: 'drop-shadow(0 4px 3px #0002)', easing: softEase },
       { offset: 1, transform: flightTransform(deltaX, deltaY, finalScale, 360), opacity: 1, filter: 'drop-shadow(0 0 0 transparent)' },
     ];
-    let animation;
-    const operation = { cancel: () => animation?.cancel(), flight };
+    const animations = [];
+    const overlays = [flight];
+    const operation = {
+      cancel() {
+        for (const animation of animations) animation.cancel();
+        for (const overlay of overlays) overlay.remove();
+      },
+    };
     activeFlights.add(operation);
     // A camera gesture can interrupt the celebration. Finish immediately on the
     // correct geographic marker instead of sending a clone toward a stale point.
     const interrupt = () => operation.cancel();
     controller.map.on('movestart', interrupt);
+    window.addEventListener('resize', interrupt);
     try {
-      animation = flight.animate(frames, { duration: reducedMotion ? 140 : 900, easing: 'cubic-bezier(.2,.65,.2,1)', fill: 'both' });
-      await animation.finished;
+      animations.push(flight.animate(frames, { duration, easing: 'linear', fill: 'both' }));
+      if (!reducedMotion) {
+        const scrim = document.createElement('div');
+        scrim.className = 'memory-placement-scrim';
+        scrim.setAttribute('aria-hidden', 'true');
+        screen.append(scrim);
+        overlays.push(scrim);
+        animations.push(scrim.animate([
+          { offset: 0, opacity: 0, easing: softEase },
+          { offset: .23, opacity: .57 },
+          { offset: .6, opacity: .57, easing: floatEase },
+          { offset: .94, opacity: 0 },
+          { offset: 1, opacity: 0 },
+        ], { duration, fill: 'both' }));
+
+        const landing = document.createElement('div');
+        landing.className = 'memory-landing-particles';
+        landing.setAttribute('aria-hidden', 'true');
+        landing.style.left = `${target.x}px`;
+        landing.style.top = `${target.y}px`;
+        screen.append(landing);
+        overlays.push(landing);
+        for (let index = 0; index < 10; index++) {
+          const speck = document.createElement('span');
+          speck.className = 'memory-landing-speck';
+          landing.append(speck);
+          const angle = index * Math.PI * 2 / 10 + .18;
+          const reach = 44 + (index % 3) * 7;
+          const startX = Math.cos(angle) * 24 * finalScale;
+          const startY = Math.sin(angle) * 20 * finalScale;
+          const endX = Math.cos(angle) * reach;
+          const endY = Math.sin(angle) * reach * .75 + 8;
+          animations.push(speck.animate([
+            { offset: 0, transform: `translate(${startX}px,${startY}px) scale(.4)`, opacity: 0 },
+            { offset: .16, opacity: .76 },
+            { offset: 1, transform: `translate(${endX}px,${endY}px) scale(.1)`, opacity: 0 },
+          ], { duration: 420 + (index % 3) * 45, delay: duration * .9, easing: 'cubic-bezier(.16,.6,.3,1)', fill: 'both' }));
+        }
+      }
+      await Promise.all(animations.map(animation => animation.finished));
     } catch {
       // The geographic memory already exists. A cancelled or unavailable visual
       // flourish must not report a failed save and encourage duplicate retries.
     } finally {
       controller.map.off('movestart', interrupt);
-      animation?.cancel();
-      flight.remove();
+      window.removeEventListener('resize', interrupt);
+      operation.cancel();
       activeFlights.delete(operation);
       if (!destroyed) element.style.visibility = '';
+      if (originElement) originElement.style.visibility = originalVisibility;
       if (draft === currentDraft) clearDraft();
     }
     return memory;
@@ -168,7 +227,7 @@ export function createMemoryLayer({ getMapController, screen }) {
   function destroy() {
     destroyed = true;
     clearDraft();
-    for (const operation of activeFlights) { operation.cancel(); operation.flight.remove(); }
+    for (const operation of activeFlights) operation.cancel();
     activeFlights.clear();
     for (const { marker } of records) marker.remove();
     records.length = 0;

@@ -1,4 +1,7 @@
-const BAR_COUNT = 48;
+const HISTORY_BARS = 34;
+const HISTORY_STEP = 5;
+const HISTORY_BIN_MS = 160;
+const SAMPLE_INTERVAL_MS = 50;
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
 
 /** A local-only microphone editor. Requesting access always follows a Record tap. */
@@ -8,7 +11,11 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   root.innerHTML = `
     <div class="audio-recorder__visual">
       <svg class="audio-recorder__waveform" viewBox="0 0 320 132" aria-hidden="true">
-        ${Array.from({ length: BAR_COUNT }, (_, i) => `<rect x="${3.5 + i * 6.6}" y="64" width="3.5" height="4" rx="1.75"/>`).join('')}
+        <path class="audio-recorder__baseline" d="M0 66H320"/>
+        <svg class="audio-recorder__history" x="0" y="0" width="160" height="132" viewBox="0 0 160 132" overflow="hidden">
+          ${Array.from({ length: HISTORY_BARS }, () => '<rect x="0" y="65" width="2.4" height="2" rx="1.2" opacity="0"/>').join('')}
+        </svg>
+        <path class="audio-recorder__cursor" d="M160 12V120"/>
       </svg>
       <p class="audio-recorder__time" role="timer" aria-live="off" aria-label="0 seconds">0:00</p>
     </div>
@@ -21,7 +28,7 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   `;
   container.append(root);
 
-  const bars = [...root.querySelectorAll('rect')];
+  const bars = [...root.querySelectorAll('.audio-recorder__history rect')];
   const timer = root.querySelector('.audio-recorder__time');
   const error = root.querySelector('.audio-recorder__error');
   const primary = root.querySelector('[data-audio-action="primary"]');
@@ -43,7 +50,9 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   let activeMilliseconds = 0;
   let segmentStarted = null;
   let completed = false;
-  const heights = Array(BAR_COUNT).fill(4);
+  let history = [];
+  let envelope = 0;
+  let lastSampleAt = null;
 
   function elapsed() {
     return activeMilliseconds + (segmentStarted === null ? 0 : performance.now() - segmentStarted);
@@ -51,8 +60,11 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
 
   function renderTime() {
     const seconds = Math.floor(elapsed() / 1000);
-    timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    timer.setAttribute('aria-label', `${seconds} seconds`);
+    const value = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    if (timer.textContent !== value) {
+      timer.textContent = value;
+      timer.setAttribute('aria-label', `${seconds} seconds`);
+    }
   }
 
   function endSegment() {
@@ -89,38 +101,70 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
   }
 
   function drawBaseline() {
+    history = [];
+    envelope = 0;
+    lastSampleAt = null;
+    for (const bar of bars) bar.setAttribute('opacity', '0');
+  }
+
+  function sampleVoice() {
+    if (destroyed || state !== 'recording') return;
+    renderTime();
+    if (!analyser) return;
+    const time = elapsed();
+    analyser.getByteTimeDomainData(samples);
+    let energy = 0;
+    for (const sample of samples) {
+      const amplitude = (sample - 128) / 128;
+      energy += amplitude * amplitude;
+    }
+    // A noise floor, soft compression, and slower release keep speech readable
+    // without making every transient jump. These are real amplitude samples,
+    // not frequency bars or a repeated decorative waveform.
+    const rms = Math.sqrt(energy / samples.length);
+    const target = Math.min(1, Math.sqrt(Math.max(0, rms - .008) / .22));
+    const delta = lastSampleAt === null ? SAMPLE_INTERVAL_MS : Math.min(200, Math.max(0, time - lastSampleAt));
+    const response = target > envelope ? 150 : 340;
+    envelope += (target - envelope) * (1 - Math.exp(-delta / response));
+    lastSampleAt = time;
+    const index = Math.floor(time / HISTORY_BIN_MS);
+    const bin = history[index] ?? { sum: 0, count: 0, level: 0 };
+    bin.sum += envelope;
+    bin.count++;
+    bin.level = bin.sum / bin.count;
+    history[index] = bin;
+  }
+
+  function renderHistory() {
+    const position = elapsed() / HISTORY_BIN_MS;
+    const latest = Math.floor(position);
     for (let i = 0; i < bars.length; i++) {
-      heights[i] = 4;
-      bars[i].setAttribute('y', '64');
-      bars[i].setAttribute('height', '4');
+      const index = latest - (bars.length - 1 - i);
+      const bin = history[index];
+      bars[i].setAttribute('opacity', bin ? '1' : '0');
+      if (!bin) continue;
+      const height = 2 + bin.level * 94;
+      bars[i].setAttribute('x', String(158.8 - (position - index) * HISTORY_STEP));
+      bars[i].setAttribute('y', String(66 - height / 2));
+      bars[i].setAttribute('height', String(height));
     }
   }
 
   function drawWaveform() {
     frame = 0;
-    if (destroyed || state !== 'recording' || reducedMotion.matches || !analyser) return;
-    analyser.getByteTimeDomainData(samples);
-    const width = Math.floor(samples.length / BAR_COUNT);
-    for (let i = 0; i < BAR_COUNT; i++) {
-      let energy = 0;
-      for (let j = 0; j < width; j++) {
-        const amplitude = (samples[i * width + j] - 128) / 128;
-        energy += amplitude * amplitude;
-      }
-      const target = Math.max(4, Math.min(116, Math.sqrt(energy / width) * 520));
-      heights[i] = heights[i] * .62 + target * .38;
-      bars[i].setAttribute('y', String(66 - heights[i] / 2));
-      bars[i].setAttribute('height', String(heights[i]));
-    }
+    if (destroyed || state !== 'recording' || reducedMotion.matches) return;
+    renderHistory();
     frame = requestAnimationFrame(drawWaveform);
   }
 
   function startAnimation() {
     stopAnimation();
     renderTime();
-    interval = window.setInterval(renderTime, 200);
-    if (reducedMotion.matches) drawBaseline();
-    else frame = requestAnimationFrame(drawWaveform);
+    sampleVoice();
+    // Capture a modest 20 samples/sec even under reduced motion. Rendering is
+    // independent, so the history moves smoothly without resampling every frame.
+    interval = window.setInterval(sampleVoice, SAMPLE_INTERVAL_MS);
+    if (!reducedMotion.matches) frame = requestAnimationFrame(drawWaveform);
   }
 
   function releaseCapture() {
@@ -250,7 +294,9 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     try {
       if (state === 'recording') {
         recorder.pause();
+        sampleVoice();
         endSegment();
+        if (!reducedMotion.matches) renderHistory();
         stopAnimation();
         setState('paused');
       } else if (state === 'paused') {
@@ -281,7 +327,6 @@ export function mountAudioRecorder(container, { onComplete } = {}) {
     if (reducedMotion.matches) {
       cancelAnimationFrame(frame);
       frame = 0;
-      drawBaseline();
     } else if (state === 'recording' && !frame) {
       frame = requestAnimationFrame(drawWaveform);
     }

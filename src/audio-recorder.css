@@ -22,22 +22,41 @@
   width: 100%;
   height: 132px;
   max-width: 340px;
-  overflow: visible;
-  fill: #f4f4f5;
+  overflow: hidden;
+  fill: none;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 
-.audio-recorder[data-state="idle"] .audio-recorder__waveform,
-.audio-recorder[data-state="requesting"] .audio-recorder__waveform,
-.audio-recorder[data-state="error"] .audio-recorder__waveform {
-  opacity: .34;
+.audio-recorder__baseline {
+  stroke: #48484b;
+  stroke-width: 1;
 }
 
-.audio-recorder[data-state="paused"] .audio-recorder__waveform {
-  opacity: .48;
+.audio-recorder__history {
+  fill: #ff514d;
+}
+
+.audio-recorder__cursor {
+  stroke: #69696c;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.audio-recorder[data-state="recording"] .audio-recorder__cursor,
+.audio-recorder[data-state="stopping"] .audio-recorder__cursor {
+  stroke: #ff514d;
+}
+
+.audio-recorder[data-state="paused"] .audio-recorder__history {
+  opacity: .5;
+}
+
+.audio-recorder[data-state="paused"] .audio-recorder__cursor {
+  stroke: #a74340;
 }
 
 .audio-recorder__time {
-  margin: 4px 0 0;
+  margin: 16px 0 0;
   color: #d2d2d4;
   font-size: 22px;
   font-weight: 500;

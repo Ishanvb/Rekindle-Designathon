@@ -52,14 +52,14 @@ The handle follows the card continuously: dragging up expands the lower area; dr
 
 ## Media creation and placement
 
-Keep the black lower pane simple: a compact back/title row, the active content and large rounded actions near the bottom. Avoid explanatory paragraphs, decorative panels or extra navigation. The upper map is part of the task and stays visible throughout.
+Keep the black lower pane simple: a 16px centred title, filled MingCute Back icon, active content and large rounded actions near the bottom. No Cancel button. Avoid explanatory paragraphs, decorative panels or extra navigation. Galleries use soft progressive blur/fades at scroll boundaries without clipping selection corners. Video durations use plain text over a subtly blurred corner. The upper map is part of the task and stays clear during editing/review.
 
 - **Photos:** a dense demo image grid, a clear selected state and a full-width Choose Photo action lead to a larger preview. Selection proposes the sample’s approximate demo location; a small truthful location label replaces any claim of automatic EXIF detection.
 - **Video:** the same library/review structure, using actual playable clips and matching posters. Provide a simple start/end preview range without implying a rendered crop or exported trimmed file.
 - **Note:** a generous writing surface with minimal placeholder text; continue to review once there is content. The resulting tile suggests the paper treatment with the entered text.
 - **Audio:** a large central waveform, elapsed seconds below and prominent recording controls. Start is deliberate; pause/resume and stop reflect a real microphone recording. Errors or denied permission receive a short, actionable state. Playback is explicit.
 
-Review pairs the selected artefact with the clear upper map. A fixed centre target makes location adjustment legible: pan the map beneath it, then confirm/add. The personal session marker uses the same media tile, with a brief floating perspective spin followed by a drop to its geographic position. This is selective delight for an intentional addition. Reduced motion uses direct placement without the spin/drop travel. Preserve the map camera and avoid seeded memory decorations. Session-only storage, missing original-date editing and simulated source locations are prototype limitations, not hidden production features.
+Review pairs the selected artefact with the clear upper map. A fixed centre target makes location adjustment legible: pan the map beneath it, then confirm/add. Submission is a slower, approximately 2.7-second celebration: the tile rises large toward the viewer in the full screen centre while the background briefly darkens, turns, then drops onto its geographic position with a restrained pale particle effect. Reduced motion removes the dimming, travel and particles. Recording uses a calm red signal history to the left of a fixed cursor, with grey unrecorded space to its right. Preserve the map camera and avoid seeded memory decorations. Session-only storage, missing original-date editing and simulated source locations are prototype limitations, not hidden production features.
 
 ## Accessibility acceptance
 

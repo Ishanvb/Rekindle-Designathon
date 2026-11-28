@@ -17,7 +17,7 @@ class Element extends EventTarget {
       '[data-audio-action="primary"]', '[data-audio-action="pause"]',
       '.audio-recorder__announcement',
     ].map(selector => [selector, new Element()]));
-    this.bars = Array.from({ length: 48 }, () => new Element());
+    this.bars = Array.from({ length: (value.match(/<rect /g) || []).length }, () => new Element());
   }
   append(child) { this.children.push(child); child.parent = this; }
   remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
@@ -27,14 +27,14 @@ class Element extends EventTarget {
   click() { this.dispatchEvent(new Event('click')); }
 }
 
-function harness(t, getUserMedia, onComplete) {
+function harness(t, getUserMedia, onComplete, options = {}) {
   const original = new Map();
   const install = (key, value) => {
     original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   };
   const recorders = [];
-  const mediaQuery = Object.assign(new EventTarget(), { matches: false });
+  const mediaQuery = Object.assign(new EventTarget(), { matches: options.reducedMotion ?? false });
   class Recorder {
     static isTypeSupported(type) { return type === 'audio/webm;codecs=opus'; }
     constructor(stream, options) {
@@ -54,12 +54,35 @@ function harness(t, getUserMedia, onComplete) {
   }
   let now = 0;
   let requests = 0;
+  let signal = options.signal ?? 0;
+  let reads = 0;
+  let closedContexts = 0;
+  let nextCallback = 0;
+  const intervals = new Map();
+  const frames = new Map();
+  class AudioContext {
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() {
+      return { getByteTimeDomainData(samples) {
+        reads++;
+        for (let i = 0; i < samples.length; i++) samples[i] = 128 + (i % 2 ? signal : -signal);
+      } };
+    }
+    resume() { return Promise.resolve(); }
+    close() { closedContexts++; return Promise.resolve(); }
+  }
   install('document', { createElement: () => new Element() });
   install('navigator', { mediaDevices: { getUserMedia: (...args) => { requests++; return getUserMedia(...args); } } });
-  install('window', { MediaRecorder: Recorder, matchMedia: () => mediaQuery, setInterval: () => 0 });
+  install('window', {
+    MediaRecorder: Recorder,
+    AudioContext: options.signal === undefined ? undefined : AudioContext,
+    matchMedia: () => mediaQuery,
+    setInterval(callback) { const id = ++nextCallback; intervals.set(id, callback); return id; },
+  });
   install('performance', { now: () => now });
-  install('requestAnimationFrame', () => 1);
-  install('cancelAnimationFrame', () => {});
+  install('clearInterval', id => intervals.delete(id));
+  install('requestAnimationFrame', callback => { const id = ++nextCallback; frames.set(id, callback); return id; });
+  install('cancelAnimationFrame', id => frames.delete(id));
   let editor;
   t.after(() => {
     editor?.destroy();
@@ -80,6 +103,17 @@ function harness(t, getUserMedia, onComplete) {
     primary: root.querySelector('[data-audio-action="primary"]'),
     pause: root.querySelector('[data-audio-action="pause"]'),
     setTime(value) { now = value; },
+    tick(value) { now = value; for (const callback of [...intervals.values()]) callback(); },
+    renderFrame() {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      for (const callback of callbacks) callback();
+    },
+    setSignal(value) { signal = value; },
+    setReducedMotion(value) { mediaQuery.matches = value; mediaQuery.dispatchEvent(new Event('change')); },
+    reads: () => reads,
+    frames: () => frames.size,
+    closedContexts: () => closedContexts,
     requests: () => requests,
   };
 }
@@ -189,4 +223,56 @@ test('a denied permission can be retried from an explicit button press', async t
   await Promise.resolve();
   assert.equal(h.root.dataset.state, 'recording');
   assert.equal(h.requests(), 2);
+});
+
+test('the waveform preserves real amplitude history and moves it left without reshaping past samples', async t => {
+  const mic = capture();
+  const h = harness(t, async () => mic.stream, undefined, { signal: 0 });
+  h.primary.click();
+  await Promise.resolve();
+  for (let time = 50; time <= 400; time += 50) h.tick(time);
+  h.renderFrame();
+  const visible = () => h.root.bars.filter(bar => bar.attributes.opacity === '1');
+  assert.ok(visible().length > 0);
+  assert.ok(visible().every(bar => Number(bar.attributes.height) === 2), 'silence stays flat');
+  h.setSignal(20);
+  for (let time = 450; time <= 1600; time += 50) h.tick(time);
+  h.renderFrame();
+  const before = visible().map(bar => ({ ...bar.attributes }));
+  assert.ok(before.some(bar => Number(bar.height) > 40), 'microphone energy creates the history');
+  h.tick(1650);
+  h.renderFrame();
+  const after = visible().map(bar => ({ ...bar.attributes }));
+  assert.equal(before.length, after.length);
+  assert.ok(Number(after[0].x) < Number(before[0].x), 'history travels left');
+  assert.equal(after[0].height, before[0].height, 'past amplitudes remain fixed');
+  assert.ok(after.every(bar => Number(bar.x) < 160), 'recorded history stays left of the cursor');
+  h.setSignal(0);
+  for (let time = 1700; time <= 3000; time += 50) h.tick(time);
+  h.renderFrame();
+  assert.ok(Number(visible().at(-1).attributes.height) < 10, 'silence decays gently back to baseline');
+  h.pause.click();
+  const paused = h.root.bars.map(bar => ({ ...bar.attributes }));
+  h.tick(8000);
+  h.renderFrame();
+  assert.deepEqual(h.root.bars.map(bar => bar.attributes), paused, 'pause freezes the recorded timeline');
+  assert.equal(h.frames(), 0);
+  h.editor.destroy();
+  assert.equal(h.closedContexts(), 1);
+});
+
+test('reduced motion captures actual history while keeping the waveform still', async t => {
+  const mic = capture();
+  const h = harness(t, async () => mic.stream, undefined, { signal: 18, reducedMotion: true });
+  h.primary.click();
+  await Promise.resolve();
+  const initial = h.root.bars.map(bar => ({ ...bar.attributes }));
+  for (let time = 50; time <= 1000; time += 50) h.tick(time);
+  assert.equal(h.frames(), 0);
+  assert.ok(h.reads() >= 20);
+  assert.deepEqual(h.root.bars.map(bar => bar.attributes), initial);
+  assert.equal(h.root.querySelector('.audio-recorder__time').textContent, '0:01');
+  h.setReducedMotion(false);
+  h.renderFrame();
+  assert.ok(h.root.bars.some(bar => Number(bar.attributes.height) > 30), 'recorded history remains available');
 });

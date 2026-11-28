@@ -27,8 +27,11 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
   let generation = 0;
   let placeLabel = null;
   let busy = false;
+  let viewCleanup = null;
 
   function clearView() {
+    viewCleanup?.();
+    viewCleanup = null;
     recorder?.destroy();
     recorder = null;
     for (const media of container.querySelectorAll('video,audio')) {
@@ -54,7 +57,12 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
   function shell(title, back) {
     clearView();
     const header = element('div', 'composer-header');
-    header.append(button('Back', 'composer-back', back), element('h2', '', title), button('Cancel', 'composer-cancel', onClose));
+    const backButton = button('', 'composer-back', back);
+    backButton.setAttribute('aria-label', 'Back');
+    const icon = element('span', 'icon icon-back');
+    icon.setAttribute('aria-hidden', 'true');
+    backButton.append(icon);
+    header.append(backButton, element('h2', '', title));
     const body = element('div', 'composer-body');
     container.append(header, body);
     container.dataset.view = type;
@@ -80,7 +88,21 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
     const grid = element('div', `media-library${type === 'video' ? ' media-library--video' : ''}`);
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', `Demo ${type} library`);
-    body.append(grid);
+    const scroll = element('div', 'library-scroll');
+    scroll.append(grid);
+    body.append(scroll);
+    // Layers stay fixed while thumbnails scroll beneath the soft boundaries.
+    for (const edge of ['top', 'bottom']) {
+      const blur = element('div', `library-edge library-edge--${edge}`);
+      blur.setAttribute('aria-hidden', 'true');
+      blur.append(element('span'), element('span'), element('span'));
+      body.append(blur);
+    }
+    function syncEdges() {
+      body.classList.toggle('library-scrolled', scroll.scrollTop > 2);
+      body.classList.toggle('library-more', scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2);
+    }
+    scroll.addEventListener('scroll', syncEdges, { passive: true });
     const choose = footer(`Choose ${titles[type]}`, () => review({ ...selected, location: { ...selected.location } }));
     choose.disabled = !selected;
     for (const item of items) {
@@ -93,12 +115,22 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onCl
       cell.setAttribute('aria-pressed', String(selected?.id === item.id));
       const image = element('img');
       image.src = item.thumbnail;
+      image.loading = 'lazy';
+      image.decoding = 'async';
       image.alt = '';
       image.draggable = false;
       cell.append(image, element('span', 'library-check', '✓'));
-      if (type === 'video') cell.append(element('span', 'library-duration', time(item.duration)));
+      if (type === 'video') {
+        const shade = element('span', 'library-duration-shade');
+        shade.setAttribute('aria-hidden', 'true');
+        cell.append(shade, element('span', 'library-duration', time(item.duration)));
+      }
       grid.append(cell);
     }
+    requestAnimationFrame(syncEdges);
+    const resize = new ResizeObserver(syncEdges);
+    resize.observe(scroll);
+    viewCleanup = () => resize.disconnect();
   }
 
   function note() {

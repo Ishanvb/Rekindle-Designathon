@@ -110,6 +110,12 @@ The user requested hiding the visible OpenFreeMap watermark during internal desi
 
 **Prototype limits:** friend screens have no account service and show honest empty results. An explicit local file picker supplies a session-only profile-photo preview; email/phone values stay in memory only. Password validation does not update or store a password. These screens coexist with the creation flows above and do not implement authentication, sharing or persistent accounts.
 
+## 2026-11-28 — Creation refinement and authentic demo content
+
+**Confirmed:** smaller creation titles, icon-only Back and no Cancel; softly blurred/faded gallery scroll boundaries without rounded clipping; plain video duration text over a local blur; a smoother red Voice Memos-style recording history with a fixed centre cursor and grey future area. Actual amplitude drives the timeline; no pitch detector is implied. Submission should be slower and more dimensional, rising large toward the viewer before dropping to the map with temporary dimming and subtle landing particles. The implemented normal-motion celebration takes about 2.7 seconds; reduced motion is a short fade.
+
+**Requested content change, explicitly deferred by the user:** replace stock with Eshan’s authentic photos and collected media once he fixes the missing source. A repo/branch/Markdown search and nearby CLAUDE.md search found no source or link; the user said to skip this for now. Keep the stock library identified as stock. Do not invent personal content or locations.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

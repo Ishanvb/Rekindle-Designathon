@@ -12,6 +12,10 @@ This is the overall product backlog, not a claim that every P0 is finished in th
 
 ## Current task — four media creation flows
 
+Latest refinement: small titles, icon-only Back with no Cancel button, soft gallery scroll-edge blur/fades, unboxed video duration text, a smoothed red recording-history timeline and a slower central lift/turn/drop with temporary background dimming and landing particles. Browser checks verified these gallery/placement changes. A temporary synthetic-audio harness verified live signal rendering, pause/resume and recording-to-playback completion without accessing a physical microphone; the harness was removed afterward. Hardware capture remains unverified.
+
+Eshan’s authentic media should eventually replace the stock library. Its source was not found in the repository or nearby Markdown, and the user explicitly deferred this import until Eshan fixes it. Keep the current stock library in place and identified as stock.
+
 **Latest user instruction:** extend the add chooser into photo, note, audio and video creation states. The black lower area is a split view; the upper map stays visible and undimmed in every state. Photos/video use a selectable demo grid, then preview and location confirmation. Notes get a simple writing field. Audio gets a large waveform, timer and pause/stop controls. Confirmed additions use the framed media tile with a floating 3D spin/drop into the map. Keep the UI restrained, with minimal copy and large rounded actions.
 
 The existing foundation remains: phone-only responsive shell, simulated system chrome, grey touch cursor, dark MapLibre globe/street navigation, stylized vector Earth, relief/hillshade, atmosphere, continuous charcoal-street palette, real building volumes, high-contrast Allo labels, My Map / Friends switcher, profile and decorative progressive top/bottom blur. The plus and custom chooser tiles retain their glass/black split composition, continuous handle dragging, keyboard support, no-hover rule and reduced-motion treatment. The earlier whole-map dimming/blur is superseded.

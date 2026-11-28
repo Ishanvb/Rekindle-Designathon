@@ -46,6 +46,8 @@ Drag the handle up to expand the lower area or down to dismiss. The handle, card
 
 ### Photo and video library
 
+Use a 16px centred title and an icon-only Back button with an accessible name. No Cancel action is shown; Back returns through the flow, and the handle/Escape still dismiss it. The gallery viewport has no rounded clipping boundary. A three-layer progressive blur and fade appears at the top/bottom only when more content lies past that edge. Selection outlines/checks remain within each thumbnail. Video duration is plain white text over a soft blurred corner wash.
+
 Photos opens a grid of eight local stock demo images. A selected image gets a visible and accessible selection state; Choose Photo leads to review with the image preview. Video uses the same flow with three actual playable demo clips and matching posters. Keep playback deliberate. A video start/end range previews a trim; it is metadata over the original local clip, not a re-encoded or cropped file.
 
 Each library entry has an approximate location in `src/demo-library.js`, explicitly marked `locationSource: 'demo'`. Selection can move the map to that proposed location, but the interface must not say EXIF was detected or that the device photo library was read. The source location is an example to confirm or adjust, not proof of an exact camera position. The library and licenses are documented in `assets/demo/README.md`.
@@ -54,13 +56,13 @@ Each library entry has an approximate location in `src/demo-library.js`, explici
 
 Note opens a simple textarea. Empty or whitespace-only notes cannot advance; nonempty text leads to review. No upload or network request is involved.
 
-Audio starts idle. Only explicit Record requests microphone access and starts `MediaRecorder`. Show a large live waveform and elapsed active recording time, with pause/resume and stop controls. Pausing must stop the elapsed active-time count; stopping releases the microphone and leads to recorded-audio review with explicit playback. Permission denial, unavailable devices and unsupported recording APIs need an honest recoverable state, not a simulated success. Leaving the recorder releases its stream and discards unfinished capture. Finished audio stays in browser-session memory.
+Audio starts idle. Only explicit Record requests microphone access and starts `MediaRecorder`. Show a fixed centre recording cursor, smoothed red amplitude history moving left, and a grey baseline on the unrecorded right. Actual microphone energy is sampled into time bins, rather than drawing repeating frequency bars; this is not pitch tracking. Elapsed active recording time sits below, with pause/resume and stop controls. Pausing freezes the history and active-time count; stopping releases the microphone and leads to recorded-audio review with explicit playback. Permission denial, unavailable devices and unsupported recording APIs need an honest recoverable state, not a simulated success. Leaving the recorder releases its stream and discards unfinished capture. Finished audio stays in browser-session memory.
 
 ### Location review and addition
 
 All four types converge on review while the clear upper map stays visible. Photo/video start at their sample location; notes and audio use a proposed map location. Pan beneath the fixed centre target to adjust before confirming. Camera changes are real geographic changes, not illustration coordinates; do not request device geolocation.
 
-Adding creates a private session-only artefact on My Map. The framed tile floats, spins in perspective and drops into its geographic position; reduced motion places it without the spin/travel. The map then returns from split view with the new tile retained for that session. No markers are seeded on initial load, and Friends remains empty. Refresh clears additions and recordings. This is not a backend upload, persistent save or shared contribution. Stacking, full memory-detail flows and original-date editing remain deferred.
+Adding creates a private session-only artefact on My Map. Over about 2.7 seconds the framed tile grows toward the viewer at the full screen centre, hangs/turns, then drops into its geographic position with ten small fading landing particles. A temporary background scrim appears only during this submission animation. Reduced motion uses a short fade without dimming, travel or particles. Camera gestures/resize interrupt the flourish cleanly and reveal the true marker. The map then returns from split view with the new tile retained for that session. No markers are seeded on initial load, and Friends remains empty. Refresh clears additions and recordings. This is not a backend upload, persistent save or shared contribution. Stacking, full memory-detail flows and original-date editing remain deferred.
 
 ### Profile dismissal and keyboard
 
