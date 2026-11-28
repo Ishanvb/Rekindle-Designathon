@@ -229,7 +229,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     element.innerHTML = `<span class="loc-cluster-pin loc-cluster-pin--ring" aria-hidden="true">`
       + `<span class="loc-cluster-face" style="--tint:${escapeHtml(face.color)}">${avatarHtml(face)}</span>`
       + `<svg class="loc-cluster-label" viewBox="0 0 100 100"><defs><path id="${pathId}" d="M 50,83 a 33,33 0 1,1 0,-66 a 33,33 0 1,1 0,66"/></defs>`
-      + `<text><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapeHtml(text)}</textPath></text></svg></span>`;
+      + `<text><textPath href="#${pathId}" startOffset="50%" text-anchor="middle"><tspan>${escapeHtml(count)}</tspan><tspan class="loc-cluster-dot"> · </tspan><tspan>${escapeHtml(distance)}</tspan></textPath></text></svg></span>`;
   }
 
   function updateClusters() {
