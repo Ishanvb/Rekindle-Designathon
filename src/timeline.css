@@ -11,3 +11,11 @@
 .timeline-edge--soft{width:60px;backdrop-filter:blur(1.6px);-webkit-backdrop-filter:blur(1.6px)}
 .timeline-edge--strong{width:30px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){.memory-timeline,.timeline-tick,.timeline-date{transition:none}.timeline-tape{will-change:auto}}
+/* Corner hints: where a tap goes. "All →" top-right on a date; "← date" top-left at All. */
+.timeline-hint{position:absolute;top:16px;display:flex;align-items:center;gap:2px;height:18px;padding:0 5px;border-radius:9px;background:none;color:#f5f4f280;font-size:11px;letter-spacing:-.1px;white-space:nowrap;pointer-events:auto;text-shadow:0 1px 5px #0008;animation:timeline-hint-in .18s ease-out}
+.timeline-hint>svg{width:10px;height:10px;flex-shrink:0}
+.timeline-hint--back{left:2px}
+.timeline-hint--all{right:2px}
+.timeline-hint:active{opacity:.55}
+@keyframes timeline-hint-in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.timeline-hint{animation:none}}

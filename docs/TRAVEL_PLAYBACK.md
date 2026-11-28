@@ -6,16 +6,15 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
 
 - The full-width ruler sits immediately above the bottom profile / My Map–Friends / plus row.
 - Every calendar day remains selectable; memory filtering matches that exact day.
-- **All is a state, not an endpoint** (user direction, 2026-11-28). The ruler rests on the latest day
-  with its centre tick deactivated (grey) and a white All label; there is no All tick. Tapping or
-  starting to swipe activates the centre tick (it balloons, then settles large and gold, gold label).
-  Tapping again returns to All without moving the ruler or the map camera; tapping once more
-  reselects the same day. There is no separate reset button.
-- Ticks are uniform (memory counts never change their size). Active: heights rise exponentially
-  toward the centre (only the ~3–4 nearest marks rise noticeably); only **day ticks** take the gold
-  handoff, so subdivisions never pulse gold. Deactivated: the centre is the sole slightly larger tick.
-  The activation balloon shares the ruler's single RAF loop.
-- Stems are bright white; every decorative mark beyond the latest day is a 3px round dot.
+- **All is the right-end dot** (latest user direction, 2026-11-28): a 4px white dot and white label.
+  A tap on a date jumps to All; a tap at All jumps back to the date you were just on (latest day
+  if none). Corner hints show where a tap goes: "All →" top-right on a date, "← date" top-left at
+  All; both are tappable. Returning to All never moves the map camera. No separate reset button.
+- Ticks are uniform (memory counts never change their size). Heights rise exponentially
+  toward the centre (only the ~3–4 nearest marks rise noticeably); **any mark** under the centre,
+  day or subdivision, swells to the large gold centre while dragging; releasing on a subdivision
+  snaps to the nearest day tick (user direction, 2026-11-28). At All the swell fades and All stays a dot.
+- Stems are bright white; every decorative mark beyond the All dot is a 3px round dot.
   The tape follows the finger: drag right for earlier dates and left for later dates;
   keyboard arrows keep their chronological direction.
 - Pointer and wheel targets feed a finite 50ms-response RAF chase. Release snaps for

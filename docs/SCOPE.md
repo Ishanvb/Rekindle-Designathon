@@ -90,5 +90,7 @@ For the current build, show the north-up globe, plain 3D map buildings and geogr
 | 2026-11-28 | Claude replaced Friends pin markers with plain circles and redesigned clusters as one same-size circle of miniature faces (pair, triangle, square, +N) that expands on tap | AI-assisted code and documentation. People remain labelled demo data. |
 | 2026-11-28 | Claude changed the timeline so All is a deactivated state: no All tick, tap/swipe activates a gold centre tick, tap again returns to All without losing the ruler position | AI-assisted code and documentation. |
 | 2026-11-28 | Claude made timeline ticks uniform with an active centre swell and balloon, a sole larger grey centre when deactivated, and stopped the camera moving on return to All | AI-assisted code and documentation. |
+| 2026-11-28 | Claude let every timeline mark take the gold centre while dragging, with release snapping subdivisions to the nearest day | AI-assisted code, tests and documentation. |
+| 2026-11-28 | Claude restored All as the right-end dot, with tap jumping between a date and All, and top-corner arrow hints | AI-assisted code, tests and documentation. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
