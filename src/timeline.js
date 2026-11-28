@@ -75,6 +75,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   let wheelActive = false;
   let scrubVelocity = 0;
   let dateAnimation = null;
+  let staticAll = null; // { position } held while shown as a static All ruler
 
   const allIndex = () => model.stops.length - 1;
   const limit = value => Math.max(0, Math.min(model.width, value));
@@ -190,7 +191,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     renderTicks();
     morphTicks();
     tape.style.transform = `translate3d(${rail.clientWidth / 2 - position}px,0,0)`;
-    if (!visible || destroyed || !publish) return;
+    if (!visible || destroyed || !publish || staticAll) return;
     const scrub = { ...timelineScrubState(model, publishAt),
       scrubVelocity, interacting: Boolean(pointer || wheelActive) };
     if (previousScrub?.date === scrub.date && previousScrub?.phase === scrub.phase
@@ -206,6 +207,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
 
   // Corner hints show where a tap goes: All from a date, back to the date from All.
   function updateHints() {
+    if (staticAll) { allHint.hidden = true; backHint.hidden = true; return; }
     const date = current().date;
     const back = backIndex();
     allHint.hidden = date === null;
@@ -457,6 +459,14 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     select(selected, { notify: false });
     announcement.textContent = description();
     position = inputTarget = current().x;
+    if (staticAll) {
+      // Stay parked on All; remember where the real ruler is for later.
+      staticAll.position = position;
+      position = model.width;
+      dateLabel.textContent = timelineDateLabel(null);
+      container.dataset.selection = 'all';
+      updateHints();
+    }
     paint();
     if (current().date !== previous) { onChange(current().date); announce(); }
   }
@@ -471,18 +481,47 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       if (!notify) announcement.textContent = description();
     },
     getSelection: () => current().date,
+    /**
+     * Show the ruler parked on All as a static, non-interactive display (the
+     * Friends tab) without touching the real selection. Turning it off restores
+     * the exact date and ruler position from before.
+     */
+    setStatic(value) {
+      value = Boolean(value);
+      if (value === Boolean(staticAll)) return;
+      cancelMotion();
+      const captured = pointer?.id;
+      pointer = null;
+      if (captured !== undefined && rail.hasPointerCapture(captured)) rail.releasePointerCapture(captured);
+      container.classList.remove('is-scrubbing');
+      if (value) {
+        staticAll = { position };
+        position = model.width;
+        dateLabel.textContent = timelineDateLabel(null);
+        container.dataset.selection = 'all';
+      } else {
+        position = inputTarget = staticAll.position;
+        staticAll = null;
+        previousScrub = null;
+        select(selected, { notify: false });
+      }
+      container.classList[value ? 'add' : 'remove']('is-static');
+      container.inert = value || !visible;
+      updateHints();
+      paint();
+    },
     setVisible(value) {
       visible = Boolean(value);
       previousScrub = null;
       clearTimeout(hideTimer);
-      container.inert = !visible;
+      container.inert = !visible || Boolean(staticAll);
       if (visible) { container.hidden = false; container.classList.remove('is-hidden'); paint(); }
       else {
         cancelMotion();
         const captured = pointer?.id;
         pointer = null;
         if (captured !== undefined && rail.hasPointerCapture(captured)) rail.releasePointerCapture(captured);
-        position = inputTarget = current().x;
+        if (!staticAll) position = inputTarget = current().x;
         container.classList.remove('is-scrubbing');
         container.classList.add('is-hidden');
         hideTimer = setTimeout(() => { if (!visible) container.hidden = true; }, motion.matches ? 0 : 180);

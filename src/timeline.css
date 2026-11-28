@@ -19,3 +19,5 @@
 .timeline-hint:active{opacity:.55}
 @keyframes timeline-hint-in{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.timeline-hint{animation:none}}
+/* Friends: a static ruler parked on All, purely for display. */
+.memory-timeline.is-static .timeline-rail,.memory-timeline.is-static .timeline-date{pointer-events:none;cursor:default}

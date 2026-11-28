@@ -36,7 +36,9 @@ function selectMapScope(scope, { focus = false } = {}) {
   mapScope = scope;
   memoryMap?.setTimelineTime?.(scope === 'personal' ? timelineSunTime : null);
   memoryViewer?.close();
-  timeline?.setVisible(scope === 'personal');
+  // Friends shows the ruler parked on All as a static display.
+  timeline?.setStatic(scope === 'friends');
+  timeline?.setVisible(true);
   $('#screen').dataset.mapScope = scope;
   $('#map').dataset.mapScope = scope;
   $('#map').setAttribute('aria-label', `${scope === 'personal' ? 'My map' : 'Friends map'}. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom.`);
@@ -254,7 +256,7 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
     locationSharing?.close({ restoreFocus: false });
     timeline?.setVisible(false);
   },
-  onClose() { timeline?.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open')); },
+  onClose() { timeline?.setVisible(!$('#screen').classList.contains('creation-open')); },
 });
 
 function followHistoryPosition(position, playback = locationHistoryLayer?.getPlayback()) {
@@ -489,7 +491,7 @@ const creationTray = initCreationTray({
   onClose({ saved }) {
     composer.reset();
     memoryLayer.setInteractive(true);
-    timeline.setVisible(mapScope === 'personal');
+    timeline.setVisible(true);
     const restore = cameraBeforeCreation;
     const session = ++creationSession;
     // setPadding interrupts camera flights. Restore only once the closing split
@@ -568,7 +570,8 @@ try {
           followHistoryPosition(position, playback);
         } });
       locationHistoryLayer.setTime(null);
-      timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
+      timeline.setStatic(mapScope === 'friends');
+      timeline.setVisible(!$('#screen').classList.contains('creation-open'));
     } catch (error) {
       console.error('Location sharing failed to start:', error); // Keep the map usable.
     }

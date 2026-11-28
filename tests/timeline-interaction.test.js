@@ -270,3 +270,28 @@ test('reduced motion retains direct scrubbing and keyboard/date-picker navigatio
   h.timeline.destroy();
   assert.equal(h.frames.size, 0);
 });
+
+test('static mode shows the ruler parked on All without input or publishing, then restores the real date', t => {
+  const h = harness(t), input = h.container.querySelector('.timeline-date-input');
+  const label = h.container.querySelector('.timeline-date');
+  const back = h.container.querySelector('.timeline-hint--back'), all = h.container.querySelector('.timeline-hint--all');
+  input.value = '2026-11-14'; h.emit(input, 'change');
+  const datedTransform = h.tape.style.transform;
+  h.scrub.length = 0;
+  h.timeline.setStatic(true);
+  assert.equal(label.textContent, 'All');
+  assert.equal(h.container.dataset.selection, 'all');
+  assert.ok(h.container.inert, 'not interactive');
+  assert.equal(back.hidden, true); assert.equal(all.hidden, true);
+  assert.notEqual(h.tape.style.transform, datedTransform, 'the ruler is drawn at the All dot');
+  assert.equal(h.scrub.length, 0, 'static display publishes nothing to playback');
+  assert.equal(h.timeline.getSelection(), '2026-11-14', 'the real selection is untouched');
+  h.timeline.setMemories([]); // a rebuild while static stays parked on All
+  assert.equal(label.textContent, 'All');
+  h.timeline.setStatic(false);
+  assert.equal(h.timeline.getSelection(), '2026-11-14');
+  assert.notEqual(label.textContent, 'All');
+  assert.equal(h.tape.style.transform, datedTransform, 'the ruler returns to the same position');
+  assert.equal(h.container.inert, false);
+  assert.equal(all.hidden, false, 'hints come back');
+});

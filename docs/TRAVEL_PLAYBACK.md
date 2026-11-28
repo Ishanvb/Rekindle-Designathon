@@ -10,6 +10,9 @@ Current contract, 2026-11-28: timeline, travel and Friends. Supersedes strict zo
   A tap on a date jumps to All; a tap at All jumps back to the date you were just on (latest day
   if none). Corner hints show where a tap goes: "All →" top-right on a date, "← date" top-left at
   All; both are tappable. Returning to All never moves the map camera. No separate reset button.
+- **Friends tab:** the timeline stays visible as a static display parked on the All dot (label "All",
+  no hints, no input, nothing published to playback). Returning to My Map restores the exact date
+  and ruler position from before (`timeline.setStatic`).
 - Ticks are uniform (memory counts never change their size). Heights rise exponentially
   toward the centre (only the ~3–4 nearest marks rise noticeably); **any mark** under the centre,
   day or subdivision, swells to the large gold centre while dragging; releasing on a subdivision
