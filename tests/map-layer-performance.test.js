@@ -130,8 +130,12 @@ test('Friends markers do no personal-map projection work and unchanged historica
       assert.doesNotMatch(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
       assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /<img|icon-user/);
     }
-    const clusters = [...h.activeMarkers].filter(marker => marker.element.className === 'loc-cluster');
-    assert.ok(clusters.length, 'the Friends fixture produces compact groups');
+    assert.equal([...h.activeMarkers].filter(marker => marker.element.classList.contains('loc-cluster')).length, 0,
+      'different physical places never group just because this projected view overlaps');
+    const together = { longitude: -80.53, latitude: 43.47, historical: true, timestamp: Date.parse('2026-11-28T12:00:00Z'), placeName: 'Campus' };
+    sharing.setFriendPosition('friend-raghav', together); sharing.setFriendPosition('friend-owen', together); h.flush();
+    const clusters = [...h.activeMarkers].filter(marker => marker.element.classList.contains('loc-cluster'));
+    assert.ok(clusters.length, 'people physically together produce a compact group');
     for (const { element } of clusters) {
       const members = element.dataset.members.split('|').length;
       const layout = members === 2 ? 'pair' : members === 3 ? 'triangle' : 'square';

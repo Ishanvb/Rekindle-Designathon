@@ -126,6 +126,8 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
   let draftLabel = null;
   let destroyed = false;
   const playbackFilter = createMemoryPlaybackFilter();
+  const ownerPlayback = new Map();
+  let selectedDate = null;
   let interactive = true;
   let mapContext = null;
   let clusterFrame = 0;
@@ -142,7 +144,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
     const scope = screen.dataset.mapScope || 'personal';
     let changed = false;
     for (const record of records) {
-      const eligible = record.scope === scope && playbackFilter.includes(record.memory);
+      const eligible = record.scope === scope && (ownerPlayback.get(record.memory.ownerId) || playbackFilter).includes(record.memory);
       if (record.eligible !== eligible) { record.eligible = eligible; changed = true; }
     }
     if (changed) clusterDirty = true;
@@ -155,6 +157,8 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
   mapContainer?.addEventListener('map-scope-change', syncScope);
 
   function setDate(date) {
+    selectedDate = date;
+    for (const filter of ownerPlayback.values()) filter.setDate(date);
     expandedIds.clear();
     clusterDirty = true;
     playbackFilter.setDate(date);
@@ -165,6 +169,14 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
     playbackFilter.setPlaybackTime(timestamp, options);
     // The map already schedules position/stack updates while moving. A clock
     // frame only needs extra work when a memory actually becomes eligible.
+    if (updateEligibility()) updateClusters();
+  }
+  function setOwnerPlaybackTime(ownerId, timestamp, options = {}) {
+    if (destroyed) return;
+    if (!ownerPlayback.has(ownerId)) {
+      const filter = createMemoryPlaybackFilter(); filter.setDate(selectedDate); ownerPlayback.set(ownerId, filter);
+    }
+    ownerPlayback.get(ownerId).setPlaybackTime(timestamp, options);
     if (updateEligibility()) updateClusters();
   }
   function setInteractive(value) {
@@ -398,7 +410,7 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
     element.dataset.experienceDate = memory.experienceDate || '';
     if (memory.id) element.dataset.memoryId = memory.id;
     const label = `${memory.type === 'photo' ? 'Photo' : memory.type[0].toUpperCase() + memory.type.slice(1)} memory`;
-    element.setAttribute('aria-label', `${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
+    element.setAttribute('aria-label', `${memory.ownerName ? `${memory.ownerName}’s ` : ''}${label}${memory.location.placeName ? ` at ${memory.location.placeName}` : ''}`);
     element.addEventListener('click', event => {
       event.stopPropagation();
       if (interactive && element.dataset.visible === 'true' && element.dataset.clustered !== 'true') onSelect?.(memory, element);
@@ -591,5 +603,5 @@ export function createMemoryLayer({ getMapController, screen, onSelect, onStackS
     ownedBlobURLs.clear();
   }
 
-  return { seed, setDate, setPlaybackTime, setInteractive, getMemories, showDraft, updateDraftLocation, clearDraft, place, destroy };
+  return { seed, setDate, setPlaybackTime, setOwnerPlaybackTime, setInteractive, getMemories, showDraft, updateDraftLocation, clearDraft, place, destroy };
 }

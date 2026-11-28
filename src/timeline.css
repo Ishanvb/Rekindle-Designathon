@@ -11,11 +11,10 @@
 .timeline-edge--soft{width:60px;backdrop-filter:blur(1.6px);-webkit-backdrop-filter:blur(1.6px)}
 .timeline-edge--strong{width:30px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){.memory-timeline,.timeline-tick,.timeline-date{transition:none}.timeline-tape{will-change:auto}}
-/* Corner hints: where a tap goes. "All →" top-right on a date; "← date" top-left at All. */
-.timeline-hint{position:absolute;top:16px;display:flex;align-items:center;gap:2px;height:18px;padding:0 5px;border-radius:9px;background:none;color:#f5f4f280;font-size:11px;letter-spacing:-.1px;white-space:nowrap;pointer-events:auto;text-shadow:0 1px 5px #0008;animation:timeline-hint-in .18s ease-out}
-.timeline-hint>svg{width:10px;height:10px;flex-shrink:0}
-.timeline-hint--back{left:2px}
-.timeline-hint--all{right:2px}
+/* Month shortcuts share the selected date's typography and baseline. */
+.timeline-hint{position:absolute;top:0;display:flex;align-items:center;gap:4px;height:27px;max-width:calc(50% - 48px);padding:0 2px;border-radius:14px;background:none;color:#b1b4b9;font-size:17px;line-height:24px;letter-spacing:-.25px;white-space:nowrap;pointer-events:auto;text-shadow:0 1px 5px #0008}
+.timeline-hint--back{left:0}
+.timeline-hint--all{right:0}
+.timeline-arrow{display:block;flex-shrink:0;width:16px;height:16px;background:currentColor;mask:url('../assets/icons/mingcute/left-fill.svg') center/contain no-repeat;-webkit-mask:url('../assets/icons/mingcute/left-fill.svg') center/contain no-repeat}
+.timeline-arrow--right{transform:rotate(180deg)}
 .timeline-hint:active{opacity:.55}
-@keyframes timeline-hint-in{from{opacity:0}}
-@media(prefers-reduced-motion:reduce){.timeline-hint{animation:none}}

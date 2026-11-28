@@ -87,7 +87,7 @@ export function initMemoryViewer(container, { onOpen, onClose } = {}) {
     }
     const place = document.createElement('p');
     place.className = 'memory-viewer-place';
-    place.textContent = memory.location?.placeName || 'Map location';
+    place.textContent = `${memory.ownerName ? `${memory.ownerName} · ` : ''}${memory.location?.placeName || 'Map location'}`;
     const date = document.createElement('p');
     date.className = 'memory-viewer-date';
     const calendar = memory.experienceDate ? new Date(`${memory.experienceDate}T12:00:00`) : null;

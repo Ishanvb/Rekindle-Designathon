@@ -95,3 +95,9 @@ Keep the refined geographic map, single atmosphere, smooth travel tail and blue 
 ## Latest Friends cluster appearance (2026-11-28)
 
 Restore compact multi-avatar groups in a fixed 42px footprint: side-by-side pair, triangular triple, 2×2 four-person grid, then three faces and a +N fourth slot. This supersedes the single representative photo with curved count/distance text. Preserve each face's accent colour, one shared group tap target, group framing before individual selection, and idle marker caches.
+
+## Latest Friends timeline and card lifecycle (2026-11-28)
+
+Friends keeps the shared exact-day timeline. Fictional independent histories/sample photos are in `src/friend-history.js`; home areas are invented public-route points, never real addresses/GPS. Frame everyone only when entering Friends, then keep its camera free during scrubbing and draw no Friends travel trails. Group avatars only when all members are within 15 geographic metres; different campus locations remain separate at all zooms, with small collision offsets/static position anchors if needed. Preserve the compact pair/triangle/square treatment for genuine colocation. Grey previous/next-month controls match the date text size and use filled MingCute arrows; the latest month advances to All. This supersedes earlier pixel-distance grouping and personal-only timeline contracts.
+
+Place sheet entrance must stay independent of model readiness. Visit generation tokens invalidate older async work; entry animation abort restores all hidden elements. Reset drag transforms on close/open. Repeated Back/Escape must complete the same return, and singles/stacks must reopen reliably. Keep animated race regressions in `tests/place-transitions.test.js`.

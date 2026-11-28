@@ -545,3 +545,13 @@ Buttons are 64px high; the email action and 52px Back use the shared glass class
 ## 2026-11-28 — Restore compact multi-avatar Friends clusters
 
 **Confirmed requirement:** restore the earlier collapsed group treatment: two profile pictures side by side, three in a triangle, four in a square, and a +N fourth slot for larger groups. The cluster keeps the same 42px footprint as a single person marker. This supersedes the single representative photo with curved count/distance label. Each face retains its accent border. The entire group remains one button that zooms to frame everyone before individual selection. Retain marker/projection caches and scope cleanup.
+
+## 2026-11-28 — Reliable card transitions, Friends history and month shortcuts
+
+**Confirmed requirements:** cards must reopen consistently from singles or stacks. Sheet entrance owns its frame independently of model preparation. Each visit has a generation token; obsolete model loads, close timers and entry animations cannot mutate a new visit. Entry motion is abortable and restores hidden photo/map elements. Interrupted sheet drags clear before reopening. Repeated Back/Escape shares one return transition.
+
+Friends retains the timeline with separate dated histories for Raghav, Owen and Stephen, primarily Waterloo and occasional Toronto days. Home areas, routines, dates and sample images are explicitly fictional demo data. Public cached OpenStreetMap paths provide interpolation only, not GPS records. Each friend's dates/locations independently filter their sample memories. On entry, frame all currently shown people once with padding; afterward Friends timeline scrubbing never follows, fits or pans the camera and draws no travel trails. Ishan's dated position remains independent and follows his existing trip.
+
+Avatar grouping uses real geographic proximity (all members within 15m), never screen overlap or zoom. Different campus locations stay separate at every zoom. Small screen offsets and short static position anchors keep separate avatars readable; they do not merge them into a shared group or imply travel paths. Actual colocated groups keep the pair/triangle/square treatment and group zoom.
+
+Month shortcuts flank the selected date, using matching 17px typography, grey labels and the existing filled MingCute chevrons. Last month/Next month preserve the day where available, clamp shorter months and history bounds, and the latest month leads to All. Ruler-tap All/return behavior stays intact.

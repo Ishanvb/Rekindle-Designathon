@@ -121,3 +121,30 @@ export function locationFanOffsets(count) {
     return [(index % columns - (rowCount - 1) / 2) * 64, (row - (rows - 1) / 2) * 66];
   });
 }
+
+/** Only people within the same small real-world spot share an avatar group. */
+export function colocatedPeople(people, radiusMeters = 15) {
+  const groups = [];
+  for (const person of people) {
+    const group = groups.find(members => members.every(member => distanceMeters(member, person) <= radiusMeters));
+    if (group) group.push(person); else groups.push([person]);
+  }
+  return groups.map(members => members.map(person => person.id));
+}
+
+/** Keep separate avatar buttons readable without merging their geographic anchors. */
+export function separateLocationPoints(points, spacing = 48) {
+  const placed = points.map(point => ({ ...point }));
+  for (let pass = 0; pass < 16; pass++) {
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+      let dx = placed[j].x - placed[i].x, dy = placed[j].y - placed[i].y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= spacing) continue;
+      if (distance < .01) { const angle = (i + j + 1) * 2.4; dx = Math.cos(angle); dy = Math.sin(angle); }
+      const length = Math.hypot(dx, dy), push = (spacing - distance) * .5;
+      const x = dx / length * push, y = dy / length * push;
+      placed[i].x -= x; placed[i].y -= y; placed[j].x += x; placed[j].y += y;
+    }
+  }
+  return new Map(placed.map((point, i) => [point.id, [point.x - points[i].x, point.y - points[i].y]]));
+}

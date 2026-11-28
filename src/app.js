@@ -20,6 +20,7 @@ import { arrangeDemoMemories } from './demo-trip-memories.js';
 import { createLocationHistoryLayer } from './location-history.js';
 import { createTravelCamera } from './travel-camera.js';
 import { initOnboarding } from './onboarding.js';
+import { createFriendHistories, createFriendsHistoryPlayback } from './friend-history.js';
 
 const $ = selector => document.querySelector(selector);
 const onboarding = initOnboarding({ root: $('#onboarding'), screen: $('#screen'), onComplete: () => memoryMap?.map.resize() });
@@ -31,6 +32,7 @@ let memoryViewer;
 let placeView;
 let timelineCameraPending = false;
 let locationHistoryLayer;
+let friendsHistoryPlayback;
 let travelCamera;
 let sky;
 let performanceMonitor;
@@ -39,6 +41,7 @@ let timelineSunTime = null;
 // dot follows them (src/trip-history.js).
 const tripMedia = scheduleTripMedia(TRIP_MEDIA, localToday());
 const locationHistory = createTripHistory({ media: tripMedia });
+const friendFixture = createFriendHistories({ startDate: locationHistory.startDate, endDate: locationHistory.endDate });
 const mapSegments = [...document.querySelectorAll('.map-segment')];
 
 function selectMapScope(scope, { focus = false } = {}) {
@@ -47,7 +50,8 @@ function selectMapScope(scope, { focus = false } = {}) {
   mapScope = scope;
   memoryMap?.setTimelineTime?.(scope === 'personal' ? timelineSunTime : null);
   memoryViewer?.close();
-  timeline?.setVisible(scope === 'personal');
+  timeline?.setVisible(true);
+  if (changed) timeline?.setMemories(memoryLayer.getMemories().filter(memory => (memory.scope || 'personal') === scope));
   $('#screen').dataset.mapScope = scope;
   $('#map').dataset.mapScope = scope;
   $('#map').setAttribute('aria-label', `${scope === 'personal' ? 'My map' : 'Friends map'}. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom.`);
@@ -59,7 +63,13 @@ function selectMapScope(scope, { focus = false } = {}) {
   }
   setPanel(null, { restoreFocus: false });
   // Future media layers can react to scope without replacing the map or camera.
-  if (changed) $('#map').dispatchEvent(new CustomEvent('map-scope-change', { bubbles: true, detail: { scope } }));
+  if (changed) {
+    $('#map').dispatchEvent(new CustomEvent('map-scope-change', { bubbles: true, detail: { scope } }));
+    memoryLayer.setDate(timeline.getSelection());
+    locationHistoryLayer?.setTime(timelineSunTime, { immediate: true });
+    friendsHistoryPlayback?.setTime(timelineSunTime, { immediate: true });
+    if (scope === 'friends') locationSharing?.frameEveryone();
+  }
 }
 
 for (const segment of mapSegments) {
@@ -282,6 +292,7 @@ let lastLookupAt = 0;
 const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen'),
   onSelect(memory, element) {
     if ($('#screen').classList.contains('creation-open')) return;
+    memoryViewer.close();
     if (placeView?.selectMemory(memory, element)) return;
     memoryViewer.show(memory, element);
   },
@@ -296,7 +307,7 @@ memoryViewer = initMemoryViewer($('#memory-viewer'), {
     locationSharing?.close({ restoreFocus: false });
     timeline?.setVisible(false);
   },
-  onClose() { timeline?.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open')); },
+  onClose() { timeline?.setVisible(!$('#screen').classList.contains('creation-open')); },
 });
 
 function followHistoryPosition(position, playback = locationHistoryLayer?.getPlayback()) {
@@ -309,7 +320,7 @@ timeline = initTimeline($('#memory-timeline'), {
   onScrub({ date, phase, scrubVelocity, interacting }) {
     // Returning to All keeps the current view: the dot updates, the camera stays.
     if (date === null) { timelineCameraPending = false; travelCamera?.interrupt(); }
-    if (mapScope === 'personal') {
+    {
       // The final interval travels from today's noon to the latest recorded
       // sample, so returning to All never teleports the location dot.
       const latestTime = locationHistory.samples.at(-1).timestamp;
@@ -317,13 +328,15 @@ timeline = initTimeline($('#memory-timeline'), {
         ? Math.min(date, latestTime) + (latestTime - Math.min(date, latestTime)) * (phase + 1) : date;
       timelineSunTime = time;
       memoryMap?.setTimelineTime(time, { continuous: true });
-      locationHistoryLayer?.setTime(time, { scrubVelocity, interacting });
+      locationHistoryLayer?.setTime(time, { scrubVelocity, interacting, immediate: mapScope === 'friends' });
+      friendsHistoryPlayback?.setTime(time, { scrubVelocity, interacting, immediate: mapScope !== 'friends' || matchMedia('(prefers-reduced-motion: reduce)').matches });
     }
   },
   onChange(date) {
     timelineCameraPending = date !== null;
     clearTimeout(restoreCameraTimer);
     memoryViewer.close();
+    locationSharing?.close({ restoreFocus: false });
     memoryLayer.setDate(date);
   },
 });
@@ -499,7 +512,7 @@ const composer = initMemoryComposer($('#memory-composer'), {
       await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
       memoryMap?.map.stop();
       await memoryLayer.place(memory, origin);
-      timeline.setMemories(memoryLayer.getMemories());
+      timeline.setMemories(memoryLayer.getMemories().filter(memory => (memory.scope || 'personal') === mapScope));
     }
     finally { creationTray.setBusy(false); }
   },
@@ -531,7 +544,7 @@ const creationTray = initCreationTray({
   onClose({ saved }) {
     composer.reset();
     memoryLayer.setInteractive(true);
-    timeline.setVisible(mapScope === 'personal');
+    timeline.setVisible(true);
     const restore = cameraBeforeCreation;
     const session = ++creationSession;
     // setPadding interrupts camera flights. Restore only once the closing split
@@ -603,8 +616,8 @@ try {
     // Trip media keep their real capture dates and positions; the place fixtures and demo
     // annotations are dated by their visit in the same history.
     const tripMemories = tripMedia.map(memory => ({ ...memory, location: { ...memory.location }, scope: 'personal' }));
-    await memoryLayer.seed([...arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory), ...tripMemories]);
-    timeline.setMemories(memoryLayer.getMemories());
+    await memoryLayer.seed([...arrangeDemoMemories([...collection, ...createDemoAnnotations()], locationHistory), ...tripMemories, ...friendFixture.memories]);
+    timeline.setMemories(memoryLayer.getMemories().filter(memory => (memory.scope || 'personal') === mapScope));
   }).catch(error => console.warn('Memory collection unavailable:', error));
   memoryMap.map.on('movestart', event => {
     if (!previewMemory || previewFlying || reviewLocked || (performance.now() < splitSettlesAt && !event.originalEvent)) return;
@@ -615,7 +628,7 @@ try {
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
     try {
-      locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
+      locationSharing = initLocationSharing({ controller: memoryMap, historyPlayback: true, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
       locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
         onPosition: (position, playback) => {
           locationSharing.setSelfPosition(position);
@@ -623,7 +636,14 @@ try {
           followHistoryPosition(position, playback);
         } });
       locationHistoryLayer.setTime(null);
-      timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
+      friendsHistoryPlayback = createFriendsHistoryPlayback({ fixture: friendFixture,
+        onPosition(id, position, playback) {
+          locationSharing.setFriendPosition(id, position);
+          memoryLayer.setOwnerPlaybackTime(id, position.historical ? position.timestamp : null, { position, settled: playback.settled });
+        },
+      });
+      friendsHistoryPlayback.setTime(null);
+      timeline.setVisible(!$('#screen').classList.contains('creation-open'));
     } catch (error) {
       console.error('Location sharing failed to start:', error); // Keep the map usable.
     }
@@ -639,4 +659,4 @@ try {
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
 
-window.addEventListener('pagehide', () => { cancelAnimationFrame(cursorFrame); performanceMonitor?.destroy(); placeView?.destroy(); sky?.destroy(); travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
+window.addEventListener('pagehide', () => { cancelAnimationFrame(cursorFrame); performanceMonitor?.destroy(); placeView?.destroy(); sky?.destroy(); travelCamera?.destroy(); composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); friendsHistoryPlayback?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
