@@ -1,4 +1,6 @@
 import { initCreationTray } from './creation.js';
+import { initMemoryComposer } from './memory-composer.js';
+import { createMemoryLayer } from './memory-layer.js';
 import { initPlacePreview } from './place/place.js';
 
 const $ = selector => document.querySelector(selector);
@@ -12,7 +14,7 @@ function selectMapScope(scope, { focus = false } = {}) {
   mapScope = scope;
   $('#screen').dataset.mapScope = scope;
   $('#map').dataset.mapScope = scope;
-  $('#map').setAttribute('aria-label', `${scope === 'personal' ? 'Your map' : 'Friends map'}. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom.`);
+  $('#map').setAttribute('aria-label', `${scope === 'personal' ? 'My map' : 'Friends map'}. Drag to explore, scroll or pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom.`);
   for (const segment of mapSegments) {
     const selected = segment.dataset.scope === scope;
     segment.setAttribute('aria-checked', String(selected));
@@ -42,15 +44,132 @@ function setPanel(panel, { restoreFocus = true } = {}) {
   $('#profile-panel').inert = !profileOpen;
   $('#profile-button').setAttribute('aria-expanded', String(profileOpen));
   $('#popover-dismiss').hidden = !panel;
+  // Reopening the card always starts at the main view.
+  if (!profileOpen) setTimeout(() => { if (openPanel !== 'profile') resetProfileViews(); }, 260);
   if (!panel && restoreFocus && previous) {
     $('#profile-button').focus({ preventScroll: true });
   }
 }
 
 $('#profile-button').addEventListener('click', () => setPanel(openPanel === 'profile' ? null : 'profile'));
-$('#profile-map').addEventListener('click', () => selectMapScope('personal', { focus: true }));
+// Profile photo: chosen locally for this session only; nothing is uploaded or saved.
+let profilePhotoUrl;
+$('#profile-photo').addEventListener('click', () => $('#profile-photo-input').click());
+$('#profile-photo-input').addEventListener('change', event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+  profilePhotoUrl = URL.createObjectURL(file);
+  $('#profile-photo-image').src = profilePhotoUrl;
+  $('#profile-photo-image').hidden = false;
+  event.target.value = '';
+});
+// Profile sub-screens. Views slide within the card and the card's height eases to
+// the new view. A small stack lets Back return to wherever a view was opened from.
+const profileViews = new Map([...document.querySelectorAll('.profile-view')].map(view => [view.dataset.view, view]));
+let profileStack = ['main'];
+let profileOpeners = [];
+const currentProfileView = () => profileStack.at(-1);
+
+function showProfileView(name, { opener = null, back = false, animate = true } = {}) {
+  const from = profileViews.get(currentProfileView());
+  const to = profileViews.get(name);
+  if (from === to) return;
+  const box = $('#profile-views');
+  const startHeight = box.offsetHeight;
+  if (back) profileStack.pop(); else { profileStack.push(name); profileOpeners.push(opener); }
+  from.classList.remove('active');
+  from.inert = true;
+  to.classList.add('active');
+  to.inert = false;
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    box.animate([{ height: `${startHeight}px` }, { height: `${box.offsetHeight}px` }], { duration: 340, easing: 'cubic-bezier(.22,.8,.22,1)' });
+  }
+}
+function profileBack() {
+  if (profileStack.length < 2) return;
+  const opener = profileOpeners.pop();
+  showProfileView(profileStack.at(-2), { back: true });
+  opener?.focus({ preventScroll: true });
+}
+function resetProfileViews() {
+  while (profileStack.length > 1) showProfileView(profileStack.at(-2), { back: true, animate: false });
+  profileOpeners = [];
+}
+for (const row of document.querySelectorAll('[data-profile-action]')) {
+  row.addEventListener('click', () => {
+    showProfileView(row.dataset.profileAction, { opener: row });
+    if (row.dataset.profileAction === 'password') refreshPassword(); // Clear any earlier result note.
+    const view = profileViews.get(row.dataset.profileAction);
+    (view.querySelector('input') || view.querySelector('.view-back')).focus({ preventScroll: true });
+  });
+}
+for (const button of document.querySelectorAll('.view-back')) button.addEventListener('click', profileBack);
+for (const button of document.querySelectorAll('[data-profile-go]')) {
+  button.addEventListener('click', () => {
+    showProfileView(button.dataset.profileGo, { opener: button });
+    profileViews.get(button.dataset.profileGo).querySelector('input')?.focus({ preventScroll: true });
+  });
+}
+
+// Add friends: there is no account service yet, so searches honestly find no one.
+$('#friend-search').addEventListener('input', event => {
+  const query = event.target.value.trim();
+  $('#friend-search-title').textContent = query ? 'No one found' : 'Find your friends';
+  $('#friend-search-text').textContent = query
+    ? `No results for “${query}”. Friend search will work once accounts are connected.`
+    : 'Search for someone by their username to send a friend request.';
+});
+
+// Email and phone are kept only in this session's memory and shown in the account rows.
+function contactForm({ form, input, submit, remove, row, isValid, emptyValue, addLabel, updateLabel }) {
+  let saved = '';
+  const refresh = () => {
+    const value = $(input).value.trim();
+    $(submit).disabled = !isValid(value) || value === saved;
+    $(submit).textContent = saved ? updateLabel : addLabel;
+    $(remove).hidden = !saved;
+  };
+  const setSaved = value => {
+    saved = value;
+    $(`[data-profile-action="${row}"] .row-value`).textContent = value || emptyValue;
+    $(input).value = value;
+    refresh();
+  };
+  $(input).addEventListener('input', refresh);
+  $(form).addEventListener('submit', event => {
+    event.preventDefault();
+    const value = $(input).value.trim();
+    if (!isValid(value)) return;
+    setSaved(value);
+    profileBack();
+  });
+  $(remove).addEventListener('click', () => { setSaved(''); profileBack(); });
+  refresh();
+}
+contactForm({ form: '#email-form', input: '#email-input', submit: '#email-submit', remove: '#email-remove', row: 'email', emptyValue: 'Not linked', addLabel: 'Link email', updateLabel: 'Update email', isValid: value => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value) });
+contactForm({ form: '#phone-form', input: '#phone-input', submit: '#phone-submit', remove: '#phone-remove', row: 'phone', emptyValue: 'Not added', addLabel: 'Add phone number', updateLabel: 'Update phone number', isValid: value => /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, '').length >= 7 && value.replace(/\D/g, '').length <= 15 });
+
+// Password: validated here, but no account service exists, so nothing is changed or stored.
+const passwordFields = ['#password-current', '#password-new', '#password-confirm'];
+function refreshPassword() {
+  const [current, next, confirm] = passwordFields.map(selector => $(selector).value);
+  const error = next && next.length < 8 ? 'Use at least 8 characters.' : confirm && next !== confirm ? 'Passwords don’t match.' : '';
+  $('#password-error').textContent = error;
+  $('#password-submit').disabled = !current || !next || !confirm || Boolean(error);
+  $('#password-note').textContent = '';
+}
+for (const selector of passwordFields) $(selector).addEventListener('input', refreshPassword);
+$('#password-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if ($('#password-submit').disabled) return;
+  for (const selector of passwordFields) $(selector).value = '';
+  refreshPassword();
+  $('#password-note').textContent = 'No account service is connected yet, so your password was not changed.';
+});
 $('#popover-dismiss').addEventListener('click', () => setPanel(null));
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && openPanel === 'profile' && profileStack.length > 1) { event.preventDefault(); profileBack(); return; }
   if (event.key === 'Escape' && openPanel) { event.preventDefault(); setPanel(null); }
 });
 // These are nonmodal popovers: tabbing away closes them without moving focus.
@@ -60,10 +179,101 @@ $('#screen').addEventListener('focusout', event => {
   if (!allowed.some(selector => $(selector).contains(event.relatedTarget))) setPanel(null, { restoreFocus: false });
 });
 
-initCreationTray({
+let cameraBeforeCreation = null;
+let previewMemory = null;
+let previewGeneration = 0;
+let paddingFrame = 0;
+let splitSettlesAt = 0;
+let creationSession = 0;
+let restoreCameraTimer = 0;
+const memoryLayer = createMemoryLayer({ getMapController: () => memoryMap, screen: $('#screen') });
+
+function selectedLocation(original) {
+  const center = memoryMap?.map.getCenter();
+  if (!center) return { longitude: -79.389, latitude: 43.649, placeName: 'Toronto' };
+  const unchanged = original && Math.abs(center.lng - original.longitude) < .0002 && Math.abs(center.lat - original.latitude) < .0002;
+  return { longitude: center.lng, latitude: center.lat, placeName: unchanged ? original.placeName : 'Selected location' };
+}
+
+// Keep the geographic center in the visible upper slice while the full-size
+// canvas scales and lifts. Matching the actual CSS transform avoids a camera jump.
+function syncSplitCamera() {
+  cancelAnimationFrame(paddingFrame);
+  const started = performance.now();
+  splitSettlesAt = started + 650;
+  function tick() {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle($('#map-surface')).transform);
+    const lift = Math.max(0, -matrix.m42);
+    const scale = matrix.a || 1;
+    const top = Math.min(780, lift / scale);
+    $('#screen').style.setProperty('--creation-visible-bottom', `${844 * scale - lift}px`);
+    if (memoryMap && Math.abs(memoryMap.map.getPadding().top - top) > .1) memoryMap.map.setPadding({ top, bottom: 0, left: 0, right: 0 });
+    if (performance.now() - started < 650) paddingFrame = requestAnimationFrame(tick);
+    else paddingFrame = 0;
+  }
+  paddingFrame = requestAnimationFrame(tick);
+}
+
+const composer = initMemoryComposer($('#memory-composer'), {
+  onBack: () => creationTray.showChoices(),
+  onClose: options => creationTray.close(options),
+  onClearPreview() { previewGeneration++; previewMemory = null; memoryLayer.clearDraft(); memoryMap?.map.stop(); },
+  getLocation: selectedLocation,
+  async onPreview(memory) {
+    const current = ++previewGeneration;
+    previewMemory = memory;
+    if (!memoryMap) throw new Error('Map unavailable');
+    await memoryMap.ready;
+    if (current !== previewGeneration) return;
+    memoryLayer.showDraft(memory);
+    // Let the split settle before flying, so camera padding and flight never
+    // compete. A Back/Cancel invalidates this pending transition immediately.
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
+    if (current !== previewGeneration) return;
+    const map = memoryMap.map;
+    if (memory.locationSource === 'demo') {
+      map.stop();
+      await new Promise(resolve => {
+        map.once('moveend', resolve);
+        map.flyTo({ center: [memory.location.longitude, memory.location.latitude], zoom: 14.2,
+          pitch: 0, bearing: 0, duration: 1100, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, essential: false });
+      });
+    }
+    if (current === previewGeneration) composer.updateLocation(selectedLocation(memory.location));
+  },
+  async onAdd(memory, origin) {
+    creationTray.setBusy(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, splitSettlesAt - performance.now() + 30)));
+      memoryMap?.map.stop();
+      await memoryLayer.place(memory, origin);
+    }
+    finally { creationTray.setBusy(false); }
+  },
+});
+
+const creationTray = initCreationTray({
   onOpen() {
+    creationSession++;
+    clearTimeout(restoreCameraTimer);
     setPanel(null, { restoreFocus: false });
     memoryMap?.map.stop();
+    const map = memoryMap?.map;
+    cameraBeforeCreation = map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : null;
+    selectMapScope('personal');
+  },
+  onSelect: type => composer.open(type),
+  onLayout: syncSplitCamera,
+  onClose({ saved }) {
+    composer.reset();
+    const restore = cameraBeforeCreation;
+    const session = ++creationSession;
+    // setPadding interrupts camera flights. Restore only once the closing split
+    // has settled, and discard the restore if another editor opens meanwhile.
+    if (!saved && restore) restoreCameraTimer = setTimeout(() => {
+      if (session === creationSession) memoryMap?.map.flyTo({ ...restore, duration: 900, essential: false });
+    }, Math.max(0, splitSettlesAt - performance.now() + 30));
+    cameraBeforeCreation = null;
   },
 });
 
@@ -104,6 +314,11 @@ try {
   const { createMemoryMap } = await import('./map.js');
   memoryMap = createMemoryMap($('#map'));
   placePreview?.attach(memoryMap);
+  import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
+  memoryMap.ready.then(() => import('./markers.js')).then(({ createPlaceMarkers }) => createPlaceMarkers(memoryMap.map)).catch(error => console.warn('Place markers unavailable:', error));
+  memoryMap.map.on('moveend', () => {
+    if (previewMemory) composer.updateLocation(selectedLocation(previewMemory.location));
+  });
   const timeout = setTimeout(() => showMapError('The map is taking a little longer. Check your connection and try again.'), 30000);
   memoryMap.ready.then(() => {
     clearTimeout(timeout);
@@ -117,3 +332,5 @@ try {
   console.error('Map initialization failed:', error);
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
+
+window.addEventListener('pagehide', () => { composer.reset(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });

@@ -25,28 +25,6 @@ export function renderPlaceSheet(sheet, place) {
     </ol>`;
 }
 
-/** Lifts the selected place's real footprint above neighbouring volumes. */
-export function addPlaceHighlight(map, place) {
-  // Recede the surrounding campus so the selected place reads as the subject.
-  if (map.getLayer('buildings-3d')) map.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', .38);
-  map.addSource('place-highlight', {
-    type: 'geojson',
-    data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [place.footprint] } },
-  });
-  map.addLayer({
-    id: 'place-highlight',
-    type: 'fill-extrusion',
-    source: 'place-highlight',
-    paint: {
-      'fill-extrusion-color': '#dfe4ea',
-      // Slightly taller than the basemap volume so the two never z-fight.
-      'fill-extrusion-height': place.levels * 3.8 + 1,
-      'fill-extrusion-opacity': .96,
-      'fill-extrusion-vertical-gradient': true,
-    },
-  });
-}
-
 /**
  * Design preview only: `?screen=place` shows the STC place view statically.
  * Pin taps and transitions between screens are intentionally not wired yet.
@@ -71,11 +49,13 @@ export function initPlacePreview(screen) {
   screen.dataset.view = 'place';
   renderPlaceSheet(sheet, STC_PLACE);
   return {
-    /** Frames the place above the sheet before the first render, then highlights it. */
-    attach({ map, ready }) {
-      map.setPadding({ top: 40, bottom: 428 });
-      map.jumpTo(placeCamera(STC_PLACE));
-      ready.then(() => addPlaceHighlight(map, STC_PLACE));
+    /** Frames the place above the sheet; the shared miniature layer draws the building. */
+    attach({ map }) {
+      // Move only once the style exists: camera listeners (e.g. sun.js) read style state.
+      map.once('style.load', () => {
+        map.setPadding({ top: 40, bottom: 428 });
+        map.jumpTo(placeCamera(STC_PLACE));
+      });
     },
   };
 }

@@ -18,7 +18,7 @@ Young adults, especially university students moving between home, campus, cities
 
 ## Information architecture
 
-The map is the application, not one tab in it. Keep a persistent full-screen map, a compact top-centre **Your Map / Friends** switcher defaulting to Your Map, a top-right profile/configuration entry, a bottom plus entry for the contextual add chooser, optional timeline mode, and contextual memory viewing/creation surfaces. Reveal secondary functions when needed. No permanent dashboard, bottom navigation or dedicated social feed.
+The map is the application, not one tab in it. Keep a persistent full-screen map, a compact top-centre **My Map / Friends** switcher defaulting to My Map, a top-right profile/configuration entry, a bottom plus entry for the contextual add chooser, optional timeline mode, and contextual memory viewing/creation surfaces. Reveal secondary functions when needed. No permanent dashboard, bottom navigation or dedicated social feed.
 
 ## Content objects
 
@@ -32,7 +32,9 @@ The map is the application, not one tab in it. Keep a persistent full-screen map
 
 Personal memories are private by default. Becoming friends must not expose an entire history. Group membership exposes only content explicitly shared with that group. Users should eventually be able to edit, unshare and delete content and control sensitive locations. Recording conversations requires appropriate consent. Do not automatically play audio. Neither continuous GPS nor live location broadcasting is required.
 
-The current prototype contains no fictional people, demo memories or active memory persistence. It implements no accounts, access control or actual sharing; the switcher changes local UI scope, and Friends remains empty. The add chooser only selects a proposed media type: it does not capture, upload or save content, or request camera/microphone permissions. Do not claim these privacy intentions are implemented backend protections.
+The prototype starts with an empty map and no fictional people. The user has authorized a local demo photo/video library for testing creation. Choosing media, writing a note or explicitly recording audio can create a private session-only artefact at a confirmed location; reloading clears it. Audio uses microphone permission only after the user starts recording. Photos and videos have approximate, explicitly marked demo locations; there is no device-library access or EXIF extraction. Media is not uploaded. No accounts, server access controls, persistence or actual sharing exist; Friends remains empty. These local boundaries are not implemented backend privacy protections. Original experience dates, mixed media and multi-map sharing remain future product requirements.
+
+The profile card retains the teammate’s photo, friends and account screens. Photo selection is an explicit local file picker; its preview and email/phone values last only for the session. Friend search/requests/management show honest empty states without an account service. Password submission validates and clears fields but does not change or store a password. The card no longer links to the map, and its former Private by default tag is removed. No hover effects are used. These account-shaped screens do not implement authentication, account recovery or sharing.
 
 ## Challenge fit
 
