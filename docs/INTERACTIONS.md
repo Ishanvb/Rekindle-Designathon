@@ -2,7 +2,7 @@
 
 ## Current implementation: map and creation prototype
 
-The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom timeline and right-aligned circular plus entry for four creation flows. No presentation UI exists outside the phone. All 14 authentic media fixtures and eight clearly supplemental demo note/audio fixtures appear as geographic tiles on My Map; a confirmed photo, note, audio or video adds a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Building-miniature icons/city-building stacks are removed. The timeline filters exact active days and tile taps open memory detail with explicit playback. Session-memory stacking, full media management and plane flights remain planned. Bottom navigation remains absent.
+The interface includes the real map, My Map / Friends switcher, profile, decorative top/bottom progressive blur and a bottom timeline and right-aligned circular plus entry for four creation flows. No presentation UI exists outside the phone. All 14 authentic media fixtures and eight clearly supplemental demo note/audio fixtures appear as geographic tiles on My Map; a confirmed photo, note, audio or video adds a private session-only tile. The chooser uses decorative sample artwork, while the photo/video editors use a user-authorized local demo library. Building-miniature icons/city-building stacks are removed. The timeline filters exact experience days while continuously traversing every calendar day and tile taps open memory detail with explicit playback. Session-memory stacking, full media management and plane flights remain planned. Bottom navigation remains absent.
 
 ### Real geography and globe
 
@@ -10,7 +10,7 @@ The map stays mounted for the entire session. Drag to pan/rotate, wheel or pinch
 
 For fast keyboard inspection, focus the map and use **Home** to frame Earth or **End** to return to downtown Toronto. These shortcuts add no on-screen controls. At close zoom, right-drag or Control-drag tilts/rotates; on touch use two-finger vertical tilt. Shift+Up/Down also changes pitch. Buildings extrude from zoom 14 to 15 using available footprints/heights. Reduced motion removes camera animation. Timeline integration can call `flyTo({ longitude, latitude, zoom, duration })` on the controller from `createMemoryMap`; the method stops an in-progress flight before starting another. Coordinates use longitude/latitude, never illustration pixels.
 
-Do not ask for geolocation implicitly. No device location, background tracking or route inference is involved. The starting coordinates and My Map’s blue self-location dot use a fixed public demo location.
+Do not ask for geolocation implicitly. No device location, background tracking or route inference is involved. The starting map coordinates are a fixed public location; My Map’s blue self dot uses explicitly synthetic public-place history, with the latest point shown in All.
 
 ### Map switcher
 
@@ -38,7 +38,7 @@ Do not fill these screens with invented people or account details.
 
 ### Live location sharing
 
-My Map hides friend/self avatar pins, clusters, callouts and people sheets; the only location indicator there is a blue dot for the simulated self position, with a white edge and gentle ripple. Switching back closes an open location sheet. Beginning memory creation selects My Map and keeps Friends avatar overlays hidden. Scope changes fade memory tiles out and spring people markers in; animate children without disturbing MapLibre’s geographic transforms.
+My Map hides friend/self avatar pins, clusters, callouts and people sheets; the only location indicator there is a blue dot for the selected synthetic history position (latest in All), with a white edge and gentle ripple. Switching back closes an open location sheet. Beginning memory creation selects My Map and keeps Friends avatar overlays hidden. Scope changes fade memory tiles out and spring people markers in; animate children without disturbing MapLibre’s geographic transforms.
 
 Find My / Life360-style avatar pins appear **only while Friends is selected**. Fallback avatars use the same filled person icon on a dark surface, with a distinct accent colour per person. A rounded tail continues the outline down to the exact spot. Markers pulse softly while live (updated within the last minute), show no pulse when stale, and retain clear paused/stale status. The self avatar can use a selected profile photo.
 
@@ -51,7 +51,7 @@ Find My / Life360-style avatar pins appear **only while Friends is selected**. F
 
 Close with ×, Escape (focus returns to the marker), the grabber (tap or drag down), or a tap on empty map. Opening the profile or the add tray closes it. Live demo friends drift a few metres every 3 seconds; times refresh without stealing focus.
 
-Data: friends come from the labelled fixture `src/demo-friends.js`; your position is a fixed simulated spot downtown. No device location is read and nothing is sent anywhere.
+Data: friends come from the labelled fixture `src/demo-friends.js`; the personal blue dot follows synthetic daily history and ends at the Science Teaching Complex in Waterloo. Friends fixtures remain separate simulated people. No device location is read and nothing is sent anywhere.
 
 ### Add chooser and split view
 
@@ -109,18 +109,21 @@ Show the seeded authentic photo/video tiles, supplemental demo note/audio tiles 
 
 Tapping a memory opens a compact bottom card with its content, place and experience date. Notes are readable; photos show their image; audio and video have explicit playback controls and never autoplay. Supplemental fixtures show Demo provenance. Close the card and stop playback when map scope changes, the timeline selects another date, or creation starts. Preserve focus return and Escape dismissal. The viewer uses the existing map and does not expose the removed building icons.
 
-### Active-day timeline
+### Continuous daily timeline and demo location history
 
-The rail shares the bottom row with a circular plus button at the right, over a darker backdrop for contrast. A long gold/yellow stem stays fixed in the rail’s centre, with All, Today or the selected date above it. The right edge progressively blurs/fades as it approaches the plus button. The initial state and rightmost endpoint are **All**, showing every memory.
+The rail shares the bottom row with a circular plus button at the right, over a darker backdrop for contrast. A long gold/yellow stem stays fixed in the rail’s centre, with All, Today or the selected date above it. The right edge progressively blurs/fades as it approaches the plus button. The initial state and rightmost endpoint are **All**, showing every memory and the latest demo self position.
 
-Scrubbing left from All moves into the recent active days. Only dates with memories are selectable; compact, nonselectable dots/short stems represent inactive spans so long gaps do not require endless scrolling. Do not show gap text on the rail; retain the duration in accessible descriptions. The selected day shows **only** memories whose experienceDate matches, not a cumulative set or dimmed surrounding dates. While filtering, a larger white Go back to All button with black text and a filled MingCute undo icon resets the rail and restores every memory.
+Scrubbing left from All moves into earlier time. Every calendar day appears at equal spacing, including dates without memories; the ruler interpolates continuous timestamps between days. Use quiet dots/short stems without visible gap wording. This supersedes the earlier active-day-only/skip-gap design. The selected day shows **only** memories whose experienceDate matches, not a cumulative set or dimmed surrounding dates. A larger white Go back to All button with black text and filled MingCute undo icon restores all memories, clears the history trail and returns the blue dot to its latest demo position.
 
-Pointer dragging tracks directly, then settles to an active date with restrained momentum. Wheel and keyboard navigation are alternatives; Home/End reach the endpoints. Announce the selected date and count. Update memory visibility while scrubbing, but fit the selected day’s geographic points only after the rail settles. If zoom is below 6, preserve that globe-scale zoom instead of diving into street level. Interrupt old camera movement on a new selection or map gesture; do not queue flights or move the camera every frame. Reduced motion removes inertial/camera travel. This replaces the earlier empty-day stop and quiet-day message design. At globe zoom, moving the ruler also advances or reverses an art-directed sunlight phase; it does not reconstruct the capture time or historical astronomical lighting. Returning to All restores real-time sunlight.
+Pointer dragging tracks directly, then settles with restrained momentum. Wheel and keyboard navigation are alternatives; Home/End reach the endpoints, and the date label allows a date jump. Announce date and count, including zero-memory days. Update the historical dot and trail continuously during scrubbing. Only after settling, pan to the selected position using center-only easeTo while preserving apparent magnification at all scales, including globe latitude compensation. Never fitBounds or flyTo for timeline selection. A new selection or map gesture interrupts old movement; transitions never queue. Reduced motion removes inertial/camera travel.
 
-The default collection contains 14 authentic photo/video fixtures plus six illustrative notes and two synthetic sample voice memos. Authentic assets retain capture metadata or their current upload-day fallback. Supplemental notes/audio have explicit scenario dates and Demo provenance; they are not Eshan’s historical writing, recordings or travel dates.
+At globe zoom, the ruler also advances or reverses an art-directed sunlight phase. It does not reconstruct capture time or historical astronomical lighting. Returning to All restores real-time sunlight.
 
-### Planned city change flight
-When the selected day's city differs from the city in view, the camera pulls out to the globe, a small plane flies along a thin dashed great-circle arc between the two cities, the arc fades, and the camera settles on the new city's places (about 6 s total). It connects cities only, never street routes, because the trip is real (DECISIONS). Any new day selection, timeline exit or map gesture interrupts it and the camera jumps to the target; transitions never queue. With reduced motion the camera jumps directly with no plane or arc.
+`src/demo-location-history.js` supplies a deterministic fictional sequence from August 12 through today: Toronto, an 8-hour overnight flight arriving in Barcelona August 14, Barcelona through September 19, a 9-hour flight arriving Delhi September 20, a 14-hour return flight October 4, Toronto, then a two-hour drive to Waterloo for yesterday/today. It includes every day, three public-place visits on ordinary days and overnight dwells. UTC timestamps are scenario values, independent of authentic media capture dates. No device location is read.
+
+The blue dot interpolates straight/geodesic ground legs and great-circle flights; no plane icon is needed. A recent 72-hour trail provides context without displaying the whole trip at once. These are approximate connections between public stops, not road-routing results or evidence of actual travel. Empty-memory days still have location history. The latest demo position is the Science Teaching Complex in Waterloo.
+
+The memory collection remains 14 authentic photo/video fixtures plus six illustrative notes and two synthetic sample voice memos. Authentic assets retain capture metadata or their upload-day fallback. Supplemental notes/audio and daily location history have explicit Demo provenance, not Eshan’s historical writing, recordings or GPS traces.
 
 ## Future product contracts — deliberately deferred
 
@@ -128,8 +131,8 @@ These remain product requirements beyond the current prototype:
 
 - The production memory model uses original dates, places and optional people. Session artefacts now include an editable experience date separate from addedAt; authentic team photos/videos are integrated, while mixed-media records remain deferred. User-authorized demo media must remain identified as sample content.
 - At close zoom show individual memories; at wider zoom let the same objects gather into tactile stacks. Evaluate overlap, representative imagery and thresholds with real data.
-- Full media management and persistent creation will extend the current tap viewer/session flow while preserving map context. Audio requires explicit playback. Never infer tracked travel routes from sparse memories. City-to-city plane flights remain deferred.
-- Keep exact-day filtering and All reset as timeline navigation evolves. Explore faster long-range navigation and dense same-day geography without turning missing dates into selectable stops or making the filter cumulative.
+- Full media management and persistent creation will extend the current tap viewer/session flow while preserving map context. Audio requires explicit playback. Never infer tracked travel routes from sparse memories. A separate plane-icon presentation remains deferred; the synthetic historical dot already moves along great-circle flight legs.
+- Keep continuous daily/time navigation, exact-day memory filtering and All reset as navigation evolves. Explore faster long-range navigation and dense same-day geography without removing empty-memory days or making the filter cumulative.
 - Calendar dates must remain distinct from upload timestamps. Do not convert date-only memories through local-midnight UTC or invent original times. Preserve known original timezones.
 - Real map switching updates the same canvas with intentional sharing permissions. The My Map / Friends scope switcher is established; friend/group organization within Friends remains open, and accounts/shared access need a backend.
 

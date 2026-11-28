@@ -376,6 +376,27 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     if (selected === self) renderSheet();
   });
 
+  function setSelfPosition(position) {
+    if (destroyed || !position || !Number.isFinite(position.longitude) || Math.abs(position.longitude) > 180
+      || !Number.isFinite(position.latitude) || Math.abs(position.latitude) > 90) return;
+    selfDotMarker.setLngLat([position.longitude, position.latitude]);
+    const historical = position.historical === true;
+    selfDot.setAttribute('aria-label', `${historical ? 'Your past location' : 'Your location'} (demo)${position.placeName ? ` at ${position.placeName}` : ''}`);
+    selfDot.dataset.historical = String(historical);
+    selfDot.dataset.longitude = position.longitude.toFixed(6);
+    selfDot.dataset.latitude = position.latitude.toFixed(6);
+    selfDot.dataset.mode = position.mode || 'stay';
+    // Scrubbing personal history never rewinds Friends' current location.
+    if (!historical) {
+      Object.assign(self, { longitude: position.longitude, latitude: position.latitude,
+        ...(position.placeName ? { place: position.placeName, address: position.placeName } : {}) });
+      markers.get(self.id).setLngLat([self.longitude, self.latitude]);
+      renderMarker(self);
+      scheduleClusters();
+      if (selected === self) renderSheet();
+    }
+  }
+
   function destroy() {
     if (destroyed) return;
     destroyed = true;
@@ -392,5 +413,5 @@ export function initLocationSharing({ controller, onOpen } = {}) {
     sheet.inert = true;
   }
 
-  return { close, select: id => select(people.find(person => person.id === id)), destroy };
+  return { close, select: id => select(people.find(person => person.id === id)), setSelfPosition, destroy };
 }

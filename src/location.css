@@ -33,7 +33,7 @@
 .loc-cluster-person:focus-visible,.loc-cluster-more:focus-visible{outline:2px solid #d7eaff;outline-offset:2px}
 
 /* Familiar location dot, using the fixed public demo location, never GPS. */
-.loc-self-dot{width:22px;height:22px;pointer-events:none;visibility:hidden;transition:visibility 0s .2s}
+.loc-self-dot{z-index:2;width:22px;height:22px;pointer-events:none;visibility:hidden;transition:visibility 0s .2s}
 .loc-self-dot.scope-visible{visibility:visible;transition:visibility 0s}
 .loc-self-core{position:absolute;inset:2px;border:3px solid #fff;border-radius:50%;background:#1687ff;box-shadow:0 1px 6px #0005,0 0 0 1px #137ee322;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s cubic-bezier(.2,1.5,.4,1)}
 .loc-self-dot.scope-visible .loc-self-core{opacity:1;transform:scale(1)}

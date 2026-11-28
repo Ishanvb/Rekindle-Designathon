@@ -252,6 +252,16 @@ Tap details expose photo, readable note, audio or video with place/date and expl
 
 My Map now includes a blue self-location dot with a white border and gentle ripple, superseding the earlier absolute ban on location indicators there. Person-avatar pins, clusters, callouts and people sheets remain Friends-only. The self position remains the existing fixed simulated public location; this change does not request device geolocation or implement tracking/sharing. Reduced motion removes animated travel/ripples.
 
+## 2026-11-28 — Continuous daily location history and stable map scale
+
+**Latest user direction supersedes active-day skipping:** keep every calendar day/time in the ruler, including days without memories. Memory filtering still shows the selected experience day only. Dots/short stems stay quiet with no gap wording. The darker backdrop, gold stem, larger white/black Go back to All action and filled MingCute undo remain.
+
+**Explicitly fictional history:** deterministic public-place stays and travel cover August 12 through today, independent of authentic media. The sample trip uses Toronto → Barcelona (8 hours, arriving August 14) → Delhi (9 hours, arriving September 20) → Toronto (14 hours, October 4), then Waterloo for yesterday/today. Overnight dwell and three ordinary daily public-place visits keep the position defined when no memory exists. UTC epochs and approximate coordinates are scenario data; the latest point is STC Waterloo, not a real GPS fix.
+
+The historical blue dot and recent 72-hour trail follow continuous scrub time. Ground links are straight/geodesic connections between stops, not actual road routes; flights use great-circle arcs without a plane icon. All restores every memory/latest demo position and clears the trail. Keep provenance clear and never attach invented trip dates to authentic photos.
+
+**Camera:** date changes pan only after settling, with native center-only easeTo preserving apparent magnification at every scale, including globe latitude compensation. Do not fit bounds, flyTo or dive to street level for timeline selection. New input interrupts old movement without a queue. Art-directed reversible globe lighting remains scrub-linked; All restores real-time sun, not historical astronomical reconstruction.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -263,12 +273,12 @@ My Map now includes a blue self-location dot with a white border and gentle ripp
 | Media source and save behavior | 12 authentic photos/two videos, 32 stock photos/three clips, local audio; metadata date or upload-day fallback | Private authentic fixtures reload; additions remain session-only; device import/durable storage open |
 | Video editing | Start/end preview range over original clip | Prototype choice; re-encoding/cropping/export deferred |
 | Friend discovery/invitations | Profile search/request/list screens with honest empty states | Backend and actual invitations remain open |
-| Organization within Friends | Labelled accented avatar pins/groups/sheets appear only in Friends; My Map has a blue demo self dot | Confirmed latest scope; real GPS/sharing/backend permissions remain open |
+| Organization within Friends | Labelled accented avatar pins/groups/sheets appear only in Friends; My Map has a synthetic current/historical blue dot | Scope confirmed; real GPS/sharing/backend permissions remain open |
 | Surrounding memories during timeline | Hide all other days; exact experienceDate match only | Confirmed latest direction |
-| Camera on distant same-day locations | Fit the selected day after scrubbing settles; stop previous movement, no queue | Current contract; plane flights deferred |
-| Empty-day timeline behaviour | Compact nonselectable dots/short stems; accessible duration, no visible gap wording | Confirmed latest direction |
-| Fast month/year navigation | Pointer momentum/snap, wheel and keyboard; All endpoint/reset | Combined interaction verification separate; further acceleration open |
-| Chronological connections | No routes inferred from fixtures; city-to-city plane arc remains deferred | Future work after verified dates |
+| Camera on distant same-day locations | Center-only pan after settle, preserving apparent magnification at all scales; no fitBounds/flyTo | Confirmed latest direction |
+| Empty-day timeline behaviour | Every day/time remains traversable with synthetic location history, including zero-memory days | Confirmed latest direction; replaces active-day skipping |
+| Fast month/year navigation | Continuous pointer momentum/snap, wheel, keyboard and date jump; All endpoint/reset | Combined interaction verification separate |
+| Chronological connections | Synthetic 72-hour trail with geodesic ground legs/great-circle flights; blue dot, no plane icon | Explicit demo data, not route inference or real GPS |
 | Clustering and zoom thresholds | Building icons/city stacks removed; geographic memory tiles visible at all zooms | Future memory stacking remains deferred |
 | Frontend framework | Vanilla ES modules + MapLibre | Confirmed — Demo build |
 | Mapping library | MapLibre 6.20 + OpenFreeMap/Mapzen relief, tracked style | Confirmed — Demo build |

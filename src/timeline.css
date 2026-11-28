@@ -8,7 +8,6 @@
 .timeline-tick--all{height:20px;background:#ffffffc9}
 .timeline-minor{position:absolute;top:35px;width:2.5px;height:9px;border-radius:2px;background:#ffffff4a;transform:translate(-50%,-50%)}
 .timeline-minor.is-outside{background:#ffffff26}
-.timeline-gap{position:absolute;top:33.5px;height:3px;transform:translateX(-50%);background:radial-gradient(circle,#ffffff54 1.2px,transparent 1.5px) left center/7px 3px repeat-x}
 .timeline-cursor{position:absolute;left:50%;top:17px;width:3.5px;height:36px;border-radius:3px;background:var(--timeline-gold);box-shadow:0 0 12px #ffc65a16;transform:translateX(-50%);pointer-events:none}
 .timeline-date{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:0 10px;height:27px;min-width:84px;white-space:nowrap;border-radius:14px;background:none;color:#f5f4f2;font-size:17px;line-height:24px;letter-spacing:-.25px;pointer-events:auto;text-shadow:0 1px 6px #0007}
 .timeline-date:disabled{opacity:1}

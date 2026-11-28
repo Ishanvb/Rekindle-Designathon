@@ -149,7 +149,9 @@ export function createMemoryLayer({ getMapController, screen, onSelect }) {
     motion.className = 'memory-pin-motion';
     motion.append(createMediaTile(memory));
     element.append(motion);
-    const marker = new Marker({ element, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
+    // Keep the geographic point visible beneath the floating memory frame,
+    // particularly when the user's history dot is at that same place.
+    const marker = new Marker({ element, anchor: 'bottom', offset: [0, -14], pitchAlignment: 'viewport', rotationAlignment: 'viewport', opacityWhenCovered: 0 })
       .setLngLat([longitude, latitude]).addTo(controller.map);
     const record = { memory, element, marker, scope: memory.scope || 'personal' };
     records.push(record);

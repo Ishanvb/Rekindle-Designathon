@@ -9,6 +9,9 @@ import { resolveMediaDate } from './media-metadata.js';
 import { createDemoAnnotations } from './demo-annotations.js';
 import { initTimeline } from './timeline.js';
 import { initMemoryViewer } from './memory-viewer.js';
+import { createDemoLocationHistory } from './demo-location-history.js';
+import { createLocationHistoryLayer } from './location-history.js';
+import { locationAt } from './location-history-model.js';
 
 const $ = selector => document.querySelector(selector);
 let openPanel = null;
@@ -16,8 +19,9 @@ let memoryMap;
 let mapScope = 'personal';
 let timeline;
 let memoryViewer;
-let cameraBeforeTimeline = null;
 let timelineCameraPending = false;
+let locationHistoryLayer;
+const locationHistory = createDemoLocationHistory();
 const mapSegments = [...document.querySelectorAll('.map-segment')];
 
 function selectMapScope(scope, { focus = false } = {}) {
@@ -248,45 +252,38 @@ function timelineCamera(date) {
   const map = memoryMap.map;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   map.stop();
-  if (!date) {
-    if (cameraBeforeTimeline) map.flyTo({ ...cameraBeforeTimeline, duration: reduced ? 0 : 900, essential: false }, { autoTilt: true });
-    cameraBeforeTimeline = null;
-    return;
-  }
-  const memories = memoryLayer.getMemories().filter(memory => memory.experienceDate === date && memory.scope !== 'friends');
-  if (!memories.length) return;
-  const points = memories.map(memory => memory.location);
-  const lngs = points.map(point => point.longitude), lats = points.map(point => point.latitude);
-  // Keep a globe overview while time travelling; don't pull someone straight
-  // into a street every time they touch a day on the ruler.
-  if (map.getZoom() < 6) {
-    map.flyTo({ center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2],
-      zoom: map.getZoom(), pitch: 0, bearing: 0, duration: reduced ? 0 : 850, essential: false }, { autoTilt: true });
-    return;
-  }
-  map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
-    padding: { top: 190, bottom: 220, left: 70, right: 70 },
-    maxZoom: 14.5, pitch: 0, bearing: 0, duration: reduced ? 0 : 1050, essential: false,
-  }, { autoTilt: true });
+  const location = locationAt(locationHistory, date ? Date.parse(`${date}T12:00:00Z`) : null);
+  if (!location) return;
+  // Center-only easeTo preserves the user's magnification, pitch and bearing.
+  // On the globe the SDK compensates for latitude so Earth keeps the same
+  // apparent radius. flyTo would zoom out en route; fitBounds would replace the
+  // user's framing. Neither belongs in date navigation.
+  map.easeTo({ center: [location.longitude, location.latitude], duration: reduced ? 0 : 950,
+    essential: false }, { autoTilt: true });
 }
 
 timeline = initTimeline($('#memory-timeline'), {
   onScrub({ date, phase }) {
-    if (mapScope === 'personal') memoryMap?.setTimelineTime?.(date, { phase, animate: false });
+    if (mapScope === 'personal') {
+      // The final interval travels from today's noon to the latest recorded
+      // sample, so returning to All never teleports the location dot.
+      const latestTime = locationHistory.samples.at(-1).timestamp;
+      const time = date !== null && phase > -1
+        ? Math.min(date, latestTime) + (latestTime - Math.min(date, latestTime)) * (phase + 1) : date;
+      memoryMap?.setTimelineTime?.(time, { phase, animate: false });
+      locationHistoryLayer?.setTime(time);
+    }
   },
   onChange(date) {
     timelineCameraPending = true;
     clearTimeout(restoreCameraTimer);
     memoryViewer.close();
-    if (date && !cameraBeforeTimeline && memoryMap) {
-      const map = memoryMap.map;
-      cameraBeforeTimeline = { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
-    }
     memoryMap?.map.stop();
     memoryLayer.setDate(date);
   },
   onSettle: timelineCamera,
 });
+timeline.setRange(locationHistory.startDate, locationHistory.endDate);
 for (const eventName of ['pointerdown', 'wheel', 'keydown', 'change']) {
   $('#memory-timeline').addEventListener(eventName, () => {
     timelineCameraPending = true;
@@ -463,8 +460,9 @@ const creationTray = initCreationTray({
     memoryViewer.close();
     // Creation returns to the complete collection so a new date cannot hide the
     // tile being placed. Keep the current camera rather than running a reset flight.
-    cameraBeforeTimeline = null;
-    timeline.reset({ animate: false });
+    timeline.reset({ animate: false, notify: false });
+    memoryLayer.setDate(null);
+    locationHistoryLayer?.setTime(null);
     timelineCameraPending = false;
     locationSharing?.close({ restoreFocus: false });
     memoryMap?.map.stop();
@@ -528,7 +526,6 @@ try {
     memoryMap.map.getCanvasContainer().addEventListener(eventName, () => {
       timelineCameraPending = false;
       clearTimeout(restoreCameraTimer);
-      if (timeline.getSelection()) cameraBeforeTimeline = null;
     }, { capture: true, passive: true });
   }
   import('./sky.js').then(({ createSky }) => createSky($('#screen'), memoryMap.map)).catch(error => console.warn('Sky backdrop unavailable:', error));
@@ -548,6 +545,10 @@ try {
   memoryMap.ready.then(() => {
     try {
       locationSharing = initLocationSharing({ controller: memoryMap, onOpen: () => { setPanel(null, { restoreFocus: false }); memoryViewer.close(); } });
+      locationHistoryLayer = createLocationHistoryLayer({ controller: memoryMap, history: locationHistory,
+        onPosition: position => locationSharing.setSelfPosition(position) });
+      locationHistoryLayer.setTime(null);
+      timeline.setVisible(mapScope === 'personal' && !$('#screen').classList.contains('creation-open'));
     } catch (error) {
       console.error('Location sharing failed to start:', error); // Keep the map usable.
     }
@@ -563,4 +564,4 @@ try {
   showMapError('The map needs WebGL and a network connection. Please try another browser.');
 }
 
-window.addEventListener('pagehide', () => { composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
+window.addEventListener('pagehide', () => { composer.reset(); timeline.destroy(); memoryViewer.destroy(); locationHistoryLayer?.destroy(); locationSharing?.destroy(); memoryLayer.destroy(); cancelAnimationFrame(paddingFrame); clearTimeout(restoreCameraTimer); });
