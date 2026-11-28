@@ -17,7 +17,9 @@ export function createMemoryMap(container) {
     attributionControl: false,
     maplibreLogo: false,
     canvasContextAttributes: { antialias: true },
-    pixelRatio: Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.5)),
+    // Render at the display's own resolution (3× on iPhone). Supersampling at 1.5× DPR
+    // cost 2.25× the pixels on every frame and made the tray motion stutter.
+    pixelRatio: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
     trackResize: true,
     fadeDuration: 220,
     transformRequest(url, type) {

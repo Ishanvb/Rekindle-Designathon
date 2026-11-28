@@ -67,11 +67,16 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
     onLayout?.({ lift, scale, animate: !drag });
   }
 
+  let movingTimer = 0;
   function settle(lift) {
     cancelAnimationFrame(frame);
     frame = 0;
     drag = null;
     screen.classList.remove('creation-dragging');
+    // Mark the motion so heavy effects (live blurs) pause until it has finished.
+    screen.classList.add('creation-moving');
+    clearTimeout(movingTimer);
+    movingTimer = setTimeout(() => screen.classList.remove('creation-moving'), SHEET_MS + 60);
     renderLift(lift);
   }
 
@@ -134,14 +139,43 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
     }
   });
 
+  // Choosing a type: the tapped row grows quickly to fill the tray (tinted with its
+  // colour), then the editor fades in over it, so the row seems to open into it.
+  const EXPAND_MS = 240;
+  let expanding = false;
+  async function expandFrom(option) {
+    const trayBox = tray.getBoundingClientRect();
+    const row = option.getBoundingClientRect();
+    const pill = option.querySelector('.creation-pill');
+    const layer = document.createElement('div');
+    layer.className = 'creation-expand';
+    layer.setAttribute('aria-hidden', 'true');
+    if (pill) layer.style.setProperty('--expand-color', getComputedStyle(pill).backgroundColor);
+    tray.append(layer);
+    const from = `inset(${row.top - trayBox.top}px ${trayBox.right - row.right}px ${trayBox.bottom - row.bottom}px ${row.left - trayBox.left}px round 18px)`;
+    await layer.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 28px)' }],
+      { duration: EXPAND_MS, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    return layer;
+  }
+
   for (const option of options) {
-    option.addEventListener('click', () => {
+    option.addEventListener('click', async () => {
+      if (expanding) return;
       const type = option.dataset.memoryType;
       tray.dataset.memoryType = type;
       for (const item of options) item.setAttribute('aria-pressed', String(item === option));
       status.textContent = `${option.innerText.trim()} selected`;
+      let layer = null;
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        expanding = true;
+        layer = await expandFrom(option);
+        expanding = false;
+        if (!isOpen) { layer.remove(); return; }
+      }
       setEditor(true);
       onSelect?.(type);
+      layer?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' })
+        .finished.catch(() => {}).then(() => layer.remove());
       tray.dispatchEvent(new CustomEvent('memory-type-select', {
         bubbles: true,
         detail: { type, scope: screen.dataset.mapScope },
