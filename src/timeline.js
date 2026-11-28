@@ -76,11 +76,14 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   let scrubVelocity = 0;
   let dateAnimation = null;
   let staticAll = null; // { position } held while shown as a static All ruler
+  let railWidth = rail.clientWidth;
+  let presentationKey = '';
+  let tapeTransform = '';
 
   const allIndex = () => model.stops.length - 1;
   const limit = value => Math.max(0, Math.min(model.width, value));
   const current = () => model.stops[selected];
-  const scale = () => rail.getBoundingClientRect().width / rail.clientWidth || 1;
+  const scale = () => rail.getBoundingClientRect().width / railWidth || 1;
   // Where a tap at All goes: the last date you were on, else the latest day.
   const backIndex = () => (allIndex() < 1 ? null
     : returnDate ? nearestDateStop(model.stops, returnDate) : allIndex() - 1);
@@ -91,7 +94,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   };
 
   function renderTicks() {
-    const margin = rail.clientWidth / 2 + 44;
+    const margin = railWidth / 2 + 44;
     // Renew the small edge buffer in four-day chunks, preserving every mark
     // that stays in view instead of rebuilding the tape during a gesture.
     const first = Math.floor((position - margin) / (DAY_SPACING * 4)) * 4;
@@ -156,6 +159,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const allMark = tickElements.get(`day:${allIndex()}`);
     const on = 1 - (allMark ? centreFocus(allMark) : 0);
     for (const mark of tickElements.values()) {
+      if (mark.outside && mark.focus !== null) continue; // decorative ends never change during a gesture
       let values;
       if (mark.all) {
         values = [`${ALL_DOT.toFixed(3)}px`, `${ALL_DOT.toFixed(3)}px`, 'rgba(255.00,255.00,255.00,1.0000)'];
@@ -187,10 +191,12 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
 
   // `publishAt` reports a different presented position (a glide's destination)
   // while the tape is still drawn mid-glide.
-  function paint({ publish = true, publishAt = position } = {}) {
+  function paint({ publish = true, publishAt = pointer && !pointer.moved ? pointer.publishAt
+    : animationKind === 'glide' ? inputTarget : position } = {}) {
     renderTicks();
     morphTicks();
-    tape.style.transform = `translate3d(${rail.clientWidth / 2 - position}px,0,0)`;
+    const transform = `translate3d(${railWidth / 2 - position}px,0,0)`;
+    if (transform !== tapeTransform) { tape.style.transform = transform; tapeTransform = transform; }
     if (!visible || destroyed || !publish || staticAll) return;
     const scrub = { ...timelineScrubState(model, publishAt),
       scrubVelocity, interacting: Boolean(pointer || wheelActive) };
@@ -225,21 +231,27 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     selected = index;
     const stop = current();
     if (stop.date) returnDate = stop.date;
-    dateLabel.textContent = timelineDateLabel(stop.date);
-    if (previous !== stop.date && !motion.matches) {
-      dateAnimation?.cancel();
-      dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
-        { duration: 140, easing: 'ease-out' });
+    const key = `${selected}|${stop.date}|${stop.count}|${allIndex()}|${returnDate}|${model.stops.at(-2)?.date}`;
+    // Sub-day frames only move marks; labels and accessibility change at a
+    // selected-day boundary or when the model / return hint actually changes.
+    if (presentationKey !== key) {
+      presentationKey = key;
+      dateLabel.textContent = timelineDateLabel(stop.date);
+      if (previous !== stop.date && !motion.matches) {
+        dateAnimation?.cancel();
+        dateAnimation = dateLabel.animate?.([{ opacity: .7, translate: '0 2px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 140, easing: 'ease-out' });
+      }
+      dateLabel.setAttribute('aria-label', `${stop.date ? formatDate(stop.date) : 'All memories'}. Choose a date`);
+      dateInput.value = stop.date || model.stops.at(-2)?.date || '';
+      dateInput.disabled = model.stops.length < 2;
+      dateLabel.disabled = dateInput.disabled;
+      container.dataset.selection = stop.date || 'all';
+      rail.setAttribute('aria-valuenow', String(index));
+      rail.setAttribute('aria-valuemax', String(allIndex()));
+      rail.setAttribute('aria-valuetext', description());
+      updateHints();
     }
-    dateLabel.setAttribute('aria-label', `${stop.date ? formatDate(stop.date) : 'All memories'}. Choose a date`);
-    dateInput.value = stop.date || model.stops.at(-2)?.date || '';
-    dateInput.disabled = model.stops.length < 2;
-    dateLabel.disabled = dateInput.disabled;
-    container.dataset.selection = stop.date || 'all';
-    rail.setAttribute('aria-valuenow', String(index));
-    rail.setAttribute('aria-valuemax', String(allIndex()));
-    rail.setAttribute('aria-valuetext', description());
-    updateHints();
     if (notify && previous !== stop.date) onChange(stop.date);
   }
 
@@ -354,11 +366,12 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
 
   listen(rail, 'pointerdown', event => {
     if (!visible || pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const interruptedGlide = animationKind === 'glide';
     cancelMotion();
     rail.setPointerCapture(event.pointerId);
     rail.focus({ preventScroll: true });
-    pointer = { id: event.pointerId, startedX: event.clientX, position,
-      lastTime: now(), moved: false };
+    pointer = { id: event.pointerId, startedX: event.clientX, position, scale: scale(),
+      lastTime: now(), moved: false, publishAt: interruptedGlide ? current().x : position };
     inputTarget = position;
     container.classList.add('is-scrubbing');
     paint();
@@ -371,8 +384,9 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     const elapsed = Math.max(8, timestamp - pointer.lastTime);
     pointer.lastTime = timestamp;
     pointer.moved ||= Math.abs(event.clientX - pointer.startedX) > 3;
+    if (!pointer.moved) return;
     // Pull the tape with the finger: moving it right brings earlier marks to centre.
-    targetInput(pointer.position - (event.clientX - pointer.startedX) / scale() * .72, elapsed / 1000);
+    targetInput(pointer.position - (event.clientX - pointer.startedX) / pointer.scale * .72, elapsed / 1000);
     event.preventDefault();
   });
 
@@ -433,7 +447,11 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     snap(nearestDateStop(model.stops, dateInput.value), { animate: false });
     rail.focus({ preventScroll: true });
   });
-  const resize = new ResizeObserver(paint);
+  const resize = new ResizeObserver(() => {
+    railWidth = rail.clientWidth;
+    if (pointer) pointer.scale = scale();
+    paint();
+  });
   resize.observe(rail);
 
   function rebuild(nextMemories = memories, nextRange = range) {
@@ -463,6 +481,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
       // Stay parked on All; remember where the real ruler is for later.
       staticAll.position = position;
       position = model.width;
+      presentationKey = '';
       dateLabel.textContent = timelineDateLabel(null);
       container.dataset.selection = 'all';
       updateHints();
@@ -503,6 +522,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
         position = inputTarget = staticAll.position;
         staticAll = null;
         previousScrub = null;
+        presentationKey = ''; // the label showed "All" while static: rewrite it
         select(selected, { notify: false });
       }
       container.classList[value ? 'add' : 'remove']('is-static');

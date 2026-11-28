@@ -1,7 +1,6 @@
-import { globeViewForMap, globeView } from './globe-view.js';
+import { globeViewForMap, globeView, projectionCenter } from './globe-view.js';
 export { globeRadiusPixels, apparentGlobeRadius } from './globe-view.js';
 const RAD = Math.PI / 180;
-const GLOW_REACH = 1.6;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const wrapAngle = value => ((value + 180) % 360 + 360) % 360 - 180;
 
@@ -27,18 +26,46 @@ export function createStarCatalog(count = 2600) {
       opacity: .38 + random() * .52 };
   });
 }
-export function projectStar(vector, { longitude, latitude, bearing = 0, width, height, fovDegrees = 36.87 }) {
+/** Build the orbital camera basis once, then project stars using dot products only. */
+export function createStarProjector({ longitude, latitude, bearing = 0, pitch = 0, roll = 0,
+  width, height, fovDegrees = 36.87, padding = {} }) {
   const lng = longitude * RAD, lat = latitude * RAD;
   const sinLng = Math.sin(lng), cosLng = Math.cos(lng), sinLat = Math.sin(lat), cosLat = Math.cos(lat);
-  const [x, y, z] = vector;
-  const depth = -(x * cosLat * cosLng + y * cosLat * sinLng + z * sinLat);
-  if (depth <= .01) return null;
   const focal = height / (2 * Math.tan(fovDegrees * RAD / 2));
-  const east = (-x * sinLng + y * cosLng) * focal / depth;
-  const north = (-x * sinLat * cosLng - y * sinLat * sinLng + z * cosLat) * focal / depth;
   const angle = bearing * RAD, cos = Math.cos(angle), sin = Math.sin(angle);
-  const point = { x: width / 2 + east * cos + north * sin, y: height / 2 - north * cos + east * sin };
-  return point.x < -10 || point.x > width + 10 || point.y < -10 || point.y > height + 10 ? null : point;
+  const cosPitch = Math.cos(pitch * RAD), sinPitch = Math.sin(pitch * RAD);
+  const cosRoll = Math.cos(roll * RAD), sinRoll = Math.sin(roll * RAD);
+  const center = projectionCenter({ width, height, padding });
+  return ([x, y, z]) => {
+    const depth = -(x * cosLat * cosLng + y * cosLat * sinLng + z * sinLat);
+    const east = -x * sinLng + y * cosLng;
+    const north = -x * sinLat * cosLng - y * sinLat * sinLng + z * cosLat;
+    const right = east * cos + north * sin, up = north * cos - east * sin;
+    const pitchedUp = up * cosPitch - depth * sinPitch, pitchedDepth = up * sinPitch + depth * cosPitch;
+    if (pitchedDepth <= .01) return null;
+    const scale = focal / pitchedDepth;
+    const point = { x: center.x + (right * cosRoll - pitchedUp * sinRoll) * scale,
+      y: center.y - (pitchedUp * cosRoll + right * sinRoll) * scale };
+    return point.x < -10 || point.x > width + 10 || point.y < -10 || point.y > height + 10 ? null : point;
+  };
+}
+export const projectStar = (vector, camera) => createStarProjector(camera)(vector);
+
+// Four tiny, pre-rendered soft cores replace a separate filter/shadow pass for
+// every star on every camera frame. These canvases never enter the document.
+function createStarSprites() {
+  return Array.from({ length: 4 }, (_, level) => {
+    const sprite = document.createElement('canvas'); sprite.width = sprite.height = 32;
+    const context = sprite.getContext('2d');
+    if (context) {
+      const radius = 8 + level * 2;
+      const gradient = context.createRadialGradient(16, 16, 0, 16, 16, radius);
+      gradient.addColorStop(0, '#f1f6ff'); gradient.addColorStop(.15 + level * .035, '#e6efffee');
+      gradient.addColorStop(.4 + level * .025, '#bed6ff45'); gradient.addColorStop(1, '#bed6ff00');
+      context.fillStyle = gradient; context.fillRect(0, 0, 32, 32);
+    }
+    return sprite;
+  });
 }
 export function skyMotionSpeed(previous, current, seconds) {
   if (!previous || !Number.isFinite(seconds) || seconds <= 0) return 0;
@@ -57,18 +84,18 @@ export function createSky(screen, map, {
   now = () => performance.now(), reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
 } = {}) {
   const sky = document.createElement('div'); sky.className = 'sky'; sky.setAttribute('aria-hidden', 'true');
-  const glow = document.createElement('div'); glow.className = 'sky-glow';
   const stars = document.createElement('canvas'); stars.className = 'sky-stars';
-  const context = stars.getContext('2d'), catalog = createStarCatalog();
-  sky.append(stars, glow); screen.querySelector('#map').before(sky);
-  let frame = 0, disposed = false, previous = null, previousAt = null, blur = 0;
+  const context = stars.getContext('2d'), catalog = createStarCatalog(), sprites = createStarSprites();
+  sky.append(stars); screen.querySelector('#map').before(sky);
+  let frame = 0, disposed = false, previous = null, previousAt = null, blur = 0, projectionKey = null, projectedStars = [];
   function update(timestamp = now()) {
     frame = 0;
     if (disposed) return;
     const container = map.getContainer(), center = map.getCenter();
     const width = container.clientWidth, height = container.clientHeight;
     const camera = { longitude: center.lng, latitude: center.lat, zoom: map.getZoom(), bearing: map.getBearing?.() || 0,
-      width, height, fovDegrees: map.getVerticalFieldOfView?.() || 36.87 };
+      width, height, pitch: map.getPitch?.() || 0, roll: map.getRoll?.() || 0,
+      padding: map.getPadding?.() || {}, fovDegrees: map.getVerticalFieldOfView?.() || 36.87 };
     const view = globeViewForMap(map), visible = view.visibility;
     const speed = skyMotionSpeed(previous, camera, previousAt === null ? 0 : (timestamp - previousAt) / 1000);
     const targetBlur = visible && !reducedMotion() ? skyBlurForSpeed(speed) : 0;
@@ -78,25 +105,32 @@ export function createSky(screen, map, {
     sky.style.setProperty('--space', visible.toFixed(3)); sky.classList.toggle('sky-off', visible === 0);
     sky.dataset.motionBlur = blur.toFixed(3);
     if (visible > 0) {
-      sky.style.setProperty('--globe-x', `${width / 2}px`); sky.style.setProperty('--globe-y', `${height / 2}px`);
-      sky.style.setProperty('--glow-size', `${(2 * GLOW_REACH * view.apparentRadius).toFixed(1)}px`);
-      sky.style.setProperty('--glow', visible.toFixed(3));
       if (context) {
         const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
         if (stars.width !== Math.round(width * ratio) || stars.height !== Math.round(height * ratio)) {
           stars.width = Math.round(width * ratio); stars.height = Math.round(height * ratio);
         }
         context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, width, height);
-        context.fillStyle = '#e6efff'; context.shadowColor = '#bad4ff';
-        for (const star of catalog) {
-          const point = projectStar(star.vector, camera); if (!point) continue;
-          const edge = clamp(Math.hypot((point.x - width / 2) / width, (point.y - height / 2) / height) * 1.5, 0, 1);
-          const softness = blur * (.3 + .7 * edge);
-          context.globalAlpha = star.opacity; context.shadowBlur = 2.2 + softness * 2;
-          context.filter = softness > .02 ? `blur(${softness.toFixed(2)}px)` : 'none';
-          context.beginPath(); context.arc(point.x, point.y, star.size, 0, Math.PI * 2); context.fill();
+        const key = [camera.longitude, camera.latitude, camera.bearing, camera.pitch, camera.roll, width, height,
+          camera.fovDegrees, view.center.x, view.center.y].join('/');
+        if (key !== projectionKey) {
+          projectionKey = key; projectedStars = [];
+          const project = createStarProjector(camera);
+          for (const star of catalog) {
+            const point = project(star.vector);
+            if (point) projectedStars.push({ ...star, ...point,
+              edge: clamp(Math.hypot((point.x - view.center.x) / width, (point.y - view.center.y) / height) * 1.5, 0, 1) });
+          }
         }
-        context.filter = 'none'; context.shadowBlur = 0; context.globalAlpha = 1;
+        for (const star of projectedStars) {
+          const softness = blur * (.3 + .7 * star.edge);
+          const sprite = sprites[Math.min(3, Math.round(softness / 1.25 * 3))];
+          const size = star.size * 8;
+          context.globalAlpha = star.opacity;
+          context.drawImage(sprite, star.x - size / 2, star.y - size / 2, size, size);
+        }
+        context.globalAlpha = 1;
+        sky.dataset.visibleStars = String(projectedStars.length);
       }
     }
     // Only finish the brief motion blur; camera events schedule all other draws.

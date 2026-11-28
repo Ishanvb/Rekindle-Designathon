@@ -31,7 +31,8 @@ export function isFlat(pose) {
 
 export function makePrintInteractive(card, { toggle } = {}) {
   const pose = { ...HOVER_POSE };
-  const pointers = new Map();
+  const pointers = new Map(), listeners = [];
+  const listen = (element, type, handler, options) => { if (!element) return; element.addEventListener(type, handler, options); listeners.push(() => element.removeEventListener(type, handler, options)); };
   let pinch = null;
   let last = null;
   let moved = 0;
@@ -89,7 +90,7 @@ export function makePrintInteractive(card, { toggle } = {}) {
     return { distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
 
-  card.addEventListener('pointerdown', event => {
+  listen(card, 'pointerdown', event => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     stopSpin();
     try { card.setPointerCapture(event.pointerId); } catch { /* synthetic or already-released pointer */ }
@@ -99,7 +100,7 @@ export function makePrintInteractive(card, { toggle } = {}) {
     if (pointers.size === 2) pinch = { ...pinchState(), s: pose.s, rz: pose.rz, tx: pose.tx, ty: pose.ty };
   });
 
-  card.addEventListener('pointermove', event => {
+  listen(card, 'pointermove', event => {
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const k = screenScale();
@@ -149,17 +150,17 @@ export function makePrintInteractive(card, { toggle } = {}) {
     lastTap = 0;
     if (Math.abs(velocity) > .25 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) spinFrame = requestAnimationFrame(spin);
   }
-  card.addEventListener('pointerup', release);
-  card.addEventListener('pointercancel', release);
+  listen(card, 'pointerup', release);
+  listen(card, 'pointercancel', release);
 
-  card.addEventListener('wheel', event => {
+  listen(card, 'wheel', event => {
     event.preventDefault();
     stopSpin();
     pose.s = clamp(pose.s * (1 - event.deltaY * .0015), .7, 1.8);
     apply();
   }, { passive: false });
 
-  card.addEventListener('keydown', event => {
+  listen(card, 'keydown', event => {
     const turns = { ArrowLeft: ['ry', -10], ArrowRight: ['ry', 10], ArrowUp: ['rx', 10], ArrowDown: ['rx', -10] }[event.key];
     if (turns) {
       event.preventDefault();
@@ -170,7 +171,7 @@ export function makePrintInteractive(card, { toggle } = {}) {
     else if (event.key === 'f' || event.key === 'F' || event.key === 'Enter') { event.preventDefault(); toggleFlat(); }
   });
 
-  toggle?.addEventListener('click', toggleFlat);
+  listen(toggle, 'click', toggleFlat);
   apply();
-  return { pose, toggleFlat, settle };
+  return { pose, toggleFlat, settle, dispose() { stopSpin(); clearTimeout(settleTimer); pointers.clear(); listeners.forEach(remove => remove()); } };
 }

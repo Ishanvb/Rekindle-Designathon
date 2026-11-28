@@ -6,7 +6,8 @@ const LAYER = 'personal-travel-trail';
 export function createFlightTrail(map) {
   let snapshot = { route: { features: [] }, position: null, opacity: 1 };
   let geometry = buildTrailGeometry(snapshot.route, snapshot.position), tileKey = '', dirty = true, visible = true;
-  let context, buffers, mapRef;
+  let context, buffers, mapRef, pointVertices = new Float32Array(0), pointKey = '';
+  let capacities = {}, uploadedValues = {};
   const container = map.getContainer(), shaders = new Map();
   function shader(gl, description) {
     if (shaders.has(description.variantName)) return shaders.get(description.variantName);
@@ -83,20 +84,32 @@ export function createFlightTrail(map) {
         'u_projection_clipping_plane', 'u_projection_tile_origin', 'u_projection_tile_origin_position', 'u_projection_transition', 'u_viewport', 'u_width', 'u_lift', 'u_ratio', 'u_alpha', 'u_point', 'u_overlay', 'u_color'].map(name => [name, gl.getUniformLocation(program, name)])) };
     shaders.set(description.variantName, entry); return entry;
   }
-  const clearDot = () => { container.dataset.trailDotRender = 'false'; container.dataset.airborneRender = 'false'; };
+  const setDot = (shown, airborne = false) => {
+    const rendered = String(shown), raised = String(airborne);
+    if (container.dataset.trailDotRender !== rendered) container.dataset.trailDotRender = rendered;
+    if (container.dataset.airborneRender !== raised) container.dataset.airborneRender = raised;
+  };
+  const clearDot = () => setDot(false);
   const layer = {
     id: LAYER, type: 'custom', renderingMode: '3d',
-    onAdd(value, gl) { mapRef = value; context = gl; buffers = { ground: gl.createBuffer(), flight: gl.createBuffer(), point: gl.createBuffer() }; dirty = true; },
+    onAdd(value, gl) { mapRef = value; context = gl; buffers = { ground: gl.createBuffer(), flight: gl.createBuffer(), point: gl.createBuffer() }; capacities = {}; uploadedValues = {}; dirty = true; },
     render(gl, args) {
-      clearDot();
-      if (!visible || (!snapshot.position?.historical && !snapshot.route.features.length)) return;
+      if (!visible || (!snapshot.position?.historical && !snapshot.route.features.length)) { clearDot(); return; }
       // Tile-local coordinates retain subpixel precision at street zoom. The
       // SDK supplies globe-origin and fallback matrices for the same tile.
       const center = mapRef.getCenter(), world = trailMercator([center.lng, center.lat]);
       const z = Math.max(0, Math.min(12, Math.floor(mapRef.getZoom()) - 4)), count = 2 ** z;
       const tile = { x: Math.max(0, Math.min(count - 1, Math.floor(world[0] * count))), y: Math.max(0, Math.min(count - 1, Math.floor(world[1] * count))), z };
       const key = `${z}/${tile.x}/${tile.y}`;
-      if (dirty || key !== tileKey) { geometry = buildTrailGeometry(snapshot.route, snapshot.position, tile); tileKey = key; dirty = true; }
+      if (dirty || key !== tileKey) {
+        geometry = buildTrailGeometry(snapshot.route, snapshot.position, tile); tileKey = key;
+        const nextPointKey = geometry.point?.join('/') || '';
+        if (nextPointKey !== pointKey) {
+          pointKey = nextPointKey;
+          const p = geometry.point;
+          pointVertices = new Float32Array(p ? [[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]].flatMap(corner => [...p, ...p, ...p, ...corner]) : []);
+        }
+      }
       const { program, uniforms: u, attributes } = shader(gl, args.shaderData);
       const projection = args.getProjectionData({ tileID: { wrap: 0, canonical: tile }, applyGlobeMatrix: true });
       gl.useProgram(program);
@@ -107,20 +120,23 @@ export function createFlightTrail(map) {
       gl.uniform4fv(u.u_projection_tile_origin, projection.tileOrigin);
       gl.uniform2fv(u.u_projection_tile_origin_position, projection.tileOriginPosition);
       gl.uniform1f(u.u_projection_transition, projection.projectionTransition);
-      const ratio = gl.drawingBufferWidth / mapRef.getContainer().clientWidth;
+      const ratio = gl.drawingBufferWidth / Math.max(1, container.clientWidth);
       gl.uniform2f(u.u_viewport, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.uniform1f(u.u_ratio, ratio);
       const lift = 1 + 30 * Math.max(0, Math.min(1, (6 - mapRef.getZoom()) / 3));
-      const uploaded = new Set();
       const bind = name => {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name]);
         [3,3,3,1,1].forEach((size, index) => {
           gl.enableVertexAttribArray(attributes[index]);
           gl.vertexAttribPointer(attributes[index], size, gl.FLOAT, false, TRAIL_STRIDE * 4, [0,12,24,36,40][index]);
         });
-        if (dirty && !uploaded.has(name)) {
-          const p = geometry.point;
-          const values = name === 'point' ? new Float32Array(p ? [[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]].flatMap(corner => [...p, ...p, ...p, ...corner]) : []) : geometry[name];
-          gl.bufferData(gl.ARRAY_BUFFER, values, gl.DYNAMIC_DRAW); uploaded.add(name);
+        const values = name === 'point' ? pointVertices : geometry[name];
+        if (uploadedValues[name] !== values) {
+          if ((capacities[name] || 0) < values.byteLength) {
+            capacities[name] = Math.max(256, 2 ** Math.ceil(Math.log2(values.byteLength)));
+            gl.bufferData(gl.ARRAY_BUFFER, capacities[name], gl.DYNAMIC_DRAW);
+          }
+          if (values.byteLength) gl.bufferSubData(gl.ARRAY_BUFFER, 0, values);
+          uploadedValues[name] = values;
         }
       };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
@@ -145,8 +161,8 @@ export function createFlightTrail(map) {
         bind('point'); gl.uniform1i(u.u_point, 1); gl.uniform1f(u.u_alpha, 1); gl.uniform1f(u.u_lift, geometry.airborne ? lift : 1);
         gl.disable(gl.DEPTH_TEST);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
-        container.dataset.trailDotRender = 'true'; container.dataset.airborneRender = String(geometry.airborne);
-      }
+        setDot(true, geometry.airborne);
+      } else clearDot();
       dirty = false;
     },
     onRemove(_, gl) {
@@ -156,10 +172,12 @@ export function createFlightTrail(map) {
   };
   const keepAboveMap = () => {
     if (!map.getLayer(LAYER) || !map.moveLayer) return;
-    const layers = map.getStyle().layers, index = layers.findIndex(item => item.id === LAYER);
-    const labels = layers.findIndex(item => item.type === 'symbol');
-    const desired = labels < 0 ? layers.length - 1 : labels - 1;
-    if (index !== desired) map.moveLayer(LAYER, labels < 0 ? undefined : layers[labels].id);
+    // The SDK's lightweight order API avoids serializing every paint expression
+    // and source on each styledata event (including sunlight updates).
+    const ids = map.getLayersOrder?.() || map.getStyle().layers.map(item => item.id);
+    const index = ids.indexOf(LAYER), labels = ids.findIndex(id => map.getLayer(id)?.type === 'symbol');
+    const desired = labels < 0 ? ids.length - 1 : labels - 1;
+    if (index !== desired) map.moveLayer(LAYER, labels < 0 ? undefined : ids[labels]);
   };
   // Model layers can finish loading after history. Keep the overlay after them
   // while leaving native labels above it, without doing work on animation frames.
@@ -168,16 +186,20 @@ export function createFlightTrail(map) {
     install(before) { if (!map.getLayer(LAYER)) map.addLayer(layer, before); keepAboveMap(); },
     setFrame(route, position, { opacity = 1 } = {}) {
       opacity = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
-      snapshot = { route, position, opacity }; dirty = true;
+      const previous = snapshot.position;
+      const moved = ['longitude', 'latitude', 'altitude', 'mode', 'historical'].some(key => previous?.[key] !== position?.[key]);
+      const changed = route !== snapshot.route || moved;
+      const repaint = changed || opacity !== snapshot.opacity;
+      snapshot = { route, position, opacity }; dirty ||= changed;
       container.dataset.trailOpacity = opacity.toFixed(4);
       container.dataset.trailFrameTime = position?.historical ? String(position.timestamp) : 'current';
       const end = route.features.at(-1)?.geometry.coordinates.at(-1);
       container.dataset.trailEndLongitude = end ? String(end[0]) : '';
       container.dataset.trailEndLatitude = end ? String(end[1]) : '';
       if (!position?.historical) clearDot();
-      map.triggerRepaint?.();
+      if (repaint) map.triggerRepaint?.();
     },
-    setVisible(value) { visible = value; if (!visible) clearDot(); map.triggerRepaint?.(); },
+    setVisible(value) { if (visible === value) return; visible = value; if (!visible) clearDot(); map.triggerRepaint?.(); },
     destroy() { map.off('styledata', keepAboveMap); if (map.getLayer(LAYER)) map.removeLayer(LAYER); else if (context && buffers) layer.onRemove(map, context); clearDot(); },
   };
 }

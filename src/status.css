@@ -55,10 +55,10 @@
 .top-blur{position:absolute;inset:0 0 auto;height:236px;z-index:1;pointer-events:none}
 .top-blur>span{
   position:absolute;
-  inset:0;
+  inset:0 0 var(--trim);
   backdrop-filter:blur(var(--blur));
   -webkit-backdrop-filter:blur(var(--blur));
-  mask-image:linear-gradient(to top,transparent var(--start),#000 var(--end));
-  -webkit-mask-image:linear-gradient(to top,transparent var(--start),#000 var(--end));
+  mask-image:linear-gradient(to top,transparent var(--fade-start),#000 var(--fade-end));
+  -webkit-mask-image:linear-gradient(to top,transparent var(--fade-start),#000 var(--fade-end));
 }
 .top-blur:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#080b12df 0%,#080b12b8 22%,#080b1270 55%,#080b1220 82%,transparent 100%)}

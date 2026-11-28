@@ -104,6 +104,13 @@ function harness(t, getUserMedia, onComplete, options = {}) {
   let nextCallback = 0;
   const intervals = new Map();
   const frames = new Map();
+  let resizeCallback;
+  let resizeDisconnects = 0;
+  install('ResizeObserver', class {
+    constructor(callback) { resizeCallback = callback; }
+    observe() {}
+    disconnect() { resizeDisconnects++; }
+  });
   class AudioContext {
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
     createAnalyser() {
@@ -187,6 +194,8 @@ function harness(t, getUserMedia, onComplete, options = {}) {
     frames: () => frames.size,
     closedContexts: () => closedContexts,
     requests: () => requests,
+    resize: () => resizeCallback?.(),
+    resizeDisconnects: () => resizeDisconnects,
   };
 }
 
@@ -194,6 +203,27 @@ function capture() {
   let stopped = 0;
   return { stream: { getTracks: () => [{ stop() { stopped++; } }] }, stopped: () => stopped };
 }
+
+test('recording frames reuse canvas measurements and resize cleanup disconnects the observer', async t => {
+  const mic = capture();
+  const h = harness(t, async () => mic.stream, undefined, { signal: 18 });
+  const canvas = h.root.querySelector('.audio-recorder__grid');
+  let reads = 0, width = 340, height = 140;
+  Object.defineProperty(canvas, 'clientWidth', { get() { reads++; return width; } });
+  Object.defineProperty(canvas, 'clientHeight', { get() { reads++; return height; } });
+  h.primary.click();
+  await Promise.resolve();
+  for (let index = 1; index <= 20; index++) { h.setTime(index * 16); h.renderFrame(); }
+  assert.equal(reads, 0, 'active frames do not read canvas layout');
+  width = 360; height = 160;
+  h.resize();
+  assert.equal(reads, 2, 'only the resize notification reads dimensions');
+  assert.equal(canvas.width, 360); assert.equal(canvas.height, 160);
+  h.editor.destroy();
+  assert.equal(h.resizeDisconnects(), 1);
+  assert.equal(h.frames(), 0);
+  assert.equal(mic.stopped(), 1);
+});
 
 test('meter maps loudness in decibels to taller columns, with silence on the centre baseline', () => {
   assert.equal(levelFromRms(0), 0);

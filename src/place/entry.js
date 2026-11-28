@@ -27,7 +27,7 @@ export function renderEntryDetail(page, { place, entry, buildingSrc }) {
     <header class="entry-header">
       <button class="entry-back" type="button" aria-label="Back to ${escapeHTML(place.name)}">${RETURN_ICON}</button>
       <h2>${entry.experiencedOn ? `<time datetime="${entry.experiencedOn}">${date}</time>` : date}</h2>
-      <img class="entry-building" src="${escapeHTML(buildingSrc)}" alt="" draggable="false">
+      ${buildingSrc ? `<img class="entry-building" src="${escapeHTML(buildingSrc)}" alt="" draggable="false">` : '<span></span>'}
     </header>
     <article class="entry-body${entry.photo ? ' has-photo' : ''}">
       ${entry.photo ? `
@@ -48,6 +48,7 @@ export function renderEntryDetail(page, { place, entry, buildingSrc }) {
           <canvas class="entry-voice${entry.audio ? '' : ' is-empty'}" aria-hidden="true"></canvas>
           ${entry.time ? `<time>${formatClockTime(entry.time)}</time>` : ''}
         </div>
+        ${entry.locationLabel ? `<p class="entry-location">${escapeHTML(entry.locationLabel)}${entry.locationContext ? ` · ${escapeHTML(entry.locationContext)}` : ''}</p>` : ''}
         <p class="entry-annotation">${escapeHTML(entry.annotation ?? entry.title)}</p>
       </div>
     </article>`;
@@ -61,8 +62,8 @@ export function renderEntryDetail(page, { place, entry, buildingSrc }) {
     pauseIcon: PAUSE_ICON,
   });
   const card = page.querySelector('.entry-photo-card');
-  if (card) makePrintInteractive(card, { toggle: page.querySelector('.entry-print-toggle') });
-  return { back: page.querySelector('.entry-back'), dispose: () => voice.dispose() };
+  const print = card ? makePrintInteractive(card, { toggle: page.querySelector('.entry-print-toggle') }) : null;
+  return { back: page.querySelector('.entry-back'), dispose() { voice.dispose(); print?.dispose(); } };
 }
 
 const ENTRY_MS = 520;

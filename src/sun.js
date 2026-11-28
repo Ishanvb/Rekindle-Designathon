@@ -178,7 +178,7 @@ export function installSunlight(map, {
 } = {}) {
   let displayed = subsolarPoint(now()), target = { ...displayed };
   let timelineTime = null, phaseOffset = 0, frame = 0, blend = null;
-  let disposed = false, styled = false, lastGlobeVisible = null;
+  let disposed = false, styled = false, lastGlobeVisible = null, lastLightPosition = null;
   const container = map.getContainer?.(), night = createNight(map);
   const globeVisible = () => globeViewForMap(map).visibility > 0;
   const currentTarget = () => {
@@ -194,7 +194,10 @@ export function installSunlight(map, {
     const position = map.getZoom() >= STREET_LIGHT_ZOOM
       ? localLightPositionFor(sun, { latitude: map.getCenter().lat, longitude: map.getCenter().lng })
       : lightPositionFor(sun);
-    map.setLight({ ...map.getLight(), anchor: 'map', position, 'position-transition': { duration: 0, delay: 0 } });
+    if (!lastLightPosition || position.some((value, index) => Math.abs(value - lastLightPosition[index]) > 1e-5)) {
+      map.setLight({ ...map.getLight(), anchor: 'map', position, 'position-transition': { duration: 0, delay: 0 } });
+      lastLightPosition = position;
+    }
     lastGlobeVisible = isGlobe;
     if (container) {
       container.dataset.sunlightMode = timelineTime !== null ? 'timeline' : 'live';
@@ -248,7 +251,7 @@ export function installSunlight(map, {
   }
   const addLayers = () => {
     if (disposed) return;
-    styled = true;
+    styled = true; lastLightPosition = null;
     night.install(map.getStyle().layers.find(layer => layer.type === 'symbol')?.id);
     update();
   };

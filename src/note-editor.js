@@ -66,6 +66,8 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
   let lastValid = value;
   let active = 0;
   let query = null;
+  let destroyed = false;
+  let blurTimer = 0;
   field.value = value;
 
   function renderBackdrop() {
@@ -95,6 +97,7 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
     backdrop.innerHTML = html;
     backdrop.scrollTop = field.scrollTop;
     if (selecting) placeHandles();
+    lastSelection = document.activeElement === field ? `${field.selectionStart}:${field.selectionEnd}` : '';
   }
 
   /** Two handles: left end of the highlight's first line, right end of its last line. */
@@ -123,7 +126,9 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
   let selectionFrame = 0;
   let lastSelection = '';
   const onSelectionChange = () => {
-    if (selectionFrame) return;
+    if (destroyed || selectionFrame) return;
+    const next = document.activeElement === field ? `${field.selectionStart}:${field.selectionEnd}` : '';
+    if (next === lastSelection) return;
     selectionFrame = requestAnimationFrame(() => {
       selectionFrame = 0;
       const key = document.activeElement === field ? `${field.selectionStart}:${field.selectionEnd}` : '';
@@ -229,7 +234,10 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
   field.addEventListener('scroll', () => { backdrop.scrollTop = field.scrollTop; });
   field.addEventListener('click', renderMenu);
   field.addEventListener('keyup', event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) renderMenu(); });
-  field.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== field) closeMenu(); }, 120));
+  field.addEventListener('blur', () => {
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(() => { if (!destroyed && document.activeElement !== field) closeMenu(); }, 120);
+  });
   field.addEventListener('keydown', event => {
     if (menu.hidden || !menu.matches?.length) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -248,5 +256,12 @@ export function mountNoteEditor(container, { value = '', friends = [], onInput }
 
   renderBackdrop();
   renderGauge();
-  return { field, destroy() { root.remove(); } };
+  return { field, destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    cancelAnimationFrame(selectionFrame);
+    clearTimeout(blurTimer);
+    document.removeEventListener('selectionchange', onSelectionChange);
+    root.remove();
+  } };
 }

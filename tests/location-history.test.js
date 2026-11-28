@@ -305,13 +305,14 @@ test('manual zoom redraws tail length without moving or republishing the histori
     h.map.getZoom = () => zoom;
     const position = h.layer.getPosition(), publications = h.positions.length, paints = h.repaints();
     h.handlers.get('zoom')();
-    assert.ok(h.repaints() > paints);
+    assert.equal(h.repaints(), paints, 'a zoom that leaves the clamped tail length unchanged reuses its snapshot');
     assert.equal(h.positions.length, publications, 'zoom does not trigger camera following again');
     assert.deepEqual(h.layer.getPosition(), position);
     const closePoints = Number(h.container.dataset.routePointCount);
     zoom = 2;
     h.handlers.get('zoom')();
     assert.ok(Number(h.container.dataset.routePointCount) > closePoints);
+    assert.ok(h.repaints() > paints, 'a genuinely changed tail length redraws');
     near(Number(h.container.dataset.trailEndLongitude), position.longitude);
     near(Number(h.container.dataset.trailEndLatitude), position.latitude);
     assert.equal(h.frames.size, pending, 'manual zoom does not add another route animation');

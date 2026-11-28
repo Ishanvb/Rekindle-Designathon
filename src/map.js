@@ -1,8 +1,10 @@
 import { Map, AttributionControl, setWorkerUrl } from '../assets/vendor/maplibre-gl.mjs';
 import { DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM, cameraOptions } from './camera.js';
 import { installSunlight } from './sun.js';
-import { installAutoTilt, viewForZoom } from './tilt.js';
-import { installGlobeZoomLimit, minimumGlobeZoomForMap, globeViewForMap } from './globe-view.js';
+import { installAutoTilt } from './tilt.js';
+import { installGlobeZoomLimit } from './globe-view.js';
+import { installWheelZoom } from './zoom-input.js';
+import { createCameraDiagnostics } from './map-diagnostics.js';
 
 setWorkerUrl(new URL('../assets/vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
@@ -44,27 +46,7 @@ export function createMemoryMap(container) {
   // Pinch, double-tap and keyboard zooms settle onto the same tilt curve.
   const stopAutoTilt = installAutoTilt(map);
   const stopZoomLimit = installGlobeZoomLimit(map);
-  // Native wheel zoom caps large bursts to one zoom level per frame. Accumulate
-  // an explicit target so a deliberate swipe can traverse several levels smoothly.
-  map.scrollZoom.disable();
-  let targetZoom = null;
-  let lastWheelTime = 0;
-  const onWheel = event => {
-    event.preventDefault();
-    const now = performance.now();
-    if (now - lastWheelTime > 220 || targetZoom === null) targetZoom = map.getZoom();
-    lastWheelTime = now;
-    const pixels = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 400 : 1);
-    const delta = Math.max(-4.5, Math.min(4.5, -pixels * (event.ctrlKey ? .025 : .014)));
-    targetZoom = Math.max(minimumGlobeZoomForMap(map), Math.min(MAX_ZOOM, targetZoom + delta));
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Centre anchoring works continuously on the globe; `around` is unsupported
-    // by MapLibre's globe camera and produces inconsistent intercontinental zoom.
-    // Tilt and the isometric turn follow zoom continuously (src/tilt.js).
-    const view = viewForZoom({ zoom: targetZoom, fromZoom: map.getZoom(), bearing: map.getBearing() });
-    map.easeTo({ zoom: targetZoom, ...view, duration: reducedMotion ? 0 : 150, easing: t => 1 - (1 - t) ** 3 }, { autoTilt: true });
-  };
-  map.getCanvasContainer().addEventListener('wheel', onWheel, { passive: false });
+  const wheelZoom = installWheelZoom(map);
   map.touchZoomRotate.setZoomRate(1.3);
   map.touchPitch.enable();
   const canvas = map.getCanvas();
@@ -83,25 +65,11 @@ export function createMemoryMap(container) {
   let resolveReady;
   let rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
-  const recordCamera = () => {
-    const center = map.getCenter();
-    container.dataset.zoom = map.getZoom().toFixed(3);
-    container.dataset.longitude = center.lng.toFixed(5);
-    container.dataset.latitude = center.lat.toFixed(5);
-    container.dataset.projection = map.getProjection()?.type || 'globe';
-    container.closest('.screen').classList.toggle('globe-view', map.getZoom() < 6);
-    container.dataset.pitch = map.getPitch().toFixed(2);
-    const globe = globeViewForMap(map);
-    container.dataset.globeVisibility = globe.visibility.toFixed(3);
-    container.dataset.globeRadius = globe.apparentRadius.toFixed(1);
-    container.dataset.cityLightScale = globe.cityScale.toFixed(3);
-    container.dataset.cityLightOpacity = globe.cityOpacity.toFixed(3);
-    container.dataset.minZoom = minimumGlobeZoomForMap(map).toFixed(3);
-    container.dataset.sdkMinZoom = map.getMinZoom().toFixed(3);
-  };
+  const diagnostics = createCameraDiagnostics(map, container);
+  const recordCamera = diagnostics.record;
   map.on('move', recordCamera);
-  map.on('movestart', () => { container.dataset.moving = 'true'; });
-  map.on('moveend', () => { container.dataset.moving = 'false'; });
+  map.on('movestart', () => diagnostics.moving(true));
+  map.on('moveend', () => diagnostics.moving(false));
   map.on('style.load', () => { map.setProjection({ type: 'globe' }); recordCamera(); });
   map.once('load', () => {
     container.dataset.state = 'ready';
@@ -126,6 +94,6 @@ export function createMemoryMap(container) {
       map.flyTo(options);
     },
     setTimelineTime: (date, options) => sunlight.setTimelineTime(date, options),
-    destroy() { sunlight.destroy(); stopAutoTilt(); stopZoomLimit(); map.getCanvasContainer().removeEventListener('wheel', onWheel); map.remove(); },
+    destroy() { sunlight.destroy(); stopAutoTilt(); stopZoomLimit(); wheelZoom.destroy(); map.remove(); },
   };
 }

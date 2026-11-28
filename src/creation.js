@@ -38,6 +38,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   let suppressHandleClick = false;
   let editing = false;
   let busy = false;
+  let session = 0;
 
   // The card both translates and scales. Invert its lower edge so the grabbed
   // handle follows the finger one-to-one through both open sizes.
@@ -83,6 +84,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   function setOpen(next, { saved = false } = {}) {
     if (busy) return;
     if (next === isOpen) return;
+    session++;
     isOpen = next;
     if (next) onOpen?.();
     screen.classList.toggle('creation-open', next);
@@ -95,8 +97,9 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
       for (const option of options) option.setAttribute('aria-pressed', 'false');
       status.textContent = '';
       surface.inert = true;
+      const openingSession = session;
       requestAnimationFrame(() => {
-        if (isOpen && !tray.contains(document.activeElement)) options[0].focus({ preventScroll: true });
+        if (isOpen && !editing && openingSession === session && !tray.contains(document.activeElement)) options[0].focus({ preventScroll: true });
       });
     } else {
       surface.inert = false;
@@ -107,6 +110,7 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
   }
 
   function setEditor(next, { resize = true } = {}) {
+    if (editing !== next) session++;
     editing = next;
     choices.hidden = next;
     composer.hidden = !next;
@@ -141,12 +145,14 @@ export function initCreationTray({ onOpen, onClose, onSelect, onLayout } = {}) {
 
   for (const option of options) {
     option.addEventListener('click', () => {
+      if (!isOpen || editing || busy) return;
       const type = option.dataset.memoryType;
       tray.dataset.memoryType = type;
       for (const item of options) item.setAttribute('aria-pressed', String(item === option));
       status.textContent = `${option.innerText.trim()} selected`;
       setEditor(true);
       onSelect?.(type);
+      if (!isOpen || !editing) return;
       tray.dispatchEvent(new CustomEvent('memory-type-select', {
         bubbles: true,
         detail: { type, scope: screen.dataset.mapScope },

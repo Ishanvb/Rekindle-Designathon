@@ -153,11 +153,12 @@ export function initMemoryComposer(container, { onBack, onClose, onPreview, onRe
     let mentions = [];
     const next = footer('Continue', () => chooseLocation({ type: 'note', text: noteText.trim(), ...(mentions.length ? { mentions } : {}), location: getLocation(), experienceDate: localToday(), dateSource: 'user' }));
     next.disabled = !noteText.trim();
-    mountNoteEditor(body, {
+    const editor = mountNoteEditor(body, {
       value: noteText,
       friends: DEMO_FRIENDS,
       onInput(text, ids) { noteText = text; mentions = ids; next.disabled = !noteText.trim(); },
     });
+    viewCleanup = () => editor.destroy();
   }
 
   function audio() {

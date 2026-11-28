@@ -442,6 +442,11 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 
 **User direction (supersedes "All as a deactivated state"):** All is again its own dot at the far right of the timeline. Tapping the timeline on a date takes you to the All dot; tapping again jumps back to the date you were just on. Small arrows with "All" (top right) and the date (top left) indicate this. Kept from the intervening work: uniform ticks, the exponential swell, gold on any centred mark with release snapping to the nearest day, finger-following direction, bright stems with future dots, and the map camera staying still on returning to All. The activation balloon is gone with the deactivated state. Assumption: before any date is visited, a tap at All goes to the latest day.
 
+## 2026-11-28 — Friend clusters: one photo, curved count and distance
+
+- **Confirmed (user):** avatars are profile pictures (uploaded photo, person icon until then); the stick-figure experiment was removed and your own position is the blue dot again.
+- **Confirmed (user):** zoomed out, friends who group together show as one friend's profile photo in a thin ring of their colour, with "N+ friends · X miles away" curved around the top (or "· with you" when the group includes you or is within 0.1 mile). Distance is from your current (demo) position to the group's centre, in miles with one decimal under 10. `src/cluster-label.js` holds the text logic (tested); `renderCluster` in `src/location.js` draws it. Clustering itself is unchanged.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |
@@ -468,3 +473,57 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 | Responsibility split | Module owners listed in CLAUDE.md §3 | Names TODO |
 
 Suggested next order: verify the timeline, memory detail, scope transitions and creation together; review stack/fan behavior, cached route following and long-range scrubbing before considering a separate plane-icon presentation. Shared persistence and accounts stay deferred. Record decisions here as the team makes them.
+
+## 2026-11-28 — Actual interactive 3D buildings supersede flat miniature renders
+
+**Confirmed latest user correction:** the intended output is real, stylistic 3D models for every imported demo building/place, revealed when tapping buildings. The earlier pasted WebP-only workflow and first-image approval gate are superseded. Do not generate more flat images as a substitute.
+
+**Implementation:** fifteen distinct ceramic architectural mesh studies, exported as portable GLBs under `assets/models/`, share beveled plinths, matte pastel materials and studio lighting. The place view lazily loads one selected model, with drag/pinch/keyboard orbit and zoom, reset and explicit optional rotation. Labels, registered geographic footprints and photo/video memory tiles open the view; Back restores the persistent map camera. A named chooser and previous/next buttons reach all fifteen places, including the place without a media fixture. Memories remain below the model with explicit media playback; notes/audio can still open directly from the map. Friends and creation do not expose the personal building entry points.
+
+**Fidelity boundary:** these are original procedural architectural interpretations based on the registry and available reference descriptions. Eleven exterior references are still absent; unseen sides, dimensions and some facade details are interpretive. This does not claim surveyed accuracy or photogrammetry. No team photo or personal data is uploaded to create the meshes. The browser needs no AI key or model service. The earlier unapproved image draft is not used.
+
+The model geometry and portable assets are validated by round-trip glTF tests. Browser verification covers all fifteen loads, real rotation, building selection, memories and map return. Performance figures and real-device frame rates are not claimed.
+
+## Latest direction — models replace real map buildings (2026-11-28)
+
+The user rejected the separate sculpture stage, building chooser, previous/next controls, studio plinths and imposed yellow/orange pastel treatment. Those viewer files and UI are removed. `src/building-layer.js` draws GLB geometry inside the existing MapLibre canvas, projection and depth buffer; no second canvas or orbit-gallery UI is mounted. A memory at a verified modeled place eases the native map camera toward that building and hides memory cards while focused. Back/Escape restores the previous map. Places without a verified model keep their normal memory viewer. Preserve the concurrent timeline/travel work.
+
+Exact dimensions come from the SAME OpenFreeMap vector-tile source as the map: `assets/models/footprints.geojson`, including all matched source building parts and their individual render_height/render_min_height. `src/building-footprint-model.js` generates geometry in metres, retaining polygon components, holes, source orientation and heights. There is no display-size multiplier. Photo-informed facade relief extends only centimetres from the source mass. Tile features sometimes group many unrelated buildings: `src/building-context.js` removes only the replaced polygon components and preserves the remaining components in a matching gray context layer; never filter away a whole grouped feature without restoring its unrelated components.
+
+`assets/models/references.json` records research for all 15 places. Thirteen have verified source geometry. Biidaasige's individual play structures and Palm Green lack a matched source building polygon; no exact-size model is claimed or mounted there. Photos guide color, signage, glazing and characteristic forms, not invented geographic measurements. Source heights themselves can be approximate or disagree with real-world reference heights; matching map data is not a claim of surveying accuracy. No photographs with faces were uploaded for generation or newly committed.
+
+Lighting follows the map's light direction, with subdued exterior materials, varied emissive window panes, opaque mullions, low-level facade occlusion and stronger interior emission on the dark map. Windows are illustrative, not live occupancy data. Apple Maps research used the public Canadian Detailed City Experience examples: https://www.apple.com/ca/newsroom/2022/03/apple-maps-delivers-new-beautifully-detailed-experiences-to-explore-canadian-cities/ . No proprietary Apple production pipeline or models are claimed.
+
+Rebuild with `npm run models`; refresh source geometry explicitly with `node scripts/cache-building-footprints.mjs`. Runtime loads the checked-in models and makes no model-generation, geocoding or measurement requests. The normal map still loads map tiles.
+
+### Performance and globe alignment (2026-11-28)
+
+Use one native projection-aligned atmosphere instead of the detached CSS glow. Preserve colors, map detail and glass while eliminating redundant updates, uploads, layout reads and hidden marker work. Load building rendering at street zoom or explicit selection. The performance contract and measured scope are documented in [PERFORMANCE](PERFORMANCE.md).
+
+## Integration priority — performance and teammates (2026-11-28)
+
+Keep the refined geographic map, single atmosphere, smooth travel tail and blue self-location dot as the baseline. Teammate stick figures apply to Friends; the historical GPU endpoint and current self marker both remain blue so flights and ground travel use one aligned endpoint. Keep the latest right-end All dot and tap-to-jump timeline, original media-tile chooser icons with immediate selection, and photo-first stack previews. Place entries, voice playback and handleable prints share the geographic model view; verified models stay inside MapLibre, with no separate model canvas. Preserve lazy loading and cleanup.
+
+## 2026-11-28 — Reloadable demo onboarding
+
+**Confirmed user direction:** every fresh load begins at sign-in, with a playful, spinning illustrative globe, friends, travel and a popping photo; a white slogan sits below, Google is the primary sign-in option, email uses a six-digit verification step, and a top-right Skip is available throughout.
+
+**Implementation choice:** an isolated Three.js storybook globe uses original simplified continent silhouettes, names/colors from the existing explicitly fictional friends, an illustrative Atlantic trip and the team's Barcelona photo. These introductory positions are fictional illustrations, separate from Friends and the persistent geographic map. The slogan is “A little closer, wherever life goes.” Existing Allo, framed media and dark glass materials carry through. No new frontend framework or dependency is introduced.
+
+**Demo boundary:** Google opens a local demo-account choice, email stays in memory, and `123456` verifies locally with green borders before Open my map. No OAuth, email sending, password, real account or persistence is implemented. Skip and either sign-in route reveal the same already-mounted map. Reload always starts over. Reduced motion freezes the illustration; hidden tabs pause it; completion disposes its graphics.
+
+
+## 2026-11-28 — Onboarding uses the actual application globe
+
+**Confirmed correction:** remove the top-left wordmark, rotating location caption, supporting description and demo/illustrated footer. The intro contains the heading, two sign-in actions and Skip. Use the actual application globe, photo frames and people markers.
+
+**Supersedes the illustrative-globe choice above:** onboarding now frames the one persistent MapLibre instance in an upper viewport, with its real night map style, geography, atmosphere, sky and sunlight. No extra Three.js sphere or generated continent texture remains. Photos use `createMediaTile()` and existing authentic place mappings. People use `createLocationMarkerElement()`, extracted unchanged from Friends so both views share the same markup and CSS. Intro travel/people positions remain fictional scenario data. The scene slowly rotates the actual map, pops shared photo tiles and moves a shared person marker; completion removes only its temporary markers and restores the full map viewport/camera. Provider credits remain accessible. Authentication remains a local demo.
+
+
+## 2026-11-28 — Minimal sign-in and automatic entry
+
+**Confirmed direction:** reduce onboarding to essential copy, brighten the globe with more saturated greens, make actions thicker, reuse the app's glass Back/arrow controls and enter automatically after code validation.
+
+The intro heading is “Keep your memories close.” Email uses “Sign in,” Email address and Continue; verification uses “Enter code,” the address, six fields and a concise demo-code hint. The Google account-choice and welcome/success screens are removed; its demo action enters immediately. The code validates on the sixth digit or a complete paste, shows only an inline error on mismatch, and enters after a 180ms green border response (immediately with reduced motion). Back/Skip/page exit cancel pending entry. This remains a local simulation, with no OAuth/email API.
+
+Buttons are 64px high; the email action and 52px Back use the shared glass class. Onboarding temporarily applies brighter saturated land/ocean paint to the existing map and a small canvas brightness/saturation boost. The original paint values and full app camera return on entry. No map asset or production account behavior changes.

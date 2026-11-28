@@ -57,3 +57,5 @@
 .entry-flight>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px;pointer-events:none}
 
 @media(prefers-reduced-motion:reduce){.entry-photo-card,.entry-ground{animation:none}.entry-photo-card.is-settling{transition:none}}
+
+.entry-location{margin:18px 2px 0;color:var(--muted);font-size:13px;line-height:1.4}

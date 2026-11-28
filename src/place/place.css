@@ -64,3 +64,7 @@
 .memory-stack.place-tile-active .memory-stack__frames{animation:none}
 .memory-stack.place-tile-active .memory-stack__count{opacity:0;transition:opacity .2s}
 @media(prefers-reduced-motion:reduce){.place-sheet{transition:none}}
+
+/* Verified architecture remains geographic; photo markers do not cover its footprint. */
+.screen[data-view="place"][data-focused-building] .placed-memory-pin,
+.screen[data-view="place"][data-focused-building] .memory-stack{visibility:hidden}

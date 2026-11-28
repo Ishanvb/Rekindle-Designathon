@@ -8,10 +8,14 @@ const abortGroups = new WeakMap();
 class Element extends EventTarget {
   constructor() {
     super();
+    this.work = { attributes: 0, text: 0, bounds: 0, transforms: 0 };
     this.dataset = {}; this.children = []; this.attributes = new Map(); this.className = '';
     this.clientWidth = 362; this.capture = new Set(); this.value = '';
     const values = new Map();
     this.style = { setProperty: (key, value) => values.set(key, value), getPropertyValue: key => values.get(key) || '' };
+    let transform = '';
+    Object.defineProperty(this.style, 'transform', { get: () => transform,
+      set: value => { this.work.transforms++; transform = value; } });
     this.classList = {
       add: (...names) => { this.className = [...new Set([...this.className.split(' ').filter(Boolean), ...names])].join(' '); },
       remove: (...names) => { this.className = this.className.split(' ').filter(name => !names.includes(name)).join(' '); },
@@ -29,9 +33,11 @@ class Element extends EventTarget {
   append(element) { element.parent = this; this.children.push(element); }
   remove() { this.parent.children = this.parent.children.filter(element => element !== this); }
   replaceChildren(...children) { this.children = children; }
-  setAttribute(name, value) { this.attributes.set(name, value); }
+  set textContent(value) { this.work.text++; this.text = value; }
+  get textContent() { return this.text || ''; }
+  setAttribute(name, value) { this.work.attributes++; this.attributes.set(name, value); }
   getAttribute(name) { return this.attributes.get(name); }
-  getBoundingClientRect() { return { left: 0, width: this.clientWidth }; }
+  getBoundingClientRect() { this.work.bounds++; return { left: 0, width: this.clientWidth }; }
   setPointerCapture(id) { this.capture.add(id); }
   hasPointerCapture(id) { return this.capture.has(id); }
   releasePointerCapture(id) { this.capture.delete(id); }
@@ -54,7 +60,8 @@ function harness(t, { reduced = false } = {}) {
   globalThis.document = { createElement: () => new Element() };
   const motion = { matches: reduced };
   globalThis.matchMedia = () => motion;
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  let resizeCallback;
+  globalThis.ResizeObserver = class { constructor(callback) { resizeCallback = callback; } observe() {} disconnect() {} };
   const container = new Element(), frames = new Map(), scrub = [], settled = [];
   let frameId = 0, timestamp = 0;
   const timeline = initTimeline(container, {
@@ -79,7 +86,7 @@ function harness(t, { reduced = false } = {}) {
       if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
     }
   });
-  return { timeline, container, rail, tape, frames, scrub, settled, motion, emit, step,
+  return { timeline, container, rail, tape, frames, scrub, settled, motion, emit, step, resize: () => resizeCallback(),
     flush() {
       for (let count = 0; count < 240 && frames.size; count++) {
         assert.equal(frames.size, 1, 'input owns one finite animation loop'); step();
@@ -294,4 +301,53 @@ test('static mode shows the ruler parked on All without input or publishing, the
   assert.equal(h.tape.style.transform, datedTransform, 'the ruler returns to the same position');
   assert.equal(h.container.inert, false);
   assert.equal(all.hidden, false, 'hints come back');
+});
+
+
+test('sub-day dragging measures scale once and does not rewrite unchanged labels or accessibility', t => {
+  const h = harness(t), label = h.container.querySelector('.timeline-date');
+  const input = h.container.querySelector('.timeline-date-input');
+  input.value = '2026-11-14'; h.emit(input, 'change');
+  const before = { bounds: h.rail.work.bounds, label: label.work.text, attributes: h.rail.work.attributes };
+  h.pointer('pointerdown', 200);
+  for (let index = 1; index <= 30; index++) { h.pointer('pointermove', 200 + index / 5); h.step(); }
+  h.pointer('pointerup', 206); h.flush();
+  assert.equal(h.rail.work.bounds - before.bounds, 1, 'gesture scale is read at pointerdown, never per move');
+  assert.equal(label.work.text - before.label, 0, 'sub-day movement leaves the current date unchanged');
+  assert.equal(h.rail.work.attributes - before.attributes, 0, 'slider ARIA is not rewritten between day boundaries');
+  const transforms = h.tape.work.transforms;
+  h.key('Enter'); h.flush();
+  assert.ok(h.tape.work.transforms > transforms, 'returning to the All endpoint visibly glides the tape');
+  const stationary = h.tape.work.transforms;
+  h.key('End');
+  assert.equal(h.tape.work.transforms, stationary, 'reselecting the current All endpoint does not rewrite its transform');
+});
+
+
+test('replacing an equal-length calendar range refreshes All hint and date input', t => {
+  const h = harness(t);
+  h.timeline.setRange('2026-10-01', '2026-10-28');
+  assert.equal(h.timeline.getSelection(), null);
+  assert.equal(h.container.querySelector('.timeline-hint-date').textContent, 'Oct 28');
+  assert.equal(h.container.querySelector('.timeline-date-input').value, '2026-10-28');
+});
+
+
+test('resizing or tapping during an All glide never publishes the intervening tape date', t => {
+  const h = harness(t);
+  h.key('Home'); h.key('Enter');
+  h.step(); h.step();
+  h.scrub.length = 0;
+  h.resize();
+  assert.equal(h.scrub.length, 0, 'resize keeps the already-published All destination');
+  h.pointer('pointerdown', 150);
+  assert.equal(h.scrub.at(-1).date, null);
+  h.pointer('pointermove', 151); h.resize();
+  assert.ok(h.scrub.every(payload => payload.date === null), 'tap jitter stays on the glide destination');
+  h.pointer('pointerup', 151); h.flush();
+  assert.equal(h.timeline.getSelection(), '2026-11-01');
+  h.key('Enter'); h.step(); h.step();
+  h.pointer('pointerdown', 150); h.pointer('pointermove', 190); h.step();
+  assert.notEqual(h.scrub.at(-1).date, null, 'a deliberate drag takes over the actual ruler position');
+  h.pointer('pointerup', 190); h.flush();
 });

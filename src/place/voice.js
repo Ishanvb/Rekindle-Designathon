@@ -3,7 +3,7 @@
  * Web Audio analyser, estimates the voice's pitch each frame (autocorrelation),
  * and draws a smooth line that scrolls left, rising with higher pitch and
  * falling with lower, settling to a flat centre line in silence. Without a
- * recording, the line stays flat and the play control only toggles its icon.
+ * recording, the line stays flat and the play control is disabled.
  */
 const PITCH_MIN = 70;    // Hz: low speaking voice
 const PITCH_MAX = 450;   // Hz: high speaking voice
@@ -59,112 +59,109 @@ export function pitchToLevel(hz) {
 }
 
 export function createVoiceLine({ canvas, button, src, playIcon, pauseIcon }) {
-  const history = new Array(HISTORY).fill(0);
-  let target = 0;
-  let level = 0;
-  let audio = null;
-  let context = null;
-  let analyser = null;
-  let samples = null;
-  let frame = 0;
-  let playing = false;
-  let tick = 0;
+  const history = new Array(HISTORY).fill(0), ctx = canvas.getContext('2d');
+  let target = 0, level = 0, tick = 0, frame = 0, initialFrame = 0;
+  let audio = null, context = null, analyser = null, mediaSource = null, samples = null;
+  let playing = false, wantsPlayback = false, disposed = false, request = 0;
+  let width = 0, height = 0, ratio = 1, gradients = null;
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function draw() {
-    const ratio = window.devicePixelRatio || 1;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height) return;
-    if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
-    const ctx = canvas.getContext('2d');
+    if (disposed || !ctx || !width || !height) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const mid = height / 2;
-    const amplitude = height / 2 - 3;
-    const step = width / (HISTORY - 1);
-    // Older pitch fades towards the left; the newest point sits at the right.
-    const gradient = ctx.createLinearGradient(0, 0, width, 0);
-    gradient.addColorStop(0, 'rgba(232,237,241,.12)');
-    gradient.addColorStop(.6, 'rgba(232,237,241,.55)');
-    gradient.addColorStop(1, playing ? '#f2f4f6' : 'rgba(232,237,241,.55)');
-    ctx.strokeStyle = gradient;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
+    const mid = height / 2, amplitude = height / 2 - 3, step = width / (HISTORY - 1);
+    ctx.strokeStyle = gradients[playing ? 1 : 0];
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
     for (let i = 0; i < HISTORY; i++) {
-      const x = i * step;
-      const y = mid - history[i] * amplitude;
+      const x = i * step, y = mid - history[i] * amplitude;
       if (i === 0) ctx.moveTo(x, y);
       else {
-        const px = (i - 1) * step;
-        const py = mid - history[i - 1] * amplitude;
+        const px = (i - 1) * step, py = mid - history[i - 1] * amplitude;
         ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
       }
     }
-    ctx.lineTo(width, mid - history[HISTORY - 1] * amplitude);
-    ctx.stroke();
+    ctx.lineTo(width, mid - history[HISTORY - 1] * amplitude); ctx.stroke();
   }
-
+  function measure(rect) {
+    if (disposed) return;
+    const nextWidth = Number.isFinite(rect?.width) ? rect.width : canvas.clientWidth;
+    const nextHeight = Number.isFinite(rect?.height) ? rect.height : canvas.clientHeight;
+    const nextRatio = window.devicePixelRatio || 1;
+    if (width === nextWidth && height === nextHeight && ratio === nextRatio && gradients) return;
+    width = nextWidth; height = nextHeight; ratio = nextRatio;
+    if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio);
+    if (canvas.height !== Math.round(height * ratio)) canvas.height = Math.round(height * ratio);
+    if (ctx) gradients = [false, true].map(active => {
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, 'rgba(232,237,241,.12)'); gradient.addColorStop(.6, 'rgba(232,237,241,.55)');
+      gradient.addColorStop(1, active ? '#f2f4f6' : 'rgba(232,237,241,.55)'); return gradient;
+    });
+    draw();
+    if (playing && !frame && width && height && !reducedMotion()) frame = requestAnimationFrame(loop);
+  }
   function loop() {
-    frame = requestAnimationFrame(loop);
+    frame = 0;
+    if (disposed || !width || !height || !ctx) return;
+    if (reducedMotion()) { draw(); return; }
     if (analyser && playing && (tick++ & 1) === 0) {
       analyser.getFloatTimeDomainData(samples);
       const hz = detectPitch(samples, context.sampleRate);
       target = hz ? pitchToLevel(hz) : 0;
     } else if (!playing) target = 0;
     level += (target - level) * .3;
-    history.shift();
-    history.push(level);
-    draw();
-    // Once paused and settled flat, stop drawing.
-    if (!playing && history.every(value => Math.abs(value) < .002)) { cancelAnimationFrame(frame); frame = 0; draw(); }
+    history.shift(); history.push(level); draw();
+    if (playing || history.some(value => Math.abs(value) >= .002)) frame = requestAnimationFrame(loop);
   }
-
   function setPlaying(next) {
+    if (disposed) return;
     playing = next;
     button.setAttribute('aria-pressed', String(next));
     button.setAttribute('aria-label', src ? (next ? 'Pause voice memo' : 'Play voice memo') : 'No voice memo yet');
     button.innerHTML = next ? pauseIcon : playIcon;
-    if (!frame && !reducedMotion()) frame = requestAnimationFrame(loop);
+    if (!frame && !reducedMotion() && width && height && ctx && (playing || history.some(value => Math.abs(value) >= .002)))
+      frame = requestAnimationFrame(loop);
+    else draw();
   }
-
+  const onEnded = () => { if (!disposed) { request++; wantsPlayback = false; setPlaying(false); } };
   async function toggle() {
-    if (!src) { setPlaying(!playing); return; }
-    if (!audio) {
-      audio = new Audio(src);
-      audio.preload = 'auto';
-      audio.addEventListener('ended', () => setPlaying(false));
-      context = new AudioContext();
-      const source = context.createMediaElementSource(audio);
-      analyser = context.createAnalyser();
-      analyser.fftSize = 2048;
-      samples = new Float32Array(analyser.fftSize);
-      source.connect(analyser);
-      analyser.connect(context.destination);
-    }
-    if (playing) { audio.pause(); setPlaying(false); return; }
+    if (disposed || !src) return;
+    const token = ++request;
+    wantsPlayback = !wantsPlayback;
+    if (!wantsPlayback) { audio?.pause(); setPlaying(false); return; }
     try {
+      if (!audio) { audio = new Audio(src); audio.preload = 'auto'; audio.addEventListener('ended', onEnded); }
+      if (!context) {
+        context = new AudioContext();
+        mediaSource = context.createMediaElementSource(audio); analyser = context.createAnalyser(); analyser.fftSize = 2048;
+        samples = new Float32Array(analyser.fftSize); mediaSource.connect(analyser); analyser.connect(context.destination);
+      }
       await context.resume();
+      if (disposed || token !== request) return;
       await audio.play();
+      if (disposed || token !== request) { if (disposed || !wantsPlayback) audio.pause(); return; }
       setPlaying(true);
     } catch (error) {
-      console.warn('Voice memo could not play:', error);
-      setPlaying(false);
+      if (disposed || token !== request) return;
+      wantsPlayback = false; console.warn('Voice memo could not play:', error); setPlaying(false);
     }
   }
-
-  button.addEventListener('click', toggle);
+  button.addEventListener('click', toggle); button.disabled = !src;
   button.setAttribute('aria-label', src ? 'Play voice memo' : 'No voice memo yet');
-  requestAnimationFrame(draw);
-
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+    const entry = entries.find(value => value.target === canvas); if (entry) measure(entry.contentRect);
+  }) : null;
+  observer?.observe(canvas); window.addEventListener?.('resize', measure);
+  measure();
+  initialFrame = requestAnimationFrame(() => { initialFrame = 0; measure(); });
   return {
     dispose() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      audio?.pause();
-      context?.close().catch(() => {});
+      if (disposed) return;
+      disposed = true; request++; wantsPlayback = playing = false;
+      button.removeEventListener('click', toggle); audio?.removeEventListener('ended', onEnded);
+      observer?.disconnect(); window.removeEventListener?.('resize', measure);
+      cancelAnimationFrame(initialFrame); cancelAnimationFrame(frame); initialFrame = frame = 0;
+      audio?.pause(); mediaSource?.disconnect(); analyser?.disconnect(); context?.close().catch(() => {});
     },
   };
 }

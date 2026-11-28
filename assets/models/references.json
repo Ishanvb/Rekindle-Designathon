@@ -1,0 +1,201 @@
+{
+  "reviewedAt": "2026-11-28",
+  "method": "Exterior photographs, owner/architect references, address cross-checks and exact source-tile polygon components. Online photographs were viewed, not uploaded for generation or committed. Facade layout/window occupancy is illustrative.",
+  "places": {
+    "pho-tien-thanh": {
+      "sources": [
+        "https://photienthanh.com/",
+        "https://www.instagram.com/photienthanhto/"
+      ],
+      "observed": "Tan/brown brick exterior, red sign with gold lettering; pink is an interior colour, not the exterior.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 158029770,
+      "sourceHeight": 5,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4577/5979.pbf",
+      "parts": 1
+    },
+    "biidaasige-park": {
+      "sources": [
+        "https://www.waterfrontoronto.ca/our-projects/biidaasige-park",
+        "assets/memories/biidaasige-park/park.jpg"
+      ],
+      "observed": "The supplied photo shows pale slotted tower structures. Their individual geographic footprints were not verified; a park boundary is not a building footprint.",
+      "exteriorReviewed": true,
+      "limitation": "No matched building footprint at the registry point; do not invent the tower dimensions.",
+      "mapVerified": false
+    },
+    "basecamp-bloor-west": {
+      "sources": [
+        "https://basecampclimbing.ca/bloor/about/",
+        "https://www.accessto.ca/home/2022/6/29/basecamp-bloor-west"
+      ],
+      "exteriorImage": "https://images.squarespace-cdn.com/content/v1/562b9c9ee4b01024eb5d89ee/9ba236d1-ea93-46f3-b454-a11c0f781aec/basecamp.jpg",
+      "observed": "Pale brick, dark horizontal bands, sparse upper windows, a theatre marquee and dark ground-floor glazing. Not a red-brick generic storefront.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 589383770,
+      "sourceHeight": 8,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4577/5978.pbf",
+      "parts": 1
+    },
+    "glen-baillie": {
+      "sources": [
+        "assets/memories/glen-baillie/alley.jpg",
+        "https://www.toronto.ca/wp-content/uploads/2025/03/96c1-city-planning-kensington-market-hcd-vol-2.pdf"
+      ],
+      "observed": "Attached low-rise homes and brick buildings, pale window frames and a laneway setting. The supplied alley scene is not proof of every facade of number 8.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 138669770,
+      "sourceHeight": 8,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4578/5979.pbf",
+      "parts": 1
+    },
+    "77-mutual-street": {
+      "sources": [
+        "https://www.skyscrapercenter.com/building/max-condos/21698",
+        "https://www.toronto.ca/legdocs/mmis/2015/te/bgrd/backgroundfile-74229.pdf"
+      ],
+      "exteriorImage": "https://s3.amazonaws.com/images.skyscrapercenter.com/thumbs/11080_500x650.jpg",
+      "observed": "Gray-blue glazing with pale horizontal balcony/floor bands and a podium. The reference includes an architectural rendering; it is not treated as a survey.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 2340145002,
+      "sourceHeight": 132,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4579/5979.pbf",
+      "parts": 3
+    },
+    "stc-waterloo": {
+      "sources": [
+        "https://www.zasa.com/science-teaching-uwaterloo"
+      ],
+      "exteriorImage": "https://images.squarespace-cdn.com/content/v1/68754cca0945e75255bd224b/eb3f7bfb-9fec-40a9-b6bd-dac04730b4e0/20171018_143343_HDR-No%2BTrash%2B2.jpg",
+      "observed": "Blue-gray curtain glazing, pale metal spandrels, a tall tan/brown brick core and low connecting wings; five storeys described by the architect. Source map parts and their 19 m top height control the model dimensions.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 3702042602,
+      "sourceHeight": 19,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4526/5990.pbf",
+      "parts": 9
+    },
+    "kinton-ramen-waterloo": {
+      "sources": [
+        "https://kintonramen.com/location/waterloo/"
+      ],
+      "observed": "Exterior images at the 31 King Street North address show brick, dark/gray sign backing, yellow lettering and large ground-floor glazing. The owner-site hero image is an interior and was rejected as an exterior reference.",
+      "exteriorReviewed": true,
+      "anchorSource": "OSM building at the official 31 King St N address, not nearby Ajisen Ramen at 15 King St N.",
+      "mapVerified": true,
+      "sourceFeatureId": 280710470,
+      "sourceHeight": 8,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4527/5991.pbf",
+      "parts": 1
+    },
+    "princess-cinemas": {
+      "sources": [
+        "https://www.princesscinemas.com/",
+        "https://kitchener.citynews.ca/2026/05/21/waterloo-theatre-to-undergo-upgrades-ahead-of-fall-anniversary/"
+      ],
+      "observed": "Original Princess at 6 Princess Street West: pale stone, a modest framed entrance and small signs. Do not substitute the Princess Twin marquee or a purple facade.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 432505750,
+      "sourceHeight": 15,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/4527/5991.pbf",
+      "parts": 1
+    },
+    "sagrada-familia": {
+      "sources": [
+        "https://sagradafamilia.org/",
+        "assets/memories/sagrada-familia/sagrada.jpg"
+      ],
+      "observed": "Stone-colored nave and slender, tapering spires. Source-part heights are retained individually, even where source metadata differs from published real-world heights.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 91947233,
+      "sourceHeight": 185,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8290/6118.pbf",
+      "parts": 27
+    },
+    "nevermind-pub": {
+      "sources": [
+        "https://www.instagram.com/nevermindbcn/",
+        "assets/memories/nevermind-pub/pub.jpg"
+      ],
+      "observed": "Narrow pale stone frontage with dark door/sign backing. Gothic and Raval branches differ; the registry Gothic location is the model identity.",
+      "exteriorReviewed": true,
+      "limitation": "Some online images mix the two branches. Detailed facade layout remains approximate.",
+      "mapVerified": true,
+      "sourceFeatureId": 91185520,
+      "sourceHeight": 11,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6119.pbf",
+      "parts": 2
+    },
+    "encants-flea-market": {
+      "sources": [
+        "https://b720.com/"
+      ],
+      "exteriorImage": "https://b720.com/wp-content/uploads/2022/06/b720-mercat-encants-ENCNOUS14-2891.jpg",
+      "observed": "Open market beneath a folded reflective gold-toned canopy and slender supports; not an enclosed conventional building.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 29125280,
+      "sourceHeight": 5,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6118.pbf",
+      "parts": 1
+    },
+    "quadriga-aurora": {
+      "sources": [
+        "assets/memories/quadriga-aurora/horse-poster.jpg"
+      ],
+      "observed": "Pale stone cascade, central arch, stairs, fountain basins and a gilded chariot. Sculptural detail is constrained to the source footprint/height envelope.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 1698190,
+      "sourceHeight": 5,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/8291/6119.pbf",
+      "parts": 1
+    },
+    "dlf-emporio": {
+      "sources": [
+        "https://www.dlfemporio.com/Home/",
+        "https://www.dlf.in/annual_docket/Annual-report-2024-25.pdf"
+      ],
+      "exteriorImage": "https://www.dlfemporio.com/images/about_lt_img.jpg",
+      "observed": "Pale limestone/cream facade, very large glazed retail bays, restrained gold trim and a central entrance. Avoid a generic glazed office tower.",
+      "exteriorReviewed": true,
+      "mapVerified": true,
+      "sourceFeatureId": 1919807970,
+      "sourceHeight": 15,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/11703/6835.pbf",
+      "parts": 4
+    },
+    "palm-green": {
+      "sources": [
+        "https://palmgreen.in/",
+        "https://palmgreen.in/contact-us/"
+      ],
+      "observed": "Owner/venue exterior images show low cream/tan resort buildings, pale modern porticos and landscaped courtyards.",
+      "exteriorReviewed": true,
+      "anchorSource": "The official contact-page map embeds longitude 77.13258427511221, latitude 28.817321475564302. The supplied registry point is approximate.",
+      "limitation": "No containing building polygon found in the map source at the official pin; exact-size replacement withheld.",
+      "mapVerified": false
+    },
+    "gola-sizzlers": {
+      "sources": [
+        "https://golasizzlers.com/locations/",
+        "https://resy.com/cities/new-delhi-india/venues/gola-sizzlers-naresh-gola-group",
+        "https://sv.aroundus.com/p/172728655-gola-sizzlers"
+      ],
+      "observed": "Rajouri exterior images show blue/charcoal signage, white/yellow lettering, glazing and an entrance stair; not the earlier red-sign concept. Branch photos must be checked against J-1/164.",
+      "exteriorReviewed": true,
+      "anchorSource": "Published venue pin at the owner-listed J-1/164 address.",
+      "mapVerified": true,
+      "sourceFeatureId": 52427350,
+      "sourceHeight": 5,
+      "sourceTile": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/14/11701/6830.pbf",
+      "parts": 1
+    }
+  }
+}

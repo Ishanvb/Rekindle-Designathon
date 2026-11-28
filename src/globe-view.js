@@ -12,15 +12,22 @@ export function apparentGlobeRadius(radius, fovDegrees, viewportHeight) {
   return radius * Math.sqrt(distance / (distance + 2 * radius));
 }
 
+/** The same padded vanishing point used by MapLibre's EdgeInsets.getCenter. */
+export function projectionCenter({ width, height, padding = {} }) {
+  return { x: clamp(((padding.left || 0) + width - (padding.right || 0)) / 2, 0, width),
+    y: clamp(((padding.top || 0) + height - (padding.bottom || 0)) / 2, 0, height) };
+}
+
 /** Shared physical framing: the night overlay ends when Earth's curved edge leaves the viewport. */
-export function globeView({ zoom, latitude = 0, width = 390, height = 844, fovDegrees = 36.87, pitch = 0 }) {
+export function globeView({ zoom, latitude = 0, width = 390, height = 844, fovDegrees = 36.87, pitch = 0, padding = {}, projection = 'globe' }) {
   width = Math.max(1, width); height = Math.max(1, height);
   const radius = globeRadiusPixels(zoom, latitude);
   const apparentRadius = apparentGlobeRadius(radius, fovDegrees, height);
-  const cornerRadius = Math.hypot(width, height) / 2;
-  const visibility = (1 - smoothstep(.58, .94, apparentRadius / cornerRadius)) * (1 - smoothstep(8, 32, pitch));
+  const center = projectionCenter({ width, height, padding });
+  const cornerRadius = Math.hypot(Math.max(center.x, width - center.x), Math.max(center.y, height - center.y));
+  const visibility = (projection === 'mercator' ? 0 : 1) * (1 - smoothstep(.58, .94, apparentRadius / cornerRadius)) * (1 - smoothstep(8, 32, pitch));
   const size = apparentRadius / (Math.min(width, height) * .55);
-  return { radius, apparentRadius, visibility,
+  return { radius, apparentRadius, visibility, center,
     cityScale: clamp(size, .2, 1.8),
     cityOpacity: visibility * smoothstep(.2, 1.05, size),
   };
@@ -29,7 +36,8 @@ export function globeViewForMap(map) {
   const container = map.getContainer?.();
   return globeView({ zoom: map.getZoom(), latitude: map.getCenter?.().lat || 0,
     width: container?.clientWidth || 390, height: container?.clientHeight || 844,
-    fovDegrees: map.getVerticalFieldOfView?.() || 36.87, pitch: map.getPitch?.() || 0 });
+    fovDegrees: map.getVerticalFieldOfView?.() || 36.87, pitch: map.getPitch?.() || 0,
+    padding: map.getPadding?.() || {}, projection: map.getProjection?.()?.type || 'globe' });
 }
 
 /** Keep at least a 76%-wide Earth, while allowing the zoom compensation needed near the poles. */

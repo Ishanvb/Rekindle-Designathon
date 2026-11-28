@@ -12,16 +12,21 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
   const map = controller.map, container = map.getContainer(), screen = container.closest('.screen');
   const model = createHistoryModel(history), trails = createFlightTrail(map);
   const playback = createTravelPlayback({ initialCursor: model.cursorAtTime(null) });
-  let time = null, targetTime = null, position = model.atTime(null);
+  let time = null, targetTime = null, position = model.atTime(null), targetPosition = position;
+  let cachedTailKey = null, cachedTail = EMPTY;
   let direction = 1, tailTravel = 0, drain = null, tailOpacity = 1;
   let frame = 0, lastFrame = null, disposed = false, ready = false, lastVisibility = null;
   const shown = () => container.dataset.mapScope !== 'friends' && !screen?.classList.contains('creation-open');
 
   function renderTrail() {
     if (!disposed && position && ready && shown()) {
-      const route = time === null ? EMPTY : model.tail(time, {
-        direction, lengthMeters: Math.min(tailTravel, travelTailLength(position, map.getZoom?.() ?? 12)),
-      });
+      const length = Math.min(tailTravel, travelTailLength(position, map.getZoom?.() ?? 12));
+      const key = time === null || length <= .1 ? 'empty' : `${time}/${direction}/${length}`;
+      if (key !== cachedTailKey) {
+        cachedTail = key === 'empty' ? EMPTY : model.tail(time, { direction, lengthMeters: length });
+        cachedTailKey = key;
+      }
+      const route = cachedTail;
       trails.setFrame(route, position, { opacity: tailOpacity });
       container.dataset.routeSegmentCount = String(route.features.length);
       container.dataset.routePointCount = String(route.features.reduce((count, feature) => count + feature.geometry.coordinates.length, 0));
@@ -34,7 +39,7 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
     if (!position) return;
     renderTrail();
     const state = playback.getState();
-    onPosition({ ...position }, { ...state, targetPosition: model.atTime(targetTime), reducedMotion: reducedMotion(),
+    onPosition({ ...position }, { ...state, targetPosition, reducedMotion: reducedMotion(),
       ...(cameraFrom ? { cameraFrom } : {}) });
     container.dataset.locationHistoryTime = time === null ? 'current' : new Date(position.timestamp).toISOString();
     container.dataset.locationHistoryMode = position.mode;
@@ -91,7 +96,7 @@ export function createLocationHistoryLayer({ controller, history, onPosition = (
     const discontinuous = !bypassMotion && position && destination
       && Math.abs(destination.timestamp - position.timestamp) > MAX_CONTINUOUS_SEEK_MS;
     const cameraFrom = discontinuous ? { ...position } : undefined;
-    targetTime = nextTime;
+    targetTime = nextTime; targetPosition = destination;
     const state = playback.setTarget(model.cursorAtTime(nextTime), {
       scrubVelocity, interacting, immediate: bypassMotion || discontinuous,
     });
