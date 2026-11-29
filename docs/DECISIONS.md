@@ -447,6 +447,10 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Confirmed (user):** avatars are profile pictures (uploaded photo, person icon until then); the stick-figure experiment was removed and your own position is the blue dot again.
 - **Confirmed (user):** zoomed out, friends who group together show as one friend's profile photo in a thin ring of their colour, with "N+ friends · X miles away" curved around the top (or "· with you" when the group includes you or is within 0.1 mile). Distance is from your current (demo) position to the group's centre, in miles with one decimal under 10. `src/cluster-label.js` holds the text logic (tested); `renderCluster` in `src/location.js` draws it. Clustering itself is unchanged.
 
+## 2026-11-28 — Friend clusters return to same-size mini-face circles (supersedes "one photo, curved count and distance")
+
+**User direction:** restore the earlier friend-cluster design. A cluster is one circle exactly the size of a single person's 42px circle, holding miniature faces: two side by side, three in a triangle, four in a 2×2 square, and past four the fourth slot reads +N for everyone not pictured. The "N+ friends · X miles away" text from `src/cluster-label.js` remains as the cluster's accessible name rather than a curved visual label. The current tap behaviour is kept: tapping zooms to fit the group and fans out anyone still overlapping.
+
 ## Open alignment register
 
 | Question | Current proposal or study | Status / next evidence |

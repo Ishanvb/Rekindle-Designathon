@@ -94,6 +94,7 @@ For the current build, show the north-up globe, plain 3D map buildings and geogr
 | 2026-11-28 | Claude restored All as the right-end dot, with tap jumping between a date and All, and top-corner arrow hints | AI-assisted code, tests and documentation. |
 | 2026-11-28 | Claude made memory-stack taps zoom straight to the level where the stack splits, with split-zoom helpers and tests | AI-assisted code, tests and documentation. |
 | 2026-11-28 | Claude added a static All timeline to the Friends tab that preserves the My Map date and position | AI-assisted code, tests and documentation. |
+| 2026-11-28 | Claude restored the same-size mini-face friend clusters (pair, triangle, square, +N) in place of the single-photo ring, keeping the newer tap-to-expand behaviour | AI-assisted code and documentation. |
 
 Append relevant future AI-assisted work so the team can meet the challenge's disclosure requirement.
 
