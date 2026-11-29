@@ -447,9 +447,26 @@ Closing reverses it. This supersedes "no animation yet" for this transition only
 - **Confirmed (user):** avatars are profile pictures (uploaded photo, person icon until then); the stick-figure experiment was removed and your own position is the blue dot again.
 - **Confirmed (user):** zoomed out, friends who group together show as one friend's profile photo in a thin ring of their colour, with "N+ friends · X miles away" curved around the top (or "· with you" when the group includes you or is within 0.1 mile). Distance is from your current (demo) position to the group's centre, in miles with one decimal under 10. `src/cluster-label.js` holds the text logic (tested); `renderCluster` in `src/location.js` draws it. Clustering itself is unchanged.
 
+## 2026-11-28 — The uploaded trip media drive My Map and the blue dot
+
+- **Confirmed (user):** the 75 photos/videos uploaded in `Memories/` (gitignored originals) are map memories: resized copies in `assets/memories/trip/` with metadata stripped, records in `src/trip-media.js` (real capture time and GPS; items without GPS take the city implied by their time zone and the nearest GPS item in time, marked `locationPrecision: 'city'`).
+- **Confirmed (user):** a scripted demo timeline (`src/trip-schedule.js`): today = Waterloo/STC only, the day before = Kinton Ramen, the 7 days before that = different parts of Toronto, Nov 11–18 = different places in India, Nov 5–10 = different places in Barcelona (relative to today). October Toronto media keep their real dates. Scheduled items have `dateSource: 'demo'` (shown as Demo date) and keep their real capture date in `sourceExperienceDate`/`capturedAt`.
+- **Confirmed (user):** the blue dot follows the same media (`src/trip-history.js`): it stands where each memory is at its time, flies Toronto → Barcelona → India → Toronto, drives to Waterloo, and visits the registered places during the matching stay so place fixtures keep their positions. This replaces Raghav's fictional itinerary in `app.js` (`src/demo-location-history.js` is kept, unused). Movement between memories is interpolated, not a GPS trace.
+- Consent: several photos show friends' faces; get their OK before the public QR demo.
+
+## 2026-11-28 — The app's user is Ishan; friends are Raghav, Owen and Stephen
+
+- **Confirmed (user):** the profile card is prefilled for Ishan Bhavsar (@ishanvb) with his photo (`src/profile.js`, `assets/profiles/`); the photo can still be changed or removed for the session.
+- **Confirmed (user):** the demo friends Maya/Jordan/Priya/Sam are replaced by the team: Raghav, Owen and Stephen, with their own profile photos and a distinct ring colour each (you blue, Raghav orange, Owen green, Stephen purple). Manage friends lists them. This supersedes "do not invent people" for these three; they are real teammates who supplied their photos.
+- All four are placed in Kitchener-Waterloo (you at STC, Raghav at Waterloo Park, Owen uptown Waterloo, Stephen Victoria Park, Kitchener). Their locations remain demo data (still tagged Demo); no real location sharing exists.
+- Original photos stay in the gitignored `ProfilePick/`; committed copies are 400 px square crops with metadata stripped.
+
 ## 2026-11-28 — Friend clusters return to same-size mini-face circles (supersedes "one photo, curved count and distance")
 
 **User direction:** restore the earlier friend-cluster design. A cluster is one circle exactly the size of a single person's 42px circle, holding miniature faces: two side by side, three in a triangle, four in a 2×2 square, and past four the fourth slot reads +N for everyone not pictured. The "N+ friends · X miles away" text from `src/cluster-label.js` remains as the cluster's accessible name rather than a curved visual label. The current tap behaviour is kept: tapping zooms to fit the group and fans out anyone still overlapping.
+
+**Follow-up (user, 2026-11-29):** Friends uses Raghav's interactive shared timeline with friend histories and month arrows (the static-All Friends mode is retired), but friend clusters collapse whenever icons overlap on screen (46px), at any zoom, rather than only within 15 m. This supersedes the 15-metre grouping rule in the "Latest Friends timeline" contract.
+
 
 ## Open alignment register
 
@@ -531,3 +548,21 @@ Keep the refined geographic map, single atmosphere, smooth travel tail and blue 
 The intro heading is “Keep your memories close.” Email uses “Sign in,” Email address and Continue; verification uses “Enter code,” the address, six fields and a concise demo-code hint. The Google account-choice and welcome/success screens are removed; its demo action enters immediately. The code validates on the sixth digit or a complete paste, shows only an inline error on mismatch, and enters after a 180ms green border response (immediately with reduced motion). Back/Skip/page exit cancel pending entry. This remains a local simulation, with no OAuth/email API.
 
 Buttons are 64px high; the email action and 52px Back use the shared glass class. Onboarding temporarily applies brighter saturated land/ocean paint to the existing map and a small canvas brightness/saturation boost. The original paint values and full app camera return on entry. No map asset or production account behavior changes.
+
+## 2026-11-28 — Restore compact multi-avatar Friends clusters
+
+**Confirmed requirement:** restore the earlier collapsed group treatment: two profile pictures side by side, three in a triangle, four in a square, and a +N fourth slot for larger groups. The cluster keeps the same 42px footprint as a single person marker. This supersedes the single representative photo with curved count/distance label. Each face retains its accent border. The entire group remains one button that zooms to frame everyone before individual selection. Retain marker/projection caches and scope cleanup.
+
+## 2026-11-28 — Reliable card transitions, Friends history and month shortcuts
+
+**Confirmed requirements:** cards must reopen consistently from singles or stacks. Sheet entrance owns its frame independently of model preparation. Each visit has a generation token; obsolete model loads, close timers and entry animations cannot mutate a new visit. Entry motion is abortable and restores hidden photo/map elements. Interrupted sheet drags clear before reopening. Repeated Back/Escape shares one return transition.
+
+Friends retains the timeline with separate dated histories for Raghav, Owen and Stephen, primarily Waterloo and occasional Toronto days. Home areas, routines, dates and sample images are explicitly fictional demo data. Public cached OpenStreetMap paths provide interpolation only, not GPS records. Each friend's dates/locations independently filter their sample memories. On entry, frame all currently shown people once with padding; afterward Friends timeline scrubbing never follows, fits or pans the camera and draws no travel trails. Ishan's dated position remains independent and follows his existing trip.
+
+Avatar grouping uses real geographic proximity (all members within 15m), never screen overlap or zoom. Different campus locations stay separate at every zoom. Small screen offsets and short static position anchors keep separate avatars readable; they do not merge them into a shared group or imply travel paths. Actual colocated groups keep the pair/triangle/square treatment and group zoom.
+
+Month shortcuts flank the selected date, using matching 17px typography, grey labels and the existing filled MingCute chevrons. Last month/Next month preserve the day where available, clamp shorter months and history bounds, and the latest month leads to All. Ruler-tap All/return behavior stays intact.
+
+## 2026-11-28 — Default new notes to STC
+
+**Confirmed requirement:** only new notes start Location at Science Teaching Complex, University of Waterloo (`stc-waterloo` coordinates from the shared registry), regardless of the map's current centre. Search/pan can still change the location. Photo, video and audio defaults retain their existing behavior.

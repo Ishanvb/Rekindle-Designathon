@@ -1,4 +1,4 @@
-import { buildTimeline, nearestTimelineStop, nearestDateStop, timelineDateLabel, timelineScrubState, DAY_SPACING } from './timeline-model.js';
+import { buildTimeline, nearestTimelineStop, nearestDateStop, timelineDateLabel, timelineScrubState, timelineMonthTargets, DAY_SPACING } from './timeline-model.js';
 import { formatDate } from './model.js';
 
 const TICK_HEIGHT = 10; // uniform day tick
@@ -8,15 +8,14 @@ const ENVELOPE_DECAY = 8; // px: exponential falloff; only the ~3-4 nearest mark
 const CENTRE_HEIGHT = 34; // the centred tick: large and gold
 const ALL_DOT = 4; // All is a small white dot at the right end
 
-const ARROW_LEFT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3.5M7 4.5 3.5 8 7 11.5"/></svg>';
-const ARROW_RIGHT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9.5M9 4.5 12.5 8 9 11.5"/></svg>';
+const ARROW_LEFT = '<span class="timeline-arrow timeline-arrow--left" aria-hidden="true"></span>';
+const ARROW_RIGHT = '<span class="timeline-arrow timeline-arrow--right" aria-hidden="true"></span>';
 
 /**
  * A continuous daily ruler whose own marks grow into the centered selection.
  *
  * All is a white dot at the right end. Tapping the ruler on a date jumps to All;
- * tapping again at All jumps back to the date you were on. Small corner hints
- * show where a tap goes: "All →" top-right on a date, "← date" top-left at All.
+ * tapping again at All jumps back to the date you were on. Grey month controls flank the date; the latest month leads to All.
  *
  * Ticks are uniform; heights rise exponentially toward the centre, where any
  * mark (day or subdivision) turns large and gold. Releasing snaps to the
@@ -34,7 +33,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   container.innerHTML = `
     <button class="timeline-hint timeline-hint--back" type="button" hidden>${ARROW_LEFT}<span class="timeline-hint-date"></span></button>
     <button class="timeline-date" type="button" aria-label="Choose a memory date">All</button>
-    <button class="timeline-hint timeline-hint--all" type="button" aria-label="Go to All memories" hidden><span>All</span>${ARROW_RIGHT}</button>
+    <button class="timeline-hint timeline-hint--all" type="button" aria-label="Go to All memories" hidden><span class="timeline-hint-next">All</span>${ARROW_RIGHT}</button>
     <input class="timeline-date-input" type="date" aria-label="Jump to a memory date" tabindex="-1" />
     <div class="timeline-rail" role="slider" tabindex="0" aria-label="Memory timeline" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="All memories" aria-describedby="timeline-help">
       <div class="timeline-tape" aria-hidden="true"></div>
@@ -51,6 +50,7 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   const backHint = container.querySelector('.timeline-hint--back');
   const backHintDate = container.querySelector('.timeline-hint-date');
   const allHint = container.querySelector('.timeline-hint--all');
+  const nextHintText = container.querySelector('.timeline-hint-next');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   const listen = (element, type, listener, options = {}) => element.addEventListener(type, listener, { ...options, signal: listeners.signal });
@@ -215,14 +215,13 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
   function updateHints() {
     if (staticAll) { allHint.hidden = true; backHint.hidden = true; return; }
     const date = current().date;
-    const back = backIndex();
+    const { previous, next } = timelineMonthTargets(model.stops, date);
+    backHint.hidden = !previous;
     allHint.hidden = date === null;
-    backHint.hidden = date !== null || back === null;
-    if (back !== null) {
-      const backDate = model.stops[back].date;
-      backHintDate.textContent = timelineDateLabel(backDate);
-      backHint.setAttribute('aria-label', `Back to ${formatDate(backDate)}`);
-    }
+    backHintDate.textContent = 'Last month';
+    backHint.setAttribute('aria-label', previous ? `Last month, ${formatDate(previous)}` : 'Last month');
+    nextHintText.textContent = next ? 'Next month' : 'All';
+    allHint.setAttribute('aria-label', next ? `Next month, ${formatDate(next)}` : 'Go to All memories');
   }
 
   function select(index, { notify = true } = {}) {
@@ -436,8 +435,14 @@ export function initTimeline(container, { onChange = () => {}, onSettle = () => 
     // Assistive activation has no pointer sequence; real taps toggle on release.
     if (event.detail === 0 && visible) toggle();
   });
-  listen(allHint, 'click', () => { toggle(); rail.focus({ preventScroll: true }); });
-  listen(backHint, 'click', () => { toggle(); rail.focus({ preventScroll: true }); });
+  listen(allHint, 'click', () => {
+    const { next } = timelineMonthTargets(model.stops, current().date);
+    glide(next ? nearestDateStop(model.stops, next) : allIndex()); rail.focus({ preventScroll: true });
+  });
+  listen(backHint, 'click', () => {
+    const { previous } = timelineMonthTargets(model.stops, current().date);
+    if (previous) glide(nearestDateStop(model.stops, previous)); rail.focus({ preventScroll: true });
+  });
   listen(dateLabel, 'click', () => {
     try { dateInput.showPicker(); }
     catch { dateInput.focus({ preventScroll: true }); dateInput.click(); }

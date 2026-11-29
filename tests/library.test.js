@@ -18,7 +18,8 @@ test('all authentic team media lead the picker and supplementary examples remain
   assert.equal(demoPhotos.filter(memory => memory.locationSource === 'demo').length, 32);
   assert.equal(demoVideos.filter(memory => memory.locationSource === 'demo').length, 3);
   const files = await readdir(new URL('assets/memories/', root), { recursive: true });
-  const expected = files.filter(path => /\.(jpg|mp4)$/.test(path) && !path.endsWith('-poster.jpg'))
+  // assets/memories/trip/ holds the uploaded trip media, seeded on the map (tests/trip-history.test.js).
+  const expected = files.filter(path => /\.(jpg|mp4)$/.test(path) && !path.endsWith('-poster.jpg') && !path.startsWith('trip/'))
     .map(path => `/assets/memories/${path}`);
   assert.deepEqual([...teamPhotos, ...teamVideos].map(memory => memory.src).sort(), expected.sort());
 });

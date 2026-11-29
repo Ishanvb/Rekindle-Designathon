@@ -84,7 +84,7 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
   entryPage.hidden = true;
   screen.querySelector('#map-surface').after(sheet, back, entryPage);
 
-  let current = null, disposed = false, opener = null, openingFrame = 0, entryToken = 0, layerPromise = null;
+  let current = null, disposed = false, opener = null, openingFrame = 0, viewToken = 0, entryToken = 0, layerPromise = null;
   const status = document.createElement('span'); status.className = 'sr-only'; status.setAttribute('role', 'status'); screen.append(status);
   function ensureLayer() {
     if (disposed) return Promise.resolve(null);
@@ -109,6 +109,8 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
   async function openEntry(row) {
     const entry = currentEntries.find(item => item.id === row.dataset.entryId);
     if (!entry) return;
+    // Cancel any previous entry/return before reusing this page's DOM.
+    closeEntry();
     const place = current, token = ++entryToken;
     openEntryRow = row;
     const buildingSrc = place.unregistered ? null : renderFor(await loadManifest(), place.id).src;
@@ -124,25 +126,32 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
     // The enlarged map tile expands into the photo frame when it shows this
     // entry's image; otherwise the whole page blurs in.
     flyingTile = entry.photo ? tileImageFor(entry.memoryId) : null;
-    await animateEntryIn(entryPage, { screen, sourceTile: flyingTile });
+    entryMotion = new AbortController();
+    await animateEntryIn(entryPage, { screen, sourceTile: flyingTile, signal: entryMotion.signal });
   }
 
   let closingEntry = null;
   let disposeEntry = null;
+  let entryMotion = null;
   /** Back from an entry. Animated from its Back button/Escape; instant otherwise. */
   async function closeEntry({ animate = false } = {}) {
+    // Repeated Back/Escape must share the return, not invalidate its completion.
+    if (animate && closingEntry) return closingEntry;
     const token = ++entryToken;
-    if (entryPage.hidden) return;
+    entryMotion?.abort(); entryMotion = null;
+    entryPage.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     disposeEntry?.(); // stop any voice memo as soon as the user leaves
     disposeEntry = null;
+    if (entryPage.hidden) { sheet.inert = false; return; }
     if (animate && !reducedMotion()) {
-      if (closingEntry) return closingEntry;
       sheet.inert = false; // the list is already back underneath as the page clears
-      closingEntry = animateEntryOut(entryPage, { screen, targetTile: flyingTile });
+      entryMotion = new AbortController();
+      closingEntry = animateEntryOut(entryPage, { screen, targetTile: flyingTile, signal: entryMotion.signal });
       await closingEntry;
-      closingEntry = null;
-      if (entryPage.hidden || token !== entryToken) return;
+      if (disposed || token !== entryToken) return;
     }
+    closingEntry = null;
+    entryMotion = null;
     entryPage.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     entryPage.hidden = true;
     entryPage.replaceChildren();
@@ -255,8 +264,8 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
   function open(place, { animate = true, tile = null } = {}) {
     if (disposed || !PLACES.some(item => item.id === place?.id) || screen.dataset.mapScope !== 'personal' || screen.classList.contains('creation-open')) return false;
     const entries = entriesFor(place);
-    if (current?.id === place.id) return true;
     const switching = Boolean(current);
+    const token = ++viewToken;
     if (!switching) {
       opener = document.activeElement;
       restore = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding() };
@@ -264,7 +273,10 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
     closeEntry();
     current = place;
     currentEntries = entries;
-    clearTimeout(hideTimer); cancelAnimationFrame(openingFrame);
+    clearTimeout(hideTimer); hideTimer = 0;
+    cancelAnimationFrame(openingFrame); openingFrame = 0;
+    resetSheetDrag();
+    sheet.inert = false;
     renderPlaceSheet(sheet, place, entries);
     const motion = animate && !reducedMotion();
     if (switching) {
@@ -291,10 +303,10 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
       // Sheet rise and tile growth start together, in the same frame.
       openingFrame = requestAnimationFrame(() => {
         openingFrame = 0;
-        if (disposed || current !== place) return;
+        if (disposed || token !== viewToken) return;
         sheet.classList.remove('place-sheet--down');
         growStartedAt = performance.now();
-        if (current === place) setActiveTile(representative?.isConnected ? representative : tileFor(place.id));
+        if (!screen.dataset.focusedBuilding) setActiveTile(representative?.isConnected ? representative : tileFor(place.id));
       });
     } else {
       growStartedAt = -Infinity;
@@ -308,16 +320,19 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
     // The geographic model stays in this same MapLibre scene. Loading and exact
     // footprint placement never mount a separate model renderer or canvas.
     void ensureLayer().then(async layer => {
-      if (!layer || disposed || current !== place) return;
+      if (!layer || disposed || token !== viewToken) return;
       const record = await layer.prepare(place);
-      if (!record || disposed || current !== place) return;
-      cancelAnimationFrame(openingFrame); openingFrame = 0;
+      if (!record || disposed || token !== viewToken) return;
+      // Model readiness refines only the map. The sheet owns its opening frame
+      // regardless of whether this asset is cold, cached, missing or delayed.
       setActiveTile(null); tileObserver.disconnect();
       screen.dataset.focusedBuilding = place.id;
       map.stop();
       const exact = placeCamera(place, layer.placement(place));
       if (motion) map.easeTo({ ...exact, duration: MOTION_MS, easing: easeOut, essential: false });
       else map.jumpTo(exact);
+    }).catch(error => {
+      if (!disposed && token === viewToken) console.warn('Place model unavailable:', error);
     });
     return true;
   }
@@ -330,7 +345,9 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
       opener = document.activeElement;
       restore = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding() };
     }
-    closeEntry(); cancelAnimationFrame(openingFrame); clearTimeout(hideTimer); tileObserver.disconnect(); setActiveTile(null);
+    viewToken++;
+    closeEntry(); cancelAnimationFrame(openingFrame); openingFrame = 0;
+    clearTimeout(hideTimer); hideTimer = 0; resetSheetDrag(); tileObserver.disconnect(); setActiveTile(null);
     current = { id: `memory:${memory.id}`, name: location.placeName || 'Memory', longitude: location.longitude, latitude: location.latitude, unregistered: true };
     currentEntries = [{ ...entryFromMemory(memory), locationLabel: location.placeName, locationContext: location.context }];
     activeTile = element || null;
@@ -342,7 +359,10 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
   /** Closing reverses it: the sheet lowers, the tile shrinks and the camera returns. */
   function close({ restoreCamera = true, animate = true } = {}) {
     if (!current) return;
+    const token = ++viewToken;
     closeEntry();
+    clearTimeout(hideTimer); hideTimer = 0;
+    resetSheetDrag();
     cancelAnimationFrame(openingFrame); openingFrame = 0; tileObserver.disconnect();
     current = null;
     currentEntries = [];
@@ -357,10 +377,14 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
     if (restoreCamera) map.stop();
     if (motion) {
       sheet.classList.add('place-sheet--down');
-      hideTimer = setTimeout(() => { sheet.hidden = true; sheet.classList.remove('place-sheet--down'); }, MOTION_MS);
+      hideTimer = setTimeout(() => {
+        if (token !== viewToken || current || disposed) return;
+        hideTimer = 0; sheet.hidden = true; sheet.classList.remove('place-sheet--down');
+      }, MOTION_MS);
       if (restoreCamera && restore) map.easeTo({ ...restore, duration: MOTION_MS, easing: easeOut, essential: false });
     } else {
       sheet.hidden = true;
+      sheet.classList.remove('place-sheet--down');
       if (restoreCamera && restore) map.jumpTo(restore);
     }
     restore = null;
@@ -381,6 +405,15 @@ export function createPlaceView(screen, map, { getMemories = () => [], loadBuild
   // past a threshold (or flick it) to close the place; shorter drags spring back.
   // Tapping the grabber (or Enter on it) collapses it straight away.
   let sheetDrag = null;
+  function resetSheetDrag() {
+    const drag = sheetDrag;
+    sheetDrag = null;
+    if (drag) {
+      try { sheet.releasePointerCapture(drag.id); } catch { /* capture may already be released */ }
+    }
+    sheet.classList.remove('is-dragging');
+    sheet.style.transform = '';
+  }
   sheet.addEventListener('pointerdown', event => {
     if (!current || !entryPage.hidden || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (!event.target.closest('.place-grabber, .place-header')) return;

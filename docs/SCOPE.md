@@ -130,3 +130,9 @@ Corrected-entrance verification: browser checks confirm the real app globe and s
 
 
 AI-assisted refinement: trimmed sign-in copy, removed the Google account and success screens, added automatic six-digit verification/entry, reused shared glass button materials, increased action height and temporarily brightened/saturated the real onboarding map. Browser verification covered both entry routes and incorrect/correct code handling. Account services remain simulated.
+
+AI-assisted revision (2026-11-28): restored the prior compact pair/triangle/square Friends cluster layouts at the user's request, replacing the single-photo ring/count label. The shared cluster button and group-zoom interaction are retained.
+
+AI-assisted refinement (2026-11-28): fixed repeated/rapid card and stack entry transitions with visit-scoped async guards and abortable photo motion; added deterministic animated lifecycle regressions reproducing four old failures. Added fictional daily Friends histories and 48 owner-labelled sample photo memories using existing licensed assets and cached public OSM geometry, without device tracking or backend changes. Friends frames people once on entry, then uses a free camera and no travel paths; actual proximity controls avatar grouping. Added accessible matching-size grey month-jump controls with filled MingCute icons.
+
+AI-assisted refinement (2026-11-28): defaulted new note drafts to the registered STC/University of Waterloo coordinate, retaining editable location selection and the other media defaults.

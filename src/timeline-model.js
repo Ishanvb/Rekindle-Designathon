@@ -76,3 +76,20 @@ export function timelineScrubState({ stops }, position, today = localToday()) {
   const endTime = dateNumber(end.date || today);
   return { date: startTime + (endTime - startTime) * amount, phase: before - last + amount };
 }
+
+/** Month jumps preserve the day where possible and clamp to available history. */
+export function timelineMonthTargets(stops, date) {
+  const days = stops.filter(stop => stop.date);
+  if (!days.length) return { previous: null, next: null };
+  const first = days[0].date, last = days.at(-1).date, anchor = date || last;
+  const jump = delta => {
+    const value = new Date(`${anchor}T12:00:00Z`), day = value.getUTCDate();
+    value.setUTCDate(1); value.setUTCMonth(value.getUTCMonth() + delta);
+    const end = new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 0)).getUTCDate();
+    value.setUTCDate(Math.min(day, end));
+    const target = value.toISOString().slice(0, 10);
+    return target < first ? first : target > last ? last : target;
+  };
+  return { previous: anchor.slice(0, 7) > first.slice(0, 7) ? jump(-1) : null,
+    next: date && anchor.slice(0, 7) < last.slice(0, 7) ? jump(1) : null };
+}

@@ -72,6 +72,23 @@ const RETURN_MS = 480;
 const CHROME = '.entry-header, .entry-ground, .entry-print-toggle, .entry-meta, .entry-annotation';
 const EASE = 'cubic-bezier(.22,.8,.22,1)';
 
+// Page animations and the floating copy have one owner. Leaving or reopening
+// cancels both and restores any hidden map/photo elements synchronously.
+function finishMotion(animations, signal, cleanups) {
+  const completions = animations.map(animation => animation.finished);
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    signal?.removeEventListener('abort', finish);
+    animations.forEach(animation => animation.cancel());
+    cleanups.forEach(cleanup => cleanup());
+  };
+  signal?.addEventListener('abort', finish, { once: true });
+  if (signal?.aborted) finish();
+  return Promise.allSettled(completions).then(finish);
+}
+
 /**
  * A map tile's true square in screen space. The tile is rotated, so its
  * bounding box is larger than the tile: keep the box's centre, use its real
@@ -105,9 +122,9 @@ function screenRect(element, screen) {
  * The page backdrop fades in, and the header, time and annotation blur in.
  * Resolves when finished; reduced motion shows the page immediately.
  */
-export function animateEntryIn(page, { screen, sourceTile }) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
-  const animations = [];
+export function animateEntryIn(page, { screen, sourceTile, signal }) {
+  if (signal?.aborted || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const animations = [], cleanups = [];
   animations.push(page.animate([{ backgroundColor: 'rgba(16,19,23,0)' }, { backgroundColor: '#101317' }], { duration: 320, easing: 'ease-out' }));
   for (const element of page.querySelectorAll(CHROME)) {
     animations.push(element.animate(
@@ -127,6 +144,7 @@ export function animateEntryIn(page, { screen, sourceTile }) {
     flight.className = 'entry-flight';
     flight.innerHTML = `<img src="${escapeHTML(photo.getAttribute('src'))}" alt="" draggable="false">`;
     screen.append(flight);
+    const frameVisibility = frame.style.visibility, sourceVisibility = sourceTile.style.visibility;
     frame.style.visibility = 'hidden';
     sourceTile.style.visibility = 'hidden';
     const box = r => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -137,14 +155,15 @@ export function animateEntryIn(page, { screen, sourceTile }) {
       { ...box(to), borderRadius: '18px', padding: '7px', transform: pose === 'none' ? 'none' : pose },
     ], { duration: ENTRY_MS, easing: EASE, fill: 'forwards' });
     animations.push(flightAnimation);
-    flightAnimation.finished.catch(() => {}).finally(() => {
-      frame.style.visibility = '';
+    cleanups.push(() => {
+      frame.style.visibility = frameVisibility;
+      sourceTile.style.visibility = sourceVisibility;
       flight.remove();
     });
   } else if (frame) {
     animations.push(frame.animate([{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 380, delay: 40, easing: 'ease-out', fill: 'backwards' }));
   }
-  return Promise.allSettled(animations.map(animation => animation.finished)).then(() => {});
+  return finishMotion(animations, signal, cleanups);
 }
 
 /**
@@ -153,8 +172,9 @@ export function animateEntryIn(page, { screen, sourceTile }) {
  * blurs away and the backdrop clears to reveal the sheet. Without a matching
  * tile, the print sinks and blurs out with everything else.
  */
-export function animateEntryOut(page, { screen, targetTile }) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+export function animateEntryOut(page, { screen, targetTile, signal }) {
+  if (signal?.aborted || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const cleanups = [];
   const animations = [
     page.animate([{ backgroundColor: '#101317' }, { backgroundColor: 'rgba(16,19,23,0)' }], { duration: 340, delay: 140, easing: 'ease-in', fill: 'forwards' }),
   ];
@@ -172,7 +192,9 @@ export function animateEntryOut(page, { screen, targetTile }) {
     flight.innerHTML = `<img src="${escapeHTML(photo.getAttribute('src'))}" alt="" draggable="false">`;
     screen.append(flight);
     const pose = getComputedStyle(card).transform;
+    const cardVisibility = card.style.visibility, targetVisibility = targetTile.style.visibility;
     card.style.visibility = 'hidden';
+    targetTile.style.visibility = 'hidden';
     const box = r => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
     const flightAnimation = flight.animate([
       { ...box(from), borderRadius: '18px', padding: '7px', transform: pose === 'none' ? 'none' : pose },
@@ -180,12 +202,13 @@ export function animateEntryOut(page, { screen, targetTile }) {
       { ...box(to), borderRadius: `${radius}px`, padding: '2px', transform: `perspective(1000px) rotate(${tilt})`, filter: 'drop-shadow(0 0 0 #0000)' },
     ], { duration: RETURN_MS, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
     animations.push(flightAnimation);
-    flightAnimation.finished.catch(() => {}).finally(() => {
-      targetTile.style.visibility = '';
+    cleanups.push(() => {
+      card.style.visibility = cardVisibility;
+      targetTile.style.visibility = targetVisibility;
       flight.remove();
     });
   } else if (frame) {
     animations.push(frame.animate([{ opacity: 1, filter: 'blur(0)', transform: 'none' }, { opacity: 0, filter: 'blur(12px)', transform: 'translateY(24px) scale(.92)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' }));
   }
-  return Promise.allSettled(animations.map(animation => animation.finished)).then(() => {});
+  return finishMotion(animations, signal, cleanups);
 }

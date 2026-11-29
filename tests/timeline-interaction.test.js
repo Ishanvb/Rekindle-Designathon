@@ -171,28 +171,24 @@ test('long date jumps and All jumps publish only their destination, never interv
   }
 });
 
-test('a tap on a date goes to the All dot, and a tap at All returns to that date, with corner hints', t => {
+test('ruler taps toggle All while the side controls jump between months', t => {
   const h = harness(t), input = h.container.querySelector('.timeline-date-input');
-  const back = h.container.querySelector('.timeline-hint--back'), all = h.container.querySelector('.timeline-hint--all');
-  const backDate = h.container.querySelector('.timeline-hint-date');
-  assert.equal(h.timeline.getSelection(), null, 'starts at All');
-  assert.equal(all.hidden, true);
-  assert.equal(back.hidden, false, 'at All with no visited date, the way back is the latest day');
-  assert.match(backDate.textContent, /^(Today|Nov 28)$/);
+  h.timeline.setRange('2026-09-01', '2026-11-28');
+  const back = h.container.querySelector('.timeline-hint--back'), next = h.container.querySelector('.timeline-hint--all');
+  const nextText = h.container.querySelector('.timeline-hint-next');
+  assert.equal(h.timeline.getSelection(), null);
+  assert.equal(next.hidden, true); assert.equal(back.hidden, false);
   input.value = '2026-11-14'; h.emit(input, 'change');
-  assert.equal(all.hidden, false, 'on a date, the top-right hint points to All');
-  assert.equal(back.hidden, true);
   h.pointer('pointerdown', 150); h.pointer('pointerup', 150); h.flush();
-  assert.equal(h.timeline.getSelection(), null, 'a tap on a date jumps to All');
-  assert.equal(back.hidden, false, 'at All, the top-left hint points back to the date');
-  assert.equal(backDate.textContent, 'Nov 14');
-  assert.equal(all.hidden, true);
+  assert.equal(h.timeline.getSelection(), null);
   h.pointer('pointerdown', 150); h.pointer('pointerup', 150); h.flush();
-  assert.equal(h.timeline.getSelection(), '2026-11-14', 'a tap at All returns to that date');
-  h.emit(all, 'click');
-  assert.equal(h.timeline.getSelection(), null, 'the All hint does the same jump');
-  h.emit(back, 'click');
-  assert.equal(h.timeline.getSelection(), '2026-11-14', 'and so does the date hint');
+  assert.equal(h.timeline.getSelection(), '2026-11-14');
+  assert.equal(nextText.textContent, 'All');
+  h.emit(back, 'click'); h.flush();
+  assert.equal(h.timeline.getSelection(), '2026-10-14');
+  assert.equal(nextText.textContent, 'Next month');
+  h.emit(next, 'click'); h.flush(); assert.equal(h.timeline.getSelection(), '2026-11-14');
+  h.emit(next, 'click'); h.flush(); assert.equal(h.timeline.getSelection(), null);
 });
 
 test('any tick can take the gold centre, release snaps a subdivision to a day, and All stays a dot', t => {
@@ -328,7 +324,7 @@ test('replacing an equal-length calendar range refreshes All hint and date input
   const h = harness(t);
   h.timeline.setRange('2026-10-01', '2026-10-28');
   assert.equal(h.timeline.getSelection(), null);
-  assert.equal(h.container.querySelector('.timeline-hint-date').textContent, 'Oct 28');
+  assert.equal(h.container.querySelector('.timeline-hint--back').hidden, true);
   assert.equal(h.container.querySelector('.timeline-date-input').value, '2026-10-28');
 });
 

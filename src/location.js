@@ -1,7 +1,7 @@
 import { Marker } from '../assets/vendor/maplibre-gl.mjs';
-import { clusterLabel } from './cluster-label.js';
+import { PROFILE } from './profile.js';
 import { DEMO_FRIENDS, SIMULATED_SELF } from './demo-friends.js';
-import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from './location-model.js';
+import { locationStatus, statusLabel, formatUpdated, distanceMeters, formatDistance, directionsUrl, prefersAppleMaps, clusterPoints, separateLocationPoints, clusterPreview, locationClusterBounds, locationFanOffsets } from './location-model.js';
 import { viewForZoom } from './tilt.js';
 
 // Live location sharing in the style of Find My / Life360: avatar markers on the
@@ -13,8 +13,10 @@ const TICK_MS = 3000;
 const DRIFT_DEGREES = .00008; // ~8 m per tick for live demo friends.
 const FOCUS_ZOOM = 15; // Street level: nearby buildings and streets stay visible around the person.
 const TOP_CLEARANCE = 150; // Status bar, switcher and profile button.
-const CLUSTER_RADIUS = 46; // px: nearby icons gather into one circle of small avatars.
+const CLUSTER_RADIUS = 46; // px: icons closer than about one avatar collapse into one circle.
 const APPLE_MAPS = prefersAppleMaps(navigator.userAgent, navigator.platform);
+
+const ANCHOR = '<span class="loc-position-link" aria-hidden="true"></span><span class="loc-position-dot" aria-hidden="true"></span>';
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
@@ -25,11 +27,11 @@ export function createLocationMarkerElement(person) {
   element.className = `loc-marker${person.self ? ' is-self' : ''}`;
   element.style.setProperty('--tint', person.color);
   element.innerHTML = '<span class="loc-callout" aria-hidden="true"><span class="loc-callout-dot"></span><span><span class="loc-callout-name"></span><span class="loc-callout-status"></span></span></span>'
-    + '<span class="loc-pin"><span class="loc-avatar"></span></span>';
+    + ANCHOR + '<span class="loc-pin"><span class="loc-avatar"></span></span>';
   return element;
 }
 
-export function initLocationSharing({ controller, onOpen, MarkerClass = Marker } = {}) {
+export function initLocationSharing({ controller, onOpen, historyPlayback = false, MarkerClass = Marker } = {}) {
   const map = controller.map;
   const container = map.getContainer();
   const inFriendsScope = () => container.dataset.mapScope === 'friends';
@@ -37,7 +39,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   const body = sheet.querySelector('.location-body');
   const loaded = Date.now();
 
-  const self = { id: 'self', name: 'You', self: true, demo: true, color: '#5aa2ff', ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: null };
+  const self = { id: 'self', name: 'You', self: true, demo: true, color: PROFILE.color, ...SIMULATED_SELF, sharing: true, updatedAt: loaded, photo: PROFILE.photo };
   const friends = DEMO_FRIENDS.map(friend => ({ ...friend, updatedAt: loaded - friend.minutesAgo * 60_000 }));
   const people = [self, ...friends];
   const markers = new Map();
@@ -57,6 +59,15 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     const key = offset.join(',');
     if ((markerOffsets.get(marker) || '0,0') === key) return;
     markerOffsets.set(marker, key); marker.setOffset(offset);
+    const element = marker.getElement();
+    const displaced = Math.hypot(...offset) > .5;
+    element.classList.toggle('location-displaced', displaced);
+    if (displaced) {
+      element.style.setProperty('--loc-link-length', `${Math.hypot(...offset)}px`);
+      element.style.setProperty('--loc-link-angle', `${Math.atan2(-offset[1], -offset[0])}rad`);
+      element.style.setProperty('--loc-offset-x', `${offset[0]}px`);
+      element.style.setProperty('--loc-offset-y', `${offset[1]}px`);
+    }
   };
   const events = new AbortController();
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: events.signal });
@@ -87,7 +98,8 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     const avatar = element.querySelector('.loc-avatar');
     const html = avatarHtml(person);
     if (avatar.innerHTML !== html) avatar.innerHTML = html;
-    const label = person.self ? (person.sharing ? 'Sharing live' : 'Not sharing') : statusLabel(person, now);
+    const label = person.historical ? `Demo history · ${new Date(person.historyTime).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
+      : person.self ? (person.sharing ? 'Sharing live' : 'Not sharing') : statusLabel(person, now);
     const name = element.querySelector('.loc-callout-name'), statusNode = element.querySelector('.loc-callout-status');
     if (name.textContent !== (person.self ? 'You' : person.name)) name.textContent = person.self ? 'You' : person.name;
     if (statusNode.textContent !== label) statusNode.textContent = label;
@@ -119,7 +131,9 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     const person = selected;
     const now = Date.now();
     const status = person.self && !person.sharing ? 'paused' : locationStatus(person, now);
-    const statusText = person.self
+    const statusText = person.historical
+      ? `Demo history · ${new Date(person.historyTime).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
+      : person.self
       ? (person.sharing ? 'Sharing live' : 'Sharing off')
       : status === 'live' ? 'Live' : status === 'paused' ? `Not sharing · seen ${formatUpdated(person.updatedAt, now).toLowerCase()}` : formatUpdated(person.updatedAt, now);
     const meta = [`<span class="loc-live" data-status="${status}"><span class="loc-status-dot" aria-hidden="true"></span>${escapeHtml(statusText)}</span>`];
@@ -213,19 +227,15 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     { autoTilt: true, friendCluster: true });
   }
 
-  // Zoomed out, a group is one friend's photo in a thin coloured ring, with
-  // "4+ friends · 1.2 miles away" (or "· with you") curved around the top. The arc
-  // starts at the bottom, so even a long label centred on the top never clips.
-  // A cluster is one circle the same size as a single person, holding tiny
-  // faces: two side by side, three in a triangle, four in a 2×2 square, and
-  // past four the fourth slot reads +N. The whole circle is one tap target;
-  // the aria-label carries the full count, distance and names.
+  // Keep every face visible inside the same compact footprint: pair, triangle,
+  // square, then a count in the fourth slot for larger groups.
   function renderCluster(element, members) {
     const { visible, overflow, layout } = clusterPreview(members);
-    const signature = members.map(person => `${person.id}:${person.photo || ''}`).join('|');
+    const signature = members.map(person => `${person.id}:${person.photo || ''}:${person.color}`).join('|');
     if (element.dataset.members === signature) return;
     element.dataset.members = signature;
-    element.innerHTML = `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
+    element.style.setProperty('--tint', members[0].color);
+    element.innerHTML = ANCHOR + `<span class="loc-cluster-pin" data-layout="${layout}" aria-hidden="true">${visible.map(person => `<span class="loc-cluster-person" data-person="${escapeHtml(person.id)}" style="--tint:${escapeHtml(person.color)}">${avatarHtml(person)}</span>`).join('')}${overflow.length ? `<span class="loc-cluster-more">+${overflow.length}</span>` : ''}</span>`;
   }
 
   function updateClusters() {
@@ -257,9 +267,13 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     }
     if (container.dataset.expandedFriends !== String(expanded.size)) container.dataset.expandedFriends = String(expanded.size);
     const byId = new Map(points.map(point => [point.id, point]));
-    const groups = clusterPoints(points, CLUSTER_RADIUS);
+    const eligible = new Set(points.map(point => point.id));
+    // User direction: collapse whenever icons overlap on screen (any zoom), not only
+    // when friends are within 15 m of each other.
+    const groups = clusterPoints(points.filter(point => eligible.has(point.id)), CLUSTER_RADIUS);
     const live = new Set();
     const clustered = new Set();
+    const groupAnchors = [];
     for (const ids of groups) {
       if (ids.length < 2) continue;
       const key = ids.join('|');
@@ -292,11 +306,11 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
           if (element.isConnected && !destroyed) element.classList.toggle('scope-visible', inFriendsScope());
         });
       }
+      groupAnchors.push({ id: key, x: cx, y: cy });
       const element = marker.getElement();
       renderCluster(element, members);
       if (element.inert) element.inert = false;
-      const label = clusterLabel(members, self);
-      const accessible = `${label.count}, ${label.distance}: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Zoom in to see everyone.`;
+      const accessible = `${ids.length} people: ${members.map(person => person.self ? 'you' : person.name).join(', ')}. Zoom in to see everyone.`;
       if (element.getAttribute('aria-label') !== accessible) element.setAttribute('aria-label', accessible);
       const location = map.unproject([cx, cy]);
       moveMarker(marker, location.lng, location.lat);
@@ -304,11 +318,13 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     for (const [key, marker] of clusterMarkers) {
       if (!live.has(key)) { marker.remove(); clusterMarkers.delete(key); }
     }
+    const separated = separateLocationPoints([...points.filter(point => !clustered.has(point.id)), ...groupAnchors]);
+    for (const [key, marker] of clusterMarkers) offsetMarker(marker, separated.get(key) || [0, 0]);
     if (container.dataset.friendClusters !== String(clusterMarkers.size)) container.dataset.friendClusters = String(clusterMarkers.size);
     for (const person of people) {
       const element = markers.get(person.id).getElement();
       const hidden = clustered.has(person.id);
-      offsetMarker(markers.get(person.id), offsets.get(person.id) || [0, 0]);
+      offsetMarker(markers.get(person.id), offsets.get(person.id) || separated.get(person.id) || [0, 0]);
       if (element.classList.contains('clustered') !== hidden) element.classList.toggle('clustered', hidden);
       if (element.tabIndex !== (hidden ? -1 : 0)) element.tabIndex = hidden ? -1 : 0;
       if (element.getAttribute('aria-hidden') !== String(hidden)) element.setAttribute('aria-hidden', String(hidden));
@@ -458,7 +474,7 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
   }
   function syncLiveUpdates() {
     if (liveTimer) clearInterval(liveTimer);
-    liveTimer = inFriendsScope() && !document.hidden ? setInterval(updateLive, TICK_MS) : 0;
+    liveTimer = !historyPlayback && inFriendsScope() && !document.hidden ? setInterval(updateLive, TICK_MS) : 0;
   }
   listen(document, 'visibilitychange', syncLiveUpdates);
 
@@ -480,15 +496,32 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
       latitude: position.latitude.toFixed(6), mode: position.mode || 'stay' })) {
       if (selfDot.dataset[key] !== value) selfDot.dataset[key] = value;
     }
-    // Scrubbing personal history never rewinds Friends' current location.
-    if (!historical) {
+    // Friends shares the ruler's dated position; the personal blue dot stays aligned.
+    if (!historical || inFriendsScope()) {
       Object.assign(self, { longitude: position.longitude, latitude: position.latitude,
         ...(position.placeName ? { place: position.placeName, address: position.placeName } : {}) });
+      self.historical = historical; self.historyTime = position.timestamp;
       moveMarker(markers.get(self.id), self.longitude, self.latitude);
       renderMarker(self);
       scheduleClusters();
       if (selected === self) renderSheet();
     }
+  }
+
+  function setFriendPosition(id, position) {
+    const person = friends.find(friend => friend.id === id);
+    if (destroyed || !person || !position || !Number.isFinite(position.longitude) || !Number.isFinite(position.latitude)) return;
+    Object.assign(person, { longitude: position.longitude, latitude: position.latitude, historical: position.historical,
+      historyTime: position.timestamp, place: position.placeName, address: position.placeName });
+    moveMarker(markers.get(id), person.longitude, person.latitude);
+    renderMarker(person); scheduleClusters();
+  }
+  function frameEveryone() {
+    if (!inFriendsScope()) return;
+    const bounds = locationClusterBounds(people);
+    if (bounds) map.fitBounds(bounds, { padding: { top: 110, bottom: 235, left: 70, right: 70 }, maxZoom: 12.4,
+      pitch: 0, bearing: 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650 },
+      { autoTilt: true, friendOverview: true });
   }
 
   function destroy() {
@@ -509,5 +542,5 @@ export function initLocationSharing({ controller, onOpen, MarkerClass = Marker }
     sheet.inert = true;
   }
 
-  return { close, select: id => select(people.find(person => person.id === id)), setSelfPosition, destroy };
+  return { close, select: id => select(people.find(person => person.id === id)), setSelfPosition, setFriendPosition, frameEveryone, destroy };
 }

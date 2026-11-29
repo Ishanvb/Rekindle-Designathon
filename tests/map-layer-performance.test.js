@@ -130,6 +130,20 @@ test('Friends markers do no personal-map projection work and unchanged historica
       assert.doesNotMatch(marker.element.querySelector('.loc-avatar').innerHTML, /stick-avatar/);
       assert.match(marker.element.querySelector('.loc-avatar').innerHTML, /<img|icon-user/);
     }
+    // User direction (2026-11-29): icons that overlap on screen do collapse into one
+    // circle, even for different physical places, so no "never group" check here.
+    const together = { longitude: -80.53, latitude: 43.47, historical: true, timestamp: Date.parse('2026-11-28T12:00:00Z'), placeName: 'Campus' };
+    sharing.setFriendPosition('friend-raghav', together); sharing.setFriendPosition('friend-owen', together); h.flush();
+    const clusters = [...h.activeMarkers].filter(marker => marker.element.classList.contains('loc-cluster'));
+    assert.ok(clusters.length, 'people physically together produce a compact group');
+    for (const { element } of clusters) {
+      const members = element.dataset.members.split('|').length;
+      const layout = members === 2 ? 'pair' : members === 3 ? 'triangle' : 'square';
+      assert.match(element.innerHTML, new RegExp(`data-layout="${layout}"`));
+      assert.equal((element.innerHTML.match(/class="loc-cluster-person"/g) || []).length, members > 4 ? 3 : members);
+      assert.doesNotMatch(element.innerHTML, /loc-cluster-face|loc-cluster-label/);
+      if (members > 4) assert.match(element.innerHTML, new RegExp(`loc-cluster-more">\\+${members - 3}<`));
+    }
     h.clearWork();
     for (let index = 0; index < 20; index++) { h.map.fire('move'); h.flush(); }
     assert.deepEqual(h.work, { writes: 0, projects: 0, offsets: 0, positions: 0 });
